@@ -1,0 +1,59 @@
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+/// Fuente TrueType para texto nuevo, en codificación WinAnsi. widths: códigos 32...255.
+typedef struct { const uint8_t *data; size_t size; const int *widths; } cq_font;
+
+/// Cuenta las instrucciones que dibujan texto e imágenes en una página. 0 = correcto.
+int cq_count(const uint8_t *pdf, size_t size, int page, int *texts, int *images, char *err, size_t errSize);
+/// Borra (text == NULL) o sustituye la instrucción de texto número `index`.
+int cq_edit_text(const uint8_t *pdf, size_t size, int page, int index, const char *text, const cq_font *font,
+                 uint8_t **out, size_t *outSize, char *err, size_t errSize);
+int cq_delete_image(const uint8_t *pdf, size_t size, int page, int index,
+                    uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Igual que cq_count para varias páginas seguidas y PDF con contraseña.
+int cq_count_range(const uint8_t *pdf, size_t size, const char *password, int first, int count, int *texts, int *images,
+                   char *err, size_t errSize);
+/// Borra a la vez varios textos e imágenes de una página, por su número. Falla si la página no tiene
+/// los elementos esperados: entonces no se sabe qué instrucción corresponde a cada uno.
+int cq_delete(const uint8_t *pdf, size_t size, const char *password, int page, const int *texts, size_t textCount,
+              const int *images, size_t imageCount, int expectedTexts, int expectedImages,
+              uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Fragmento de una línea. Posiciones a lo largo de ella, en unidades de la página.
+typedef struct { int index; double origin, end; /* unidades de página por unidad de texto */ double scale; int role; } cq_fragment;
+enum { cq_shift = 0, cq_write = 1, cq_remove = 2 }; // qué hacer con el fragmento
+/// Fuente TrueType nueva, ya recortada. Anchuras y medidas en milésimas.
+typedef struct {
+    const uint8_t *data; size_t size; const char *name;
+    const uint32_t *unicodes; const uint16_t *glyphs; const int *widths; size_t count;
+    int flags, italicAngle, ascent, descent, capHeight, stemV, bbox[4];
+    int whole; // 1: escribe todo el texto con ella; 0: solo las palabras que la necesitan
+} cq_new_font;
+/// Cambia los primeros `replaced` fragmentos por `text` y desplaza los demás, según el `role` de cada uno.
+/// Detrás de la línea pueden ir copias superpuestas: algunos PDF dibujan el mismo texto varias veces.
+/// Sin `font` usa la fuente original; devuelve 2 si a esa fuente le faltan letras.
+int cq_replace_text(const uint8_t *pdf, size_t size, const char *password, int page, const cq_fragment *line, size_t count, size_t replaced,
+                    const uint32_t *text, size_t length, const cq_new_font *font, int expectedTexts, int expectedImages,
+                    uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Mueve o cambia de tamaño una imagen, junto con los marcos que la recortan. `matrix`: seis números, en coordenadas de la página.
+int cq_move_image(const uint8_t *pdf, size_t size, const char *password, int page, int index, const double *matrix,
+                  int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Imagen nueva: JPEG completo o píxeles de 8 bits sin comprimir. `icc` y `alpha` son opcionales.
+typedef struct {
+    const uint8_t *data; size_t size; int width, height, components, jpeg;
+    const uint8_t *icc; size_t iccSize; const uint8_t *alpha; size_t alphaSize;
+} cq_new_image;
+/// Cambia una imagen solo donde se usa aquí. `matrix` lleva el cuadrado unidad a su sitio en la página.
+int cq_replace_image(const uint8_t *pdf, size_t size, const char *password, int page, int index, const double *matrix, const cq_new_image *image,
+                     int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Copia el PDF con solo las páginas indicadas (de menor a mayor). Conserva la protección original.
+/// Lo que solo pertenecía a las páginas borradas no queda en el resultado.
+int cq_keep_pages(const uint8_t *pdf, size_t size, const char *password, const int *pages, size_t count,
+                  uint8_t **out, size_t *outSize, char *err, size_t errSize);
+void cq_free(uint8_t *p);
+#ifdef __cplusplus
+}
+#endif

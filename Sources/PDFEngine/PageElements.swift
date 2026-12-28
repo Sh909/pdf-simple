@@ -1,0 +1,329 @@
+import CoreGraphics
+import CPDFium
+import CQPDF
+import Foundation
+
+/// Algo que se puede seleccionar en una página.
+public struct PageElement: Sendable, Equatable, Identifiable {
+    public enum Kind: Sendable, Equatable {
+        /// Una línea: puede estar formada por varios fragmentos.
+        case text(String)
+        case image
+        /// Contenido anidado que esta versión no sabe editar.
+        case group
+    }
+    public let kind: Kind
+    /// Posición en puntos, con el origen arriba a la izquierda y la rotación aplicada.
+    public let bounds: CGRect
+    /// Números de los textos o imágenes que lo forman, en el orden del PDF.
+    let objects: [Int]
+    public let isEditable: Bool
+    /// Tamaño de letra en puntos y nombre de la fuente, para editar con un aspecto parecido.
+    public var fontSize: CGFloat = 12
+    public var fontName = ""
+
+    public var id: String { "\(kind.name)-\(objects.first ?? -1)" }
+}
+
+extension PageElement.Kind {
+    var name: String {
+        switch self {
+        case .text: "texto"
+        case .image: "imagen"
+        case .group: "grupo"
+        }
+    }
+}
+
+public struct PageElements: Sendable {
+    public let items: [PageElement]
+    let textCount: Int
+    let imageCount: Int
+    /// La página es una imagen, por ejemplo escaneada: no hay texto visible que editar.
+    public let isPicture: Bool
+
+    /// Elemento bajo un punto. El texto va antes que las imágenes, y lo pequeño antes que lo grande.
+    public func element(at point: CGPoint) -> PageElement? {
+        func rank(_ e: PageElement) -> Int {
+            switch e.kind {
+            case .text: 0
+            case .image: 1
+            case .group: 2
+            }
+        }
+        return items.filter { $0.bounds.insetBy(dx: -1.5, dy: -1.5).contains(point) }.min {
+            (rank($0), $0.bounds.width * $0.bounds.height) < (rank($1), $1.bounds.width * $1.bounds.height)
+        }
+    }
+}
+
+/// Fragmento de texto con su posición a lo largo de la línea (`start`, `end`) y la altura de su base.
+struct TextFragment {
+    let index: Int
+    let text: String
+    let size: CGFloat
+    let angle: CGFloat
+    let start: CGFloat, end: CGFloat, baseline: CGFloat
+    let bounds: CGRect
+    /// Punto donde empieza a escribirse, sobre la línea, y unidades de página por unidad de texto.
+    var origin: CGFloat = 0
+    var scale: CGFloat = 1
+    var font = FontTraits()
+    /// Los PDF escaneados llevan a menudo el texto reconocido, invisible, sobre la imagen.
+    var isInvisible = false
+
+    func isHidden(over image: CGRect) -> Bool { isInvisible && image.insetBy(dx: -2, dy: -2).contains(CGPoint(x: bounds.midX, y: bounds.midY)) }
+}
+
+enum LineGrouping {
+    /// Une los fragmentos que forman una misma línea. Un hueco grande separa columnas y celdas.
+    static func lines(_ fragments: [TextFragment]) -> [[TextFragment]] {
+        var result: [[TextFragment]] = []
+        let byAngle = Dictionary(grouping: fragments) { Int(($0.angle * 180 / .pi).rounded()) }
+        for (_, group) in byAngle.sorted(by: { $0.key < $1.key }) {
+            var rows: [[TextFragment]] = []
+            for fragment in group.sorted(by: { $0.baseline > $1.baseline }) {
+                if let last = rows.last?.last, abs(last.baseline - fragment.baseline) <= 0.2 * min(last.size, fragment.size) {
+                    rows[rows.count - 1].append(fragment)
+                } else { rows.append([fragment]) }
+            }
+            for row in rows {
+                var line: [TextFragment] = [], end: CGFloat = 0
+                for fragment in row.sorted(by: { ($0.start, $0.index) < ($1.start, $1.index) }) {
+                    if let last = line.last {
+                        let size = max(last.size, fragment.size), ratio = min(last.size, fragment.size) / size
+                        if fragment.start - end > 1.5 * size || ratio < 0.6 {
+                            result.append(line)
+                            line = []
+                        }
+                    }
+                    end = line.isEmpty ? fragment.end : max(end, fragment.end)
+                    line.append(fragment)
+                }
+                if !line.isEmpty { result.append(line) }
+            }
+        }
+        return result.filter { $0.contains { !$0.text.allSatisfy(\.isWhitespace) } }
+    }
+
+    /// Algunos PDF dibujan el mismo texto varias veces en el mismo sitio, por ejemplo para simular negrita.
+    /// Separa esas copias; `of` es la posición en `line` del fragmento que repiten.
+    static func separateCopies(_ fragments: [TextFragment]) -> (line: [TextFragment], copies: [(fragment: TextFragment, of: Int)]) {
+        func overlaps(_ a: TextFragment, _ b: TextFragment) -> Bool {
+            abs(a.start - b.start) < 0.1 * a.size && abs(a.end - b.end) < 0.1 * a.size
+        }
+        func isBlank(_ f: TextFragment) -> Bool { f.text.allSatisfy(\.isWhitespace) }
+        var line: [TextFragment] = [], repeated: [TextFragment] = []
+        for fragment in fragments {
+            // PDFium deja sin texto la copia que va justo detrás del original.
+            let isCopy = fragment.text.isEmpty
+                ? fragment.end > fragment.start && fragments.contains { !isBlank($0) && overlaps($0, fragment) }
+                : !isBlank(fragment) && line.contains { $0.text == fragment.text && overlaps($0, fragment) }
+            if isCopy { repeated.append(fragment) } else { line.append(fragment) }
+        }
+        let copies = repeated.compactMap { copy in
+            line.firstIndex { !isBlank($0) && overlaps($0, copy) }.map { (fragment: copy, of: $0) }
+        }
+        return (line, copies)
+    }
+
+    /// Une los textos y pone un espacio donde solo hay un hueco.
+    static func compose(_ line: [TextFragment]) -> ComposedLine {
+        var text = "", ranges: [Range<Int>] = [], end: CGFloat = 0
+        for fragment in line {
+            if !text.isEmpty, fragment.start - end > 0.15 * fragment.size, text.last?.isWhitespace == false,
+               fragment.text.first?.isWhitespace == false { text += " " }
+            let start = text.count
+            text += fragment.text
+            ranges.append(start..<text.count)
+            end = fragment.end
+        }
+        return ComposedLine(text: text, ranges: ranges)
+    }
+
+    static func text(of line: [TextFragment]) -> String { compose(separateCopies(line).line).text.trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+/// Texto de una línea y la parte que corresponde a cada fragmento.
+struct ComposedLine: Equatable {
+    let text: String
+    let ranges: [Range<Int>]
+}
+
+extension PDFEngine {
+    /// Textos e imágenes de una página.
+    public nonisolated func elements(page: Int) async throws -> PageElements {
+        async let seen = scan(page: page)
+        let counts = try? await Task.detached(priority: .userInitiated) { [self] in try instructionCounts(page: page) }.value
+        let (fragments, images, groups) = try await seen
+        try Task.checkCancellation()
+        // Si PDFium y qpdf no ven lo mismo, no se sabe qué instrucción tocar.
+        let editable = counts.map { $0.texts == fragments.count && $0.images == images.count } ?? false
+        let frame = CGRect(origin: .zero, size: pageSizes[page])
+        // El texto invisible de una imagen no se ofrece para editar: el cambio no se vería. Se borra con la imagen.
+        let shown = LineGrouping.lines(fragments).filter { line in !line.allSatisfy { f in images.contains { f.isHidden(over: $0) } } }
+        let visibleImages = images.map { $0.intersection(frame) }.filter { !$0.isNull }
+        let covered = visibleImages.reduce(0) { $0 + $1.width * $1.height }
+        let isPicture = covered >= 0.7 * frame.width * frame.height && groups.isEmpty
+            && !shown.contains { $0.contains { !$0.isInvisible && $0.bounds.intersects(frame) } }
+        let lines = shown.map { line in
+            PageElement(kind: .text(LineGrouping.text(of: line)),
+                        bounds: line.dropFirst().reduce(line[0].bounds) { $0.union($1.bounds) },
+                        objects: line.map(\.index).sorted(), isEditable: editable,
+                        fontSize: line[0].size, fontName: line[0].font.name)
+        }
+        let items = lines
+            + images.enumerated().map { PageElement(kind: .image, bounds: $1, objects: [$0], isEditable: editable) }
+            + groups.enumerated().map { PageElement(kind: .group, bounds: $1, objects: [$0], isEditable: false) }
+        return PageElements(
+            items: items.filter { !$0.bounds.isEmpty && $0.bounds.intersects(frame) }.map {
+                PageElement(kind: $0.kind, bounds: $0.bounds.intersection(frame), objects: $0.objects, isEditable: $0.isEditable,
+                            fontSize: $0.fontSize, fontName: $0.fontName)
+            },
+            textCount: fragments.count, imageCount: images.count, isPicture: isPicture)
+    }
+
+    /// Cuántas instrucciones de texto e imagen encuentra qpdf en la página.
+    nonisolated func instructionCounts(page: Int) throws -> (texts: Int, images: Int) {
+        var texts: Int32 = 0, images: Int32 = 0
+        try withPassword { bytes, size, password, error, capacity in
+            cq_count_range(bytes, size, password, Int32(page), 1, &texts, &images, error, capacity)
+        }
+        return (Int(texts), Int(images))
+    }
+
+    func scan(page index: Int) throws -> (texts: [TextFragment], images: [CGRect], groups: [CGRect]) {
+        try Task.checkCancellation()
+        guard pageSizes.indices.contains(index), let page = FPDF_LoadPage(document, Int32(index)) else { throw PDFError.page(index) }
+        defer { FPDF_ClosePage(page) }
+        let textPage = FPDFText_LoadPage(page)
+        defer { FPDFText_ClosePage(textPage) }
+        let size = pageSizes[index], strings = Self.strings(in: textPage)
+
+        /// De coordenadas del PDF a puntos de la vista.
+        func toView(_ box: CGRect) -> CGRect {
+            let precision: CGFloat = 100
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                var dx: Int32 = 0, dy: Int32 = 0
+                FPDF_PageToDevice(page, 0, 0, Int32(size.width * precision), Int32(size.height * precision), 0, Double(x), Double(y), &dx, &dy)
+                return CGPoint(x: CGFloat(dx) / precision, y: CGFloat(dy) / precision)
+            }
+            let a = point(box.minX, box.minY), b = point(box.maxX, box.maxY)
+            return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+        }
+        func box(_ object: FPDF_PAGEOBJECT) -> CGRect {
+            var (l, b, r, t): (Float, Float, Float, Float) = (0, 0, 0, 0)
+            guard FPDFPageObj_GetBounds(object, &l, &b, &r, &t) != 0 else { return .zero }
+            return CGRect(x: CGFloat(l), y: CGFloat(b), width: CGFloat(r - l), height: CGFloat(t - b))
+        }
+
+        var texts: [TextFragment] = [], images: [CGRect] = [], groups: [CGRect] = []
+        for i in 0..<max(0, FPDFPage_CountObjects(page)) {
+            guard let object = FPDFPage_GetObject(page, i) else { continue }
+            switch FPDFPageObj_GetType(object) {
+            case FPDF_PAGEOBJ_TEXT:
+                let bounds = box(object)
+                var matrix = FS_MATRIX(), fontSize: Float = 0
+                FPDFPageObj_GetMatrix(object, &matrix)
+                FPDFTextObj_GetFontSize(object, &fontSize)
+                let a = CGFloat(matrix.a), b = CGFloat(matrix.b), angle = atan2(b, a)
+                let height = CGFloat(fontSize) * hypot(CGFloat(matrix.c), CGFloat(matrix.d))
+                let (cosine, sine) = (cos(angle), sin(angle))
+                let along = [(bounds.minX, bounds.minY), (bounds.maxX, bounds.minY), (bounds.minX, bounds.maxY), (bounds.maxX, bounds.maxY)]
+                    .map { $0.0 * cosine + $0.1 * sine }
+                let (x, y) = (CGFloat(matrix.e), CGFloat(matrix.f))
+                texts.append(TextFragment(
+                    index: texts.count, text: strings[object] ?? "", size: max(abs(height), 0.1), angle: angle,
+                    start: along.min() ?? 0, end: along.max() ?? 0, baseline: y * cosine - x * sine, bounds: toView(bounds),
+                    origin: x * cosine + y * sine, scale: hypot(a, b), font: Self.traits(of: object),
+                    isInvisible: FPDFTextObj_GetTextRenderMode(object) == FPDF_TEXTRENDERMODE_INVISIBLE))
+            case FPDF_PAGEOBJ_IMAGE: images.append(toView(Self.clipped(box(object), object)))
+            case FPDF_PAGEOBJ_FORM: groups.append(toView(Self.clipped(box(object), object)))
+            default: break
+            }
+        }
+        return (texts, images, groups)
+    }
+
+    /// Texto de cada objeto, sin los espacios que PDFium añade por su cuenta.
+    private static func strings(in page: FPDF_TEXTPAGE?) -> [FPDF_PAGEOBJECT: String] {
+        var result: [FPDF_PAGEOBJECT: String] = [:]
+        for i in 0..<max(0, FPDFText_CountChars(page)) where FPDFText_IsGenerated(page, i) != 1 {
+            guard let object = FPDFText_GetTextObject(page, i) else { continue }
+            let value = FPDFText_GetUnicode(page, i)
+            // PDFium marca con 2 el guion que parte una palabra al final de la línea.
+            guard let scalar = Unicode.Scalar(value == 2 ? 45 : value), value != 0 else { continue }
+            result[object, default: ""].unicodeScalars.append(scalar)
+        }
+        return result
+    }
+
+    private static func traits(of object: FPDF_PAGEOBJECT) -> FontTraits {
+        guard let font = FPDFTextObj_GetFont(object) else { return FontTraits() }
+        var name = [CChar](repeating: 0, count: 128)
+        _ = FPDFFont_GetBaseFontName(font, &name, name.count)
+        return FontTraits(name: String(decoding: name.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self),
+                          flags: Int(FPDFFont_GetFlags(font)), weight: Int(FPDFFont_GetWeight(font)))
+    }
+
+    /// Parte visible: muchos programas recortan la imagen con un trazado.
+    private static func clipped(_ box: CGRect, _ object: FPDF_PAGEOBJECT) -> CGRect {
+        guard let clip = FPDFPageObj_GetClipPath(object) else { return box }
+        var result = box
+        for path in 0..<max(0, FPDFClipPath_CountPaths(clip)) {
+            var points: [CGPoint] = []
+            for i in 0..<max(0, FPDFClipPath_CountPathSegments(clip, path)) {
+                var x: Float = 0, y: Float = 0
+                guard let segment = FPDFClipPath_GetPathSegment(clip, path, i), FPDFPathSegment_GetPoint(segment, &x, &y) != 0 else { continue }
+                points.append(CGPoint(x: CGFloat(x), y: CGFloat(y)))
+            }
+            guard let first = points.first else { continue }
+            let area = points.reduce(CGRect(origin: first, size: .zero)) { $0.union(CGRect(origin: $1, size: .zero)) }
+            result = result.intersection(area)
+        }
+        return result.isNull ? .zero : result
+    }
+
+    /// Documento nuevo sin ese elemento, ya comprobado.
+    /// Textos invisibles que acompañan a una imagen.
+    private nonisolated func hiddenTexts(over element: PageElement, page: Int) async throws -> [Int32] {
+        try await scan(page: page).texts.filter { $0.isHidden(over: element.bounds) }.map { Int32($0.index) }
+    }
+
+    /// Borra el texto invisible de una imagen, que describe lo que se veía en ella.
+    nonisolated func deletingHiddenTexts(over element: PageElement, page: Int) async throws -> PDFEngine {
+        let texts = try await hiddenTexts(over: element, page: page)
+        if texts.isEmpty { return self }
+        let before = try await elements(page: page)
+        return try await deleting(texts: texts, images: [], before: before, page: page)
+    }
+
+    public nonisolated func deleting(_ element: PageElement, page: Int) async throws -> PDFEngine {
+        let before = try await elements(page: page)
+        guard element.isEditable, before.items.contains(element) else { throw PDFError.edit("El elemento ya no está en la página.") }
+        var texts: [Int32] = [], images: [Int32] = []
+        switch element.kind {
+        case .text: texts = element.objects.map(Int32.init)
+        case .image:
+            images = element.objects.map(Int32.init)
+            texts = try await hiddenTexts(over: element, page: page)
+        case .group: throw PDFError.edit("El contenido agrupado no se puede editar.")
+        }
+        return try await deleting(texts: texts, images: images, before: before, page: page)
+    }
+
+    private nonisolated func deleting(texts: [Int32], images: [Int32], before: PageElements, page: Int) async throws -> PDFEngine {
+        let data = try await Task.detached(priority: .userInitiated) { [self] in
+            try output { bytes, size, password, out, outSize, error, capacity in
+                cq_delete(bytes, size, password, Int32(page), texts, texts.count, images, images.count,
+                          Int32(before.textCount), Int32(before.imageCount), out, outSize, error, capacity)
+            }
+        }.value
+        let result = try await PDFEngine(data: data, password: password)
+        let after = try await result.scan(page: page)
+        guard result.pageSizes == pageSizes, after.texts.count == before.textCount - texts.count,
+              after.images.count == before.imageCount - images.count
+        else { throw PDFError.edit("El resultado no ha superado la comprobación.") }
+        return result
+    }
+}

@@ -1,0 +1,230 @@
+# Guía para crear PDF Simple
+
+## 1. Cómo se usa la app
+
+1. **Inicio.** Una ventana vacía invita a arrastrar un PDF o a pulsar "Abrir PDF".
+2. **Edición.** Miniaturas a la izquierda, página en el centro y barra de herramientas arriba.
+3. **Guardar copia.** El usuario elige una carpeta y la app guarda allí el PDF editado.
+
+| Acción | Cómo |
+|---|---|
+| Abrir | Cmd+O o arrastrar |
+| Borrar página | Seleccionar la miniatura y pulsar Supr o "Borrar página" |
+| Seleccionar texto o imagen | Clic |
+| Editar texto | Doble clic; Intro confirma y Esc cancela |
+| Borrar texto o imagen | Seleccionar y pulsar Supr |
+| Mover o redimensionar imagen | Arrastrar la imagen o sus esquinas; Mayús permite deformarla y Esc cancela |
+| Reemplazar imagen | Botón "Reemplazar" |
+| Deshacer / rehacer | Cmd+Z / Mayús+Cmd+Z |
+| Recorrer textos e imágenes | Tab y Mayús+Tab; las flechas mueven la imagen seleccionada (con Mayús, 10 puntos) |
+| Guardar copia | Cmd+S |
+
+Supr actúa sobre el panel que tiene el foco: la miniatura o el elemento seleccionado, nunca ambos.
+
+## 2. Decisión principal: el motor PDF
+
+Apple incluye PDFKit, que muestra PDF, borra páginas y añade anotaciones, pero **no edita el texto ni las imágenes que ya hay en una página**. Por eso se combinan dos bibliotecas: PDFium, el motor PDF de Chrome, muestra las páginas y localiza cada elemento; qpdf hace los cambios.
+
+- Binarios de PDFium: https://github.com/bblanchon/pdfium-binaries
+- Versión fijada: `chromium/8230`, archivo `pdfium-mac-univ.tgz` (Apple Silicon e Intel, macOS 13 o posterior)
+- SHA-256: `e22a14f8bc8e4f735d1884f003d080da5bb61a1af7d23b6a899f9951a6a8dec0`
+
+- qpdf: https://github.com/qpdf/qpdf (licencia Apache 2.0, probado con la versión 12.4.4)
+
+La app debe incluir las licencias de ambas bibliotecas.
+
+## 3. Límites que conviene conocer
+
+- **El texto de un PDF no tiene párrafos.** Son fragmentos con posición fija. La app los agrupa por líneas, y al alargar una línea el resto no se recoloca. Si el PDF recorta el texto con un marco, lo que sobresale no se ve.
+- **Las fuentes suelen venir recortadas**: solo traen las letras usadas en el documento. Al escribir una letra nueva puede hacer falta otra fuente (apartado 5).
+- **Un PDF escaneado es una imagen.** Su texto no se puede editar sin OCR, que queda fuera de esta versión.
+- **Editar un PDF firmado invalida la firma.** La app debe avisarlo.
+- **No es una herramienta de censura certificada.** Elimina el objeto seleccionado, pero la misma información puede estar en metadatos, anotaciones u otras partes del archivo.
+
+## 4. Arquitectura
+
+```
+Vistas SwiftUI / AppKit  →  EditorModel (@MainActor)  →  PDFEngine (@PDFActor)  →  PDFium (ver) y qpdf (editar)
+```
+
+- **`PDFEngine`** abre, renderiza, enumera elementos, edita y guarda. Es la única capa que conoce PDFium y qpdf.
+- **`EditorModel`** guarda la página actual, la selección, el zoom y si hay cambios pendientes.
+- **La vista de página** es una `NSView` que dibuja la imagen renderizada y, encima, la selección, los tiradores y el campo de texto.
+
+API orientativa del motor:
+
+```swift
+@globalActor actor PDFActor { static let shared = PDFActor() }
+
+struct PageElement: Identifiable, Sendable {
+    enum Kind: Sendable { case text(String), image }
+    let id: UUID
+    let kind: Kind
+    let bounds: CGRect      // en puntos de la página
+    let isEditable: Bool
+}
+
+@PDFActor final class PDFEngine {
+    init(data: Data, password: String?) throws
+    var pageCount: Int { get }
+    func render(page: Int, scale: CGFloat) throws -> CGImage
+    func elements(page: Int) throws -> [PageElement]
+    func deletePage(_ page: Int) throws
+    func setText(_ text: String, element: UUID, page: Int) throws
+    func deleteElement(_ id: UUID, page: Int) throws
+    func setImageFrame(_ rect: CGRect, element: UUID, page: Int) throws
+    func replaceImage(with image: CGImage, element: UUID, page: Int) throws
+    func undo() throws
+    func redo() throws
+    func serialized() throws -> Data
+}
+```
+
+## 5. Cómo se resuelve cada operación
+
+PDFium muestra la página y localiza los elementos. **qpdf hace todos los cambios**, modificando solo la instrucción afectada. No uses `FPDFPage_GenerateContent`: estropea páginas reales (ver fase 0).
+
+El documento abierto es un `Data`. Cada edición produce un `Data` nuevo, que PDFium vuelve a abrir para mostrarlo.
+
+**Abrir.** `FPDF_LoadMemDocument64`. El buffer debe seguir vivo mientras el documento esté abierto. Si falta la contraseña, `FPDF_GetLastError` devuelve `FPDF_ERR_PASSWORD`.
+
+**Relacionar lo que se ve con la instrucción.** El texto número N de PDFium es la instrucción de texto no vacía número N del contenido (`Tj`, `TJ`, `'` o `"`). Con las imágenes ocurre igual (`Do` o imagen incrustada). Antes de editar, comprueba que ambos cuentan lo mismo; si no, marca la página como no editable.
+
+**Borrar texto o imagen.** Se elimina la instrucción. Si el texto siguiente dependía de la posición del borrado, se inserta un desplazamiento equivalente. Se quita también el texto oculto (`ActualText`, `Alt`, `E`) de las marcas que lo rodean, y la imagen de los recursos si ya no se usa.
+
+**Editar texto.** El usuario edita la línea completa, pero solo se reescriben los fragmentos que cambian; los siguientes se desplazan. Así, una palabra en negrita dentro de la línea no pierde su estilo. La fuente se elige en este orden:
+1. La original, si ya se usa en el documento con todas esas letras. Una fuente recortada puede declarar letras que no trae.
+2. La misma fuente instalada en el Mac, si su licencia permite incrustarla.
+3. Liberation Sans, Serif o Mono, incluidas en la app: miden lo mismo que Arial, Times New Roman y Courier New.
+
+En los casos 2 y 3 solo cambian de fuente las palabras con letras nuevas, y la app lo avisa. Se incrustan solo las letras necesarias, como Type0 con `ToUnicode`, para que se puedan copiar. Si ninguna fuente tiene la letra (por ejemplo, un emoji), el cambio se rechaza.
+
+Algunos PDF dibujan el mismo texto dos veces en el mismo sitio. Se muestra como una sola línea y se cambian todas las copias; si no, el texto antiguo seguiría debajo.
+
+**Mover o redimensionar imagen.** Muchos PDF recortan la imagen con un marco. Si solo se mueve la imagen, desaparece al salir de él. Por eso se cierran los niveles `q` que tienen recorte, se aplica la transformación, se repiten sus instrucciones de estado, se dibuja la imagen y se restaura el estado. Así el marco se mueve con ella y lo demás no cambia. No se admite el recorte hecho con texto.
+
+**Reemplazar imagen.** Se crea un recurso nuevo y se cambia solo esa instrucción, así que las demás páginas que usan la imagen no cambian. La nueva se centra en el hueco sin deformarse y no hereda el marco ni las transparencias de la anterior. Los JPEG RGB o grises se incrustan sin recomprimir, con su perfil de color y su orientación, pero sin datos como el lugar de la foto. Los PNG se guardan con su transparencia aparte (`SMask`), en 8 bits y con un máximo de 25 millones de píxeles.
+
+**Borrar página.** La app solo guarda la lista de páginas que quedan, así que borrar y deshacer son inmediatos. qpdf las quita al guardar. También elimina lo que podría conservar su contenido: marcadores, campos de formulario, textos de accesibilidad y recursos compartidos. No se puede borrar la última.
+
+**PDF escaneados.** Si una imagen ocupa la página y no hay texto visible, se avisa de que no se puede editar. El texto invisible que suelen llevar encima no se ofrece para editar, porque el cambio no se vería, y se borra al borrar o reemplazar la imagen.
+
+**PDF firmados.** Se avisa al abrir: cualquier cambio invalida la firma en la copia.
+
+**Elementos anidados.** El contenido dentro de objetos de tipo formulario se muestra como no editable, con una explicación.
+
+**Deshacer.** Cada paso es una revisión: documento y lista de páginas. Los documentos se guardan en archivos temporales sin nombre, que macOS borra al cerrar, con un límite de 2 GB en total.
+
+**Edición restringida.** Si el autor la ha restringido, se avisa al abrir y se permite continuar. La copia conserva la restricción.
+
+**Guardar.** Elige la carpeta con `NSOpenPanel` (`canChooseDirectories = true`, `canChooseFiles = false`) y escribe el `Data` actual sin reemplazar archivos existentes. Antes, vuelve a abrirlo y comprueba el número de páginas.
+
+## 6. Fases
+
+### Fase 0. Prueba técnica
+Programa de consola mínimo, sin interfaz, que valida las decisiones de esta guía.
+
+- [x] El paquete Swift compila y enlaza con `libpdfium.dylib`.
+- [x] `swift test` funciona solo con Command Line Tools.
+- [x] En un PDF de prueba se cambia un texto, se borra otro, se borra una imagen y se borra una página.
+- [x] Al abrir la copia con PDFKit, los cambios están y el texto borrado no se puede extraer.
+- [x] Escribir "ñandú €" con una fuente recortada se ve bien gracias a la fuente alternativa.
+- [x] Lo anterior se repite con al menos tres PDF reales de distinto origen.
+
+Si algo falla, hay que decidir la alternativa antes de continuar.
+
+**Primer intento, solo con PDFium (27-12-2026): no superado.**
+
+| PDF real | Al borrar un solo texto, el resto de la página |
+|---|---|
+| bashref (dvipdfm) | Queda igual |
+| bash y article (Ghostscript) | Cambia el espaciado entre letras |
+| Licencia de macOS | Desaparecen párrafos y salen cuadros |
+| Acknowledgments | La página se ve negra |
+
+La causa está en `FPDFPage_GenerateContent`: reescribe toda la página, no solo el objeto editado.
+
+**Segundo intento, con qpdf (27-12-2026): superado.** Se probaron 11 PDF de macOS, hasta 5 páginas de cada uno: 100 textos borrados, 100 sustituidos y 7 imágenes borradas. El resto de la página quedó idéntico en todos los casos, y el texto borrado no se pudo extraer. En `builtins.pdf` todo el texto está anidado, así que no hubo nada que editar.
+
+Falta probar: PDF de Word, Pages, facturas y páginas web, páginas rotadas y PDF con contraseña.
+
+También se ha confirmado que `FPDFText_SetText` devuelve éxito aunque la fuente recortada no tenga las letras, y dibuja cuadros. No basta con mirar su resultado.
+
+### Fase 1. Base del proyecto
+- [x] qpdf se compila desde el código fuente, en versión fijada, para macOS 14 y para Apple Silicon e Intel. Lo hace `build-qpdf.sh`.
+- [x] `fetch-pdfium.sh` descarga la versión fijada y falla si el SHA-256 no coincide.
+- [x] `make-app.sh` crea el `.app` con `Info.plist`, la biblioteca en `Contents/Frameworks` y firma local (ad hoc).
+- [x] La app abre una ventana vacía con doble clic.
+
+**Resultado (27-12-2026): superada.** La app se ha abierto en Apple Silicon con macOS 27. Falta probarla en un Mac Intel y en macOS 14.
+
+### Fase 2. Abrir y ver
+- [x] Se abre con botón, Cmd+O y arrastrando.
+- [x] Hay miniaturas, navegación y zoom, con nitidez en pantallas Retina.
+- [x] Un PDF con contraseña la pide; uno dañado muestra un error claro.
+- [x] Un PDF de 200 páginas no bloquea la interfaz, porque las miniaturas se generan al hacer falta.
+
+**Resultado (27-12-2026): superada.** El arrastre desde el Finder se comprobó en la fase 7. El motor se ha medido con cinco libros reales de Word e InDesign, de 94 a 576 páginas, y tres de ellos se han abierto en la app. PDFium carga el más largo en unos 0,03 s.
+
+### Fase 3. Guardar copia y borrar páginas
+- [x] Se borra la página seleccionada y no se permite borrar la última.
+- [x] La copia va a la carpeta elegida y nunca sobrescribe.
+- [x] Un test comprueba que el original no cambia ni un byte.
+- [x] Funciona deshacer y rehacer, y se avisa de los cambios sin guardar.
+
+**Resultado (27-12-2026): superada.** Al borrar páginas de cinco libros reales, las páginas conservadas que se compararon salieron idénticas, y generar la copia tardó 0,3 s como máximo.
+
+Pendiente:
+- Al cambiar de documento, macOS registra un aviso interno de `NSTableView` («reentrant operation»). No tiene efecto visible, pero una versión futura podría convertirlo en error.
+
+### Fase 4. Seleccionar y borrar elementos
+- [x] El resaltado coincide con el contenido, también con zoom y en páginas rotadas.
+- [x] Texto e imágenes se borran y no reaparecen al abrir la copia.
+- [x] Se revisa también el texto alternativo guardado en la estructura de accesibilidad del documento.
+
+**Resultado (27-12-2026): superada.** En cinco libros reales se borraron 82 líneas y 36 imágenes sin cambiar ningún píxel fuera de ellas. Ninguna de las páginas analizadas (unas 40 por libro) quedó bloqueada. El contenido agrupado (sobre todo fórmulas) se muestra, pero no se edita.
+
+### Fase 5. Editar texto
+- [x] El campo de edición aparece sobre la línea con un tamaño parecido.
+- [x] Se conservan posición, tamaño y color.
+- [x] Los acentos, la ñ y el símbolo € se ven y se pueden copiar en Vista Previa.
+
+**Resultado (27-12-2026): superada.** En cinco libros reales se hicieron 100 cambios de texto, la mitad con letras nuevas (ñ, Ñ, €), sin alterar nada fuera de la franja de la línea. Cada cambio tardó en torno a 1 s como máximo. Las copias se comprobaron con PDFKit, el motor de Vista Previa, no con la propia Vista Previa.
+
+### Fase 6. Editar imágenes
+- [x] Se mueven, redimensionan y reemplazan por PNG o JPEG.
+- [x] Se conserva la transparencia de los PNG.
+
+**Resultado (27-12-2026): superada.** En cinco libros reales, 45 imágenes se movieron, se redujeron y se reemplazaron (135 cambios) sin alterar nada fuera de los recuadros viejo y nuevo. Cada cambio tardó 1,5 s como máximo.
+
+### Fase 7. Acabado
+- [x] Icono, menús en español, modo oscuro y accesibilidad con VoiceOver.
+- [x] Avisos para PDF escaneados y firmados.
+- [x] Licencias visibles en "Acerca de".
+
+**Resultado (27-12-2026): superada.** La accesibilidad se ha comprobado leyendo lo que la app ofrece a VoiceOver y ejecutando sus acciones; falta escucharla con VoiceOver activado. Los avisos se han probado con PDF generados, no con un escaneo ni una firma reales.
+
+## 7. PDF de prueba
+
+Los tests generan sus propios PDF. Para la prueba manual, reúne copias de:
+
+- un documento exportado desde Word y otro desde Pages;
+- una página web impresa a PDF;
+- una factura con logotipo;
+- un documento escaneado;
+- un PDF con páginas rotadas;
+- un PDF con contraseña.
+
+No añadas al repositorio documentos con datos personales.
+
+## 8. Comprobación final
+
+1. Abrir la factura, cambiar una línea, borrar otra, reemplazar el logotipo y borrar una página.
+2. Deshacer todo y rehacerlo.
+3. Guardar la copia en otra carpeta y abrirla en Vista Previa y en Chrome.
+4. Buscar el texto borrado en la copia: no debe aparecer.
+5. Comprobar que el original sigue intacto.
+
+## 9. Distribución
+
+La firma local basta para usar la app en tu Mac. Para que otras personas la abran sin avisos de seguridad hacen falta una cuenta de Apple Developer, firma Developer ID (también de `libpdfium.dylib`) y notarización. Queda fuera de esta versión.

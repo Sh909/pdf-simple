@@ -1,0 +1,82 @@
+# PDF Simple
+
+App nativa de macOS para editar PDF: abrir, borrar páginas, editar o borrar texto e imágenes, y guardar una copia en la carpeta que elija el usuario.
+
+Plan por fases y detalles técnicos: `GUIA.md`. Prompt de arranque: `PROMPT.md`.
+
+## Reglas que no se rompen
+
+1. **El archivo original nunca se modifica.** Se carga en memoria y solo se escriben copias, sin sobrescribir archivos existentes.
+2. **Editar es editar de verdad.** Se cambia el objeto dentro del PDF. No se tapa el contenido con rectángulos blancos ni anotaciones, y no se convierte la página en imagen.
+3. **Borrar es borrar de verdad.** El texto eliminado no debe poder extraerse de la copia guardada.
+4. **Todo es local.** Sin red, telemetría ni cuentas.
+
+## Stack
+
+- Swift 6, SwiftUI y AppKit donde haga falta. macOS 14 o posterior.
+- PDFium para mostrar páginas y localizar elementos. Binario fijado en `chromium/8230`.
+- qpdf para todos los cambios, desde un módulo C++ con interfaz C (`Sources/CQPDF`). Versión 12.4.4 compilada por `build-qpdf.sh`, estática y sin OpenSSL.
+- PDFKit solo en los tests, como verificador independiente. No puede editar el contenido existente de una página.
+- Swift Package Manager. El equipo de desarrollo tiene Command Line Tools, no Xcode: no uses `xcodebuild` ni crees un `.xcodeproj`.
+
+## Estructura
+
+```
+Package.swift
+Sources/CPDFium/      Cabeceras de PDFium y module.modulemap
+Sources/CQPDF/        Edición quirúrgica con qpdf
+Sources/PDFEngine/    Motor: única capa que importa CPDFium y CQPDF
+Sources/PDFSimple/    App: vistas, estado y paneles
+Sources/Phase0/       Prueba técnica; su código pasará a PDFEngine
+Tests/
+Resources/            Info.plist, icono y fuentes
+Vendor/               PDFium y qpdf; lo generan los scripts, no se edita
+scripts/              Descarga, compilación, tests y empaquetado
+```
+
+## Comandos
+
+```
+scripts/fetch-pdfium.sh   # descarga PDFium y comprueba su SHA-256
+scripts/build-qpdf.sh     # compila qpdf desde el código fuente (necesita cmake)
+swift build
+swift test
+scripts/test-parallel.sh  # los mismos tests en 5 procesos, más rápido
+swift scripts/make-icon.swift  # vuelve a dibujar Resources/AppIcon.icns
+scripts/make-app.sh       # genera build/PDF Simple.app
+```
+
+## Reglas de PDFium
+
+- No es seguro entre hilos, ni siquiera con documentos distintos. Todas las llamadas pasan por un único `@globalActor` llamado `PDFActor`.
+- Los punteros `FPDF_*` no salen de `PDFEngine`. La interfaz usa tipos de valor `Sendable`.
+- **No edites con PDFium.** `FPDFPage_GenerateContent` reescribe toda la página y la estropea en PDF reales.
+- El origen de coordenadas del PDF está abajo a la izquierda, y la página puede estar rotada. Convierte con `FPDF_DeviceToPage` y `FPDF_PageToDevice`.
+
+## Reglas de edición con qpdf
+
+- Cambia solo la instrucción afectada. El resto del contenido de la página queda igual byte a byte.
+- No modifiques recursos ni contenidos compartidos con otras páginas: haz antes una copia para la página.
+- Al borrar o sustituir texto, quita también su texto oculto (`ActualText`, `Alt`, `E`).
+- Un mismo texto puede estar dibujado varias veces en el mismo sitio: cambia o borra todas las copias (`LineGrouping.separateCopies`).
+- Con una fuente incrustada, usa solo letras que ya aparezcan en el documento: puede declarar otras que no contiene.
+- Al borrar o reemplazar una imagen, borra también el texto invisible (OCR) que tenga encima.
+- Al mover una imagen, mueve también los marcos que la recortan (`Place` y `redraw` en `images.cpp`).
+- Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
+- Al borrar, revisa también la estructura de accesibilidad y los recursos heredados: pueden conservar el contenido.
+
+## Particularidades de SwiftUI aquí
+
+- Usa `@ViewState` en lugar de `@State`: en el SDK 27, `@State` es una macro que solo funciona con Xcode.
+- No sustituyas el delegado de la ventana: SwiftUI deja de abrir archivos. Para interceptar el cierre, usa `WindowGuard`.
+- La página se dibuja a mano: cada elemento necesita su `ElementAccessibility` para existir en VoiceOver.
+- Las ventanas auxiliares son `NSPanel`: Cmd+W en una ventana normal pregunta por el documento.
+- Pasa a cada vista el documento y sus páginas juntos. Si una vista lee uno del modelo y recibe el otro, puede mezclar dos PDF y cerrar la app.
+- Un diálogo borra su petición al cerrarse, antes de ejecutar tareas del botón: pasa los datos al botón.
+
+## Convenciones
+
+- Interfaz y mensajes de error en español. Identificadores del código en inglés.
+- Sin `try!` ni desempaquetados forzados fuera de los tests.
+- Cada operación de edición tiene un test que guarda, vuelve a abrir la copia y comprueba el resultado.
+- Una fase está terminada cuando se cumplen sus criterios de `GUIA.md`, no cuando compila.

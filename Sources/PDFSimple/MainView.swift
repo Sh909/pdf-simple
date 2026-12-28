@@ -1,0 +1,289 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct MainView: View {
+    @Bindable var model: EditorModel
+    @ViewState private var password = ""
+    @ViewState private var isDropTarget = false
+
+    var body: some View {
+        content
+            .overlay { if model.isLoading || model.isSaving { ProgressView().controlSize(.large) } }
+            .overlay {
+                if isDropTarget {
+                    RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: 4).allowsHitTesting(false)
+                }
+            }
+            .dropDestination(for: URL.self) { urls, _ in
+                guard let url = urls.first else { return false }
+                Task { await model.confirmAndOpen(url) }
+                return true
+            } isTargeted: { isDropTarget = $0 }
+            .onOpenURL { url in Task { await model.confirmAndOpen(url) } }
+            .onAppear { model.watchPageKeys() }
+            .background(WindowGuard(model: model))
+            .navigationTitle(model.document?.name ?? "PDF Simple")
+            .toolbar { toolbar }
+            .alert(model.errorTitle, isPresented: isPresent($model.errorMessage)) {
+                Button("Aceptar") {}
+            } message: {
+                Text(model.errorMessage ?? "")
+            }
+            .alert(model.openNotice?.title ?? "", isPresented: isPresent($model.openNotice), presenting: model.openNotice) { _ in
+                Button("Entendido") {}
+            } message: { Text($0.message) }
+            .onChange(of: model.selectionNotice ?? model.hint) { _, text in
+                // VoiceOver lee los avisos que aparecen sobre la página.
+                if let text { AccessibilityNotification.Announcement(text).post() }
+            }
+            .alert("Copia guardada", isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { url in
+                Button("Aceptar") {}
+                Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            } message: { url in
+                Text("Se ha guardado «\(url.lastPathComponent)» en «\(url.deletingLastPathComponent().lastPathComponent)». El original no ha cambiado.")
+            }
+            .alert("PDF protegido", isPresented: isPresent($model.passwordRequest), presenting: model.passwordRequest) { request in
+                SecureField("Contraseña", text: $password)
+                Button("Abrir") {
+                    let entered = password
+                    password = ""
+                    Task { await model.submitPassword(entered, for: request) }
+                }
+                Button("Cancelar", role: .cancel) { password = ""; model.passwordRequest = nil }
+            } message: { request in
+                Text(request.wasWrong
+                     ? "La contraseña no es correcta. Vuelve a escribir la de «\(request.url.lastPathComponent)»."
+                     : "Escribe la contraseña de «\(request.url.lastPathComponent)».")
+            }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let document = model.document, model.pages.indices.contains(model.currentPage) {
+            NavigationSplitView {
+                ThumbnailList(model: model, document: document, pages: model.pages)
+                    .navigationSplitViewColumnWidth(min: 140, ideal: 180, max: 280)
+            } detail: {
+                PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
+                           label: "Página \(model.currentPage + 1) de \(model.pageCount)", zoom: model.zoom, selection: model.selection)
+                    .overlay(alignment: .bottom) { notice }
+            }
+        } else {
+            ContentUnavailableView {
+                Label("Ningún PDF abierto", systemImage: "doc.richtext")
+            } description: {
+                Text("Arrastra un PDF aquí o ábrelo desde tu Mac.")
+            } actions: {
+                Button("Abrir PDF…") { model.chooseFile() }.buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    @ViewBuilder private var notice: some View {
+        if let text = model.selectionNotice ?? model.hint {
+            Label(text, systemImage: model.selectionNotice == nil ? "info.circle" : "lock").padding(.horizontal, 14).padding(.vertical, 8)
+                .background(.regularMaterial, in: Capsule()).padding(.bottom, 16)
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if model.document != nil {
+            ToolbarItemGroup {
+                Button("Página anterior", systemImage: "chevron.up") { model.goToPage(model.currentPage - 1) }
+                    .disabled(!model.canGoBack)
+                Text("\(model.currentPage + 1) de \(model.pageCount)").monospacedDigit()
+                    .accessibilityLabel("Página \(model.currentPage + 1) de \(model.pageCount)").padding(.horizontal, 4)
+                Button("Página siguiente", systemImage: "chevron.down") { model.goToPage(model.currentPage + 1) }
+                    .disabled(!model.canGoForward)
+            }
+            ToolbarItemGroup {
+                Button("Alejar", systemImage: "minus.magnifyingglass") { model.zoomOut() }
+                Text(Double(model.visibleScale), format: .percent.precision(.fractionLength(0)))
+                    .monospacedDigit().frame(minWidth: 44)
+                Button("Acercar", systemImage: "plus.magnifyingglass") { model.zoomIn() }
+                Button("Ajustar a la ventana", systemImage: "arrow.up.left.and.down.right.magnifyingglass") { model.zoom = .fit }
+            }
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            if model.document != nil {
+                Button("Borrar selección", systemImage: "eraser") { Task { await model.deleteSelection() } }
+                    .disabled(!model.canDeleteSelection)
+                    .help("Borrar el texto o la imagen seleccionados")
+                Button("Reemplazar imagen", systemImage: "photo.badge.arrow.down") { Task { await model.chooseImageAndReplace() } }
+                    .disabled(!model.canReplaceImage)
+                    .help("Cambiar la imagen seleccionada por un PNG o un JPEG")
+                Button("Borrar página", systemImage: "trash") { model.deleteCurrentPage() }
+                    .disabled(!model.canDeletePage)
+                    .help(model.canDeletePage ? "Borrar la página seleccionada" : "No se puede borrar la única página")
+                Button("Guardar copia", systemImage: "square.and.arrow.down") { Task { await model.chooseFolderAndSave() } }
+                    .disabled(model.isSaving || model.isEditing)
+            }
+            Button("Abrir PDF", systemImage: "folder") { model.chooseFile() }
+        }
+    }
+
+    private func isPresent<T>(_ value: Binding<T?>) -> Binding<Bool> {
+        Binding { value.wrappedValue != nil } set: { if !$0 { value.wrappedValue = nil } }
+    }
+}
+
+struct ThumbnailList: View {
+    let model: EditorModel
+    let document: OpenDocument
+    /// Llega junto con `document`: leerla de `model` podría mezclar las páginas de dos PDF distintos.
+    let pages: [Int]
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            List(selection: selection) {
+                ForEach(Array(pages.enumerated()), id: \.element) { position, page in
+                    Thumbnail(document: document, page: page, number: position + 1)
+                }
+            }
+            .onDeleteCommand { model.deleteCurrentPage() }
+            .onKeyPress(.deleteForward) { model.deleteCurrentPage(); return .handled }
+            .onChange(of: selection.wrappedValue) { _, page in
+                // Después de que la lista termine de actualizarse.
+                if let page { Task { proxy.scrollTo(page) } }
+            }
+        }
+        .id(document.fileID)
+    }
+
+    /// La lista identifica las páginas por su posición original, que no cambia al borrar otras.
+    private var selection: Binding<Int?> {
+        Binding {
+            pages.indices.contains(model.currentPage) ? pages[model.currentPage] : nil
+        } set: { page in
+            if let page, let position = pages.firstIndex(of: page), position != model.currentPage { model.goToPage(position) }
+        }
+    }
+}
+
+struct Thumbnail: View {
+    static let width: CGFloat = 110
+    let document: OpenDocument
+    let page: Int
+    let number: Int
+    @ViewState private var image: CGImage?
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        let size = document.pageSizes[page]
+        VStack(spacing: 4) {
+            ZStack {
+                Color.white
+                if let image { Image(decorative: image, scale: 1).resizable() }
+            }
+            .frame(width: Self.width, height: min(max(Self.width * size.height / size.width, 20), 300))
+            .border(.separator)
+            Text("\(number)").font(.caption).monospacedDigit()
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Página \(number)")
+        // Se dibuja al aparecer y se cancela si se pasa de largo.
+        .task(id: document.thumbnailKey(page), priority: .utility) {
+            // Mientras se dibuja la versión nueva sigue a la vista la anterior.
+            if let new = await document.thumbnail(page, pixelWidth: Self.width * displayScale) { image = new }
+        }
+    }
+}
+
+extension EditorModel {
+    /// RePág y AvPág no usan atajos de menú: macOS los frena al repetirse y las páginas
+    /// seguirían pasando después de soltar la tecla.
+    func watchPageKeys() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let step = switch event.specialKey {
+            case .pageUp: -1
+            case .pageDown: 1
+            default: 0
+            }
+            let handled = MainActor.assumeIsolated {
+                guard step != 0, let self, self.document != nil, let window = event.window,
+                      window.attachedSheet == nil, !(window is NSPanel), !(window.firstResponder is NSText)
+                else { return false }
+                self.goToPage(self.currentPage + step)
+                return true
+            }
+            return handled ? nil : event
+        }
+    }
+
+    func chooseFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await confirmAndOpen(url) }
+    }
+
+    func confirmAndOpen(_ url: URL) async {
+        guard await confirmDiscardingChanges() else { return }
+        await open(url)
+    }
+
+    func chooseImageAndReplace() async {
+        guard canReplaceImage else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.png, .jpeg]
+        panel.allowsMultipleSelection = false
+        panel.message = "Elige la imagen nueva. Se ajustará al hueco de la actual sin deformarse."
+        panel.prompt = "Reemplazar"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        await replaceImage(with: url)
+    }
+
+    /// Mientras un panel está abierto la página no se redibuja: se le da tiempo a mostrar el texto nuevo.
+    private func finishTextEditingBeforePanel() async {
+        guard isEditingText else { return }
+        await finishTextEditing()
+        try? await Task.sleep(for: .milliseconds(300))
+    }
+
+    /// Pide la carpeta y guarda. Devuelve si la copia se ha guardado.
+    @discardableResult func chooseFolderAndSave() async -> Bool {
+        await finishTextEditingBeforePanel()
+        guard let document, !isSaving else { return false }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.directoryURL = document.url.deletingLastPathComponent()
+        panel.message = "Elige la carpeta donde guardar la copia. El original no se modificará."
+        panel.prompt = "Guardar aquí"
+        guard panel.runModal() == .OK, let folder = panel.url else { return false }
+        return await saveCopy(in: folder)
+    }
+
+    /// Si hay cambios sin guardar, pregunta qué hacer. Devuelve si se puede continuar.
+    func confirmDiscardingChanges() async -> Bool {
+        await finishTextEditingBeforePanel()
+        guard hasUnsavedChanges, let document else { return true }
+        guard !isConfirming else { return false }
+        isConfirming = true
+        defer { isConfirming = false }
+        let alert = NSAlert()
+        alert.messageText = "¿Quieres guardar una copia de «\(document.name)» con los cambios?"
+        alert.informativeText = "Si no la guardas, los cambios se perderán. El original no se modifica."
+        alert.addButton(withTitle: "Guardar copia…")
+        alert.addButton(withTitle: "Cancelar")
+        let discard = alert.addButton(withTitle: "No guardar")
+        discard.hasDestructiveAction = true
+        discard.keyEquivalent = "d"
+        discard.keyEquivalentModifierMask = .command
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            guard await chooseFolderAndSave() else { return false }
+            savedCopy = nil  // La ventana cambia o se cierra: sobra el aviso.
+            return true
+        case .alertThirdButtonReturn: return true
+        default: return false
+        }
+    }
+}
+
+/// En el SDK 27, `@State` es una macro que necesita Xcode. Con este alias se usa el tipo directamente.
+typealias ViewState = SwiftUI.State
