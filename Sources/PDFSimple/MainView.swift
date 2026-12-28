@@ -73,7 +73,8 @@ struct MainView: View {
             } detail: {
                 PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
                            label: "Página \(model.currentPage + 1) de \(model.pageCount)", zoom: model.zoom, selection: model.selection,
-                           isPlacingText: model.isPlacingText, newTextStyle: model.newTextStyle)
+                           isPlacingText: model.isPlacingText, newTextStyle: model.newTextStyle,
+                           matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
                     .overlay(alignment: .bottom) {
                         VStack(spacing: 0) {
                             if model.isFormattingNearTop { formatBar }
@@ -81,6 +82,7 @@ struct MainView: View {
                         }
                     }
                     .overlay(alignment: .top) { if !model.isFormattingNearTop { formatBar } }
+                    .safeAreaInset(edge: .top, spacing: 0) { if model.search.isVisible { SearchBar(search: model.search) } }
             }
         } else {
             ContentUnavailableView {
@@ -141,6 +143,7 @@ struct MainView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if model.document != nil {
+                Button("Buscar", systemImage: "magnifyingglass") { Task { await model.startSearch() } }.help("Buscar texto en el PDF (⌘F)")
                 Button("Añadir texto", systemImage: "character.textbox") { Task { await model.startPlacingText() } }
                     .disabled(!model.canAdd)
                     .help("Añadir texto: después, haz clic donde quieras escribir")

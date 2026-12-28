@@ -13,6 +13,8 @@ struct PageCanvas: NSViewRepresentable {
     let selection: EditorModel.Selection?
     let isPlacingText: Bool
     let newTextStyle: NewText.Style
+    let matches: [PageText.Match]
+    let currentMatch: SearchModel.Result?
 
     func makeNSView(context: Context) -> PageScrollView { PageScrollView(model: model) }
     func updateNSView(_ view: PageScrollView, context: Context) {
@@ -20,6 +22,7 @@ struct PageCanvas: NSViewRepresentable {
         view.pageView.selected = selection?.page == page ? selection?.element : nil
         view.pageView.isPlacingText = isPlacingText
         view.pageView.editor?.apply(newTextStyle)
+        view.showMatches(matches, current: currentMatch.flatMap { $0.page == page ? $0.match : nil })
     }
 }
 
@@ -81,6 +84,38 @@ final class PageScrollView: NSScrollView, PageArea {
             reflectScrolledClipView(contentView)
         }
         renderIfNeeded(edited: edited)
+    }
+
+    private struct ShownMatches: Equatable { let version: String, file: UUID, matches: [PageText.Match] }
+    private var shownMatches: ShownMatches?
+    private var currentMatch: PageText.Match?
+    private var matchTask: Task<Void, Never>?
+    /// Hay que enseñar el resultado actual en cuanto se sepa dónde está.
+    private var needsScroll = false
+
+    /// Resalta los resultados de la búsqueda y lleva la vista al actual cuando cambia.
+    func showMatches(_ matches: [PageText.Match], current: PageText.Match?) {
+        guard let document else { return }
+        let wanted = ShownMatches(version: document.thumbnailKey(page), file: document.fileID, matches: matches)
+        if current != currentMatch || wanted.version != shownMatches?.version || wanted.file != shownMatches?.file { needsScroll = current != nil }
+        currentMatch = current
+        pageView.currentMatch = current.flatMap(matches.firstIndex)
+        guard wanted != shownMatches else { scrollToMatch(); return }
+        shownMatches = wanted
+        matchTask?.cancel()
+        pageView.matchBoxes = []
+        guard !matches.isEmpty else { return }
+        matchTask = Task { [weak self, page] in
+            guard let boxes = try? await document.engine.boxes(of: matches, page: page), !Task.isCancelled, let self else { return }
+            pageView.matchBoxes = boxes
+            scrollToMatch()
+        }
+    }
+
+    private func scrollToMatch() {
+        guard needsScroll, let box = pageView.currentMatchBox else { return }
+        needsScroll = false
+        pageView.scrollToVisible(box.insetBy(dx: -40, dy: -60))
     }
 
     var visiblePage: CGRect { pageView.visibleRect }
@@ -166,6 +201,13 @@ final class PageView: NSView {
         }
     }
     var elements: PageElements? { didSet { hovered = nil; updateHover(); updateAccessibility() } }
+    /// Resultados de la búsqueda: los recuadros de cada uno y cuál es el actual.
+    var matchBoxes: [[CGRect]] = [] { didSet { if matchBoxes != oldValue { needsDisplay = true } } }
+    var currentMatch: Int? { didSet { if currentMatch != oldValue { needsDisplay = true } } }
+    var currentMatchBox: CGRect? {
+        guard let currentMatch, matchBoxes.indices.contains(currentMatch), let first = matchBoxes[currentMatch].first else { return nil }
+        return matchBoxes[currentMatch].dropFirst().reduce(first) { $0.union($1) }
+    }
     var selected: PageElement? { didSet { if selected != oldValue { needsDisplay = true } } }
     private var hovered: PageElement? { didSet { if hovered != oldValue { needsDisplay = true } } }
     private let model: EditorModel
@@ -201,12 +243,25 @@ final class PageView: NSView {
             ])
             text.draw(at: NSPoint(x: (bounds.width - text.size().width) / 2, y: bounds.midY))
         }
+        drawMatches()
         if let drag, drag.hasMoved { draw(drag); return }
         if let hovered, hovered != selected { outline(hovered, isSelected: false) }
         if let selected {
             outline(selected, isSelected: true)
             if selected.isResizable { drawHandles(selected.bounds) }
         }
+    }
+
+    /// Como un rotulador: el texto se sigue leyendo debajo.
+    private func drawMatches() {
+        guard !matchBoxes.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        context.setBlendMode(.multiply)
+        for (index, boxes) in matchBoxes.enumerated() {
+            context.setFillColor(index == currentMatch ? CGColor(srgbRed: 1, green: 0.62, blue: 0.2, alpha: 1) : CGColor(srgbRed: 1, green: 0.93, blue: 0.45, alpha: 1))
+            for box in boxes { context.fill(box.insetBy(dx: -1, dy: -1.5)) }
+        }
+        context.restoreGState()
     }
 
     private func outline(_ element: PageElement, isSelected: Bool) {

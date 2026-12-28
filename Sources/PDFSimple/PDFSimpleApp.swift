@@ -27,10 +27,14 @@ import SwiftUI
             }
             CommandGroup(replacing: .undoRedo) {
                 // Mientras se escribe, deshacer actúa sobre el campo de texto.
-                Button("Deshacer") { if model.isEditingText { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) } else { model.undo() } }
-                    .keyboardShortcut("z").disabled(!model.canUndo && !model.isEditingText)
-                Button("Rehacer") { if model.isEditingText { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) } else { model.redo() } }
-                    .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo && !model.isEditingText)
+                Button("Deshacer") { if isTyping { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) } else { model.undo() } }
+                    .keyboardShortcut("z").disabled(!model.canUndo && !model.isEditingText && !model.search.isVisible)
+                Button("Rehacer") { if isTyping { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) } else { model.redo() } }
+                    .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo && !model.isEditingText && !model.search.isVisible)
+                Divider()
+                Button("Buscar…") { Task { await model.startSearch() } }.keyboardShortcut("f").disabled(model.document == nil)
+                Button("Resultado siguiente") { model.search.step(1) }.keyboardShortcut("g").disabled(model.search.results.isEmpty)
+                Button("Resultado anterior") { model.search.step(-1) }.keyboardShortcut("g", modifiers: [.command, .shift]).disabled(model.search.results.isEmpty)
                 Divider()
                 Button("Añadir texto") { Task { await model.startPlacingText() } }.keyboardShortcut("t", modifiers: [.command, .control]).disabled(!model.canAdd)
                 Button("Añadir imagen…") { Task { await model.chooseImageAndAdd() } }.keyboardShortcut("i", modifiers: [.command, .control]).disabled(!model.canAdd)
@@ -56,6 +60,9 @@ import SwiftUI
             }
         }
     }
+
+    /// El cursor está en un campo: el de la página o el de búsqueda.
+    private var isTyping: Bool { model.isEditingText || NSApp.keyWindow?.firstResponder is NSText }
 
     private func closeKeyWindow() {
         guard let window = NSApp.keyWindow else { return }

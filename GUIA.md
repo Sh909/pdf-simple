@@ -253,10 +253,18 @@ Límites:
 - Las páginas añadidas pierden sus etiquetas de accesibilidad, y los adjuntos del otro PDF no se copian.
 - No se añaden PDF cuyo autor ha restringido la edición.
 
+### Fase 12. Buscar
+- [x] Buscar en todo el documento sin distinguir mayúsculas ni acentos, también entre líneas y en palabras partidas con guion.
+- [x] Resaltar los resultados, pasar de uno a otro y desplazar la página hasta el actual.
+- [x] Los resultados se actualizan al editar, mover o borrar páginas.
+
+**Resultado (28-12-2026): superada.** En cinco libros reales se buscaron cuatro palabras y se compararon los resultados con los de PDFKit. PDF Simple encontró los mismos o alguno más, salvo unos pocos en cuatro páginas de un libro. Leer el libro más largo (576 páginas) tarda 1,4 s la primera vez; después cada búsqueda es inmediata.
+
+Límite: si una palabra compuesta se parte justo por su guion al final de la línea, se encuentra escrita sin él.
+
 ### Siguientes fases
 Funciones habituales en los editores más conocidos (Acrobat, PDF Expert, Vista Previa, Stirling PDF) que encajan con las reglas del proyecto, por orden propuesto:
 
-- **12. Buscar** texto en el documento.
 - **13. Anotar y firmar:** resaltar, subrayar, notas y firma manuscrita.
 - **14. Rellenar formularios.**
 - **15. Comprimir y proteger** la copia con contraseña.

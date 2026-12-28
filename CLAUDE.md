@@ -78,6 +78,7 @@ scripts/make-app.sh       # genera build/PDF Simple.app
 - Las ventanas auxiliares son `NSPanel`: Cmd+W en una ventana normal pregunta por el documento.
 - Pasa a cada vista el documento y sus páginas juntos. Si una vista lee uno del modelo y recibe el otro, puede mezclar dos PDF y cerrar la app.
 - `onMove` puede avisar solo de la página arrastrada aunque haya varias seleccionadas: usa `targets(at:)`.
+- El campo de búsqueda convive con los menús: ⌘Z actúa sobre él si tiene el cursor (`isTyping`).
 - Un diálogo borra su petición al cerrarse, antes de ejecutar tareas del botón: pasa los datos al botón.
 
 ## Convenciones

@@ -223,19 +223,9 @@ extension PDFEngine {
         defer { FPDF_ClosePage(page) }
         let textPage = FPDFText_LoadPage(page)
         defer { FPDFText_ClosePage(textPage) }
-        let size = pageSizes[index], strings = Self.strings(in: textPage)
+        let strings = Self.strings(in: textPage)
 
-        /// De coordenadas del PDF a puntos de la vista.
-        func toView(_ box: CGRect) -> CGRect {
-            let precision: CGFloat = 100
-            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-                var dx: Int32 = 0, dy: Int32 = 0
-                FPDF_PageToDevice(page, 0, 0, Int32(size.width * precision), Int32(size.height * precision), 0, Double(x), Double(y), &dx, &dy)
-                return CGPoint(x: CGFloat(dx) / precision, y: CGFloat(dy) / precision)
-            }
-            let a = point(box.minX, box.minY), b = point(box.maxX, box.maxY)
-            return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
-        }
+        func toView(_ box: CGRect) -> CGRect { self.toView(box, page: page, index: index) }
         func box(_ object: FPDF_PAGEOBJECT) -> CGRect {
             var (l, b, r, t): (Float, Float, Float, Float) = (0, 0, 0, 0)
             guard FPDFPageObj_GetBounds(object, &l, &b, &r, &t) != 0 else { return .zero }

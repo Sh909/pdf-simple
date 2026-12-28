@@ -31,6 +31,7 @@ enum TextEntry {
     /// Versión de cada página editada, para no reutilizar una miniatura antigua.
     private let pageVersions: [Int: UUID]
     private var elementCache: [Int: PageElements] = [:]
+    private var textCache: [Int: PageText] = [:]
 
     var pageSizes: [CGSize] { engine.pageSizes }
 
@@ -50,6 +51,8 @@ enum TextEntry {
         fileID = previous.fileID
         pageVersions = previous.pageVersions.merging(changedPages.map { ($0, UUID()) }) { $1 }
         thumbnails = previous.thumbnails
+        textCache = previous.textCache
+        for page in changedPages { textCache[page] = nil }
     }
 
     func thumbnailKey(_ page: Int) -> String { "\(page)-\(pageVersions[page]?.uuidString ?? "")" }
@@ -58,6 +61,14 @@ enum TextEntry {
         if let known = elementCache[page] { return known }
         let found = try await engine.elements(page: page)
         elementCache[page] = found
+        return found
+    }
+
+    /// Texto para buscar. Se guarda: solo se vuelve a leer el de las páginas que cambian.
+    func text(_ page: Int) async throws -> PageText {
+        if let known = textCache[page] { return known }
+        let found = try await engine.text(page: page)
+        textCache[page] = found
         return found
     }
 
@@ -99,7 +110,10 @@ enum TextEntry {
         let page: Int
     }
 
-    private var revision: Revision?
+    private var revision: Revision? {
+        didSet { search.update(revision?.document, pages: revision?.pages ?? []) }
+    }
+    let search = SearchModel()
     var document: OpenDocument? { revision?.document }
     private(set) var selection: Selection?
     private(set) var isEditing = false
@@ -171,7 +185,18 @@ enum TextEntry {
     var canGoBack: Bool { currentPage > 0 }
     var canGoForward: Bool { currentPage + 1 < pageCount }
 
-    init(fonts: FontLibrary = .bundled) { self.fonts = fonts }
+    init(fonts: FontLibrary = .bundled) {
+        self.fonts = fonts
+        search.showPage = { [weak self] in self?.goToPage($0) }
+        search.visiblePage = { [weak self] in self?.currentPage ?? 0 }
+    }
+
+    func startSearch() async {
+        await finishTextEditing()
+        guard document != nil else { return }
+        isPlacingText = false
+        search.open()
+    }
 
     // MARK: Abrir
 
