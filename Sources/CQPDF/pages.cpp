@@ -5,6 +5,7 @@
 #include <functional>
 #include <qpdf/Buffer.hh>
 #include <qpdf/QPDF.hh>
+#include <qpdf/QPDFAcroFormDocumentHelper.hh>
 #include <qpdf/QPDFOutlineDocumentHelper.hh>
 #include <qpdf/QPDFPageDocumentHelper.hh>
 #include <qpdf/QPDFPageLabelDocumentHelper.hh>
@@ -158,15 +159,143 @@ void rotatePage(QPDF &pdf, int index, int degrees) {
     page.removeKey("/Thumb"); // la miniatura incrustada seguiría sin girar
 }
 
+/// Cambia un destino con nombre por la página a la que lleva: los nombres son del documento y no viajan con las páginas.
+void resolveDestination(OH holder, QPDFOutlineDocumentHelper &names) {
+    if (!holder.isDictionary()) return;
+    auto fix = [&](OH o, char const *key) {
+        auto d = o.getKey(key);
+        if (!d.isName() && !d.isString()) return;
+        auto found = names.resolveNamedDest(d);
+        if (found.isDictionary()) found = found.getKey("/D");
+        if (found.isArray()) o.replaceKey(key, found.shallowCopy()); else o.removeKey(key);
+    };
+    fix(holder, "/Dest");
+    auto action = holder.getKey("/A");
+    if (action.isDictionary() && action.getKey("/S").isNameAndEquals("/GoTo")) fix(action, "/D");
+}
+
+void prepareOutlines(std::vector<QPDFOutlineObjectHelper> items, QPDFOutlineDocumentHelper &names) {
+    for (auto &item : items) {
+        auto o = item.getObjectHandle();
+        o.removeKey("/SE"); // arrastraría la estructura de accesibilidad del otro documento
+        resolveDestination(o, names);
+        prepareOutlines(item.getKids(), names);
+    }
+}
+
+/// Pone los marcadores del otro documento detrás de los que ya hay.
+void appendOutlines(QPDF &pdf, QPDF &other, QPDFOutlineDocumentHelper &names) {
+    if (!names.hasOutlines()) return;
+    prepareOutlines(names.getTopLevelOutlines(), names);
+    auto source = other.getRoot().getKey("/Outlines");
+    if (!source.isIndirect()) source = other.makeIndirectObject(source);
+    auto added = pdf.copyForeignObject(source), root = pdf.getRoot(), mine = root.getKey("/Outlines");
+    if (!mine.isDictionary() || !mine.getKey("/Last").isDictionary()) { root.replaceKey("/Outlines", added); return; }
+    if (!mine.isIndirect()) { mine = pdf.makeIndirectObject(mine); root.replaceKey("/Outlines", mine); }
+    auto first = added.getKey("/First"), last = mine.getKey("/Last");
+    std::set<QPDFObjGen> seen;
+    for (auto o = first; o.isDictionary() && seen.insert(o.getObjGen()).second; o = o.getKey("/Next")) o.replaceKey("/Parent", mine);
+    last.replaceKey("/Next", first);
+    first.replaceKey("/Prev", last);
+    mine.replaceKey("/Last", added.getKey("/Last"));
+    auto count = [](OH o) { return o.getKey("/Count").isInteger() ? std::max(0LL, o.getKey("/Count").getIntValue()) : 0LL; };
+    mine.replaceKey("/Count", OH::newInteger(count(mine) + count(added)));
+}
+
+/// Conserva qué capas del otro documento estaban ocultas: sin esto se verían.
+void appendLayers(QPDF &pdf, QPDF &other) {
+    auto source = other.getRoot().getKey("/OCProperties");
+    if (!source.isDictionary() || !source.getKey("/OCGs").isArray()) return;
+    auto root = pdf.getRoot();
+    if (!root.getKey("/OCProperties").isDictionary()) {
+        auto properties = OH::newDictionary(); properties.replaceKey("/D", OH::newDictionary());
+        root.replaceKey("/OCProperties", properties);
+    }
+    auto mine = root.getKey("/OCProperties");
+    if (!mine.getKey("/D").isDictionary()) mine.replaceKey("/D", OH::newDictionary());
+    auto state = mine.getKey("/D"), theirs = source.getKey("/D");
+    auto list = [](OH in, char const *key) {
+        if (!in.getKey(key).isArray()) in.replaceKey(key, OH::newArray());
+        return in.getKey(key);
+    };
+    auto ids = [&](char const *key) {
+        Ids out;
+        auto a = theirs.isDictionary() ? theirs.getKey(key) : OH::newNull();
+        if (a.isArray()) for (auto &x : a.getArrayAsVector()) out.insert(x.getObjGen());
+        return out;
+    };
+    auto on = ids("/ON"), off = ids("/OFF");
+    bool hidden = theirs.isDictionary() && theirs.getKey("/BaseState").isNameAndEquals("/OFF");
+    for (auto &layer : source.getKey("/OCGs").getArrayAsVector()) {
+        if (!layer.isIndirect() || !layer.isDictionary()) continue;
+        auto copy = pdf.copyForeignObject(layer);
+        list(mine, "/OCGs").appendItem(copy);
+        bool isOff = off.count(layer.getObjGen()) > 0 || (hidden && on.count(layer.getObjGen()) == 0);
+        list(state, isOff ? "/OFF" : "/ON").appendItem(copy);
+    }
+}
+
+/// Añade al final todas las páginas de otro documento, con sus enlaces, formularios, marcadores y capas.
+void appendPages(QPDF &pdf, QPDF &other) {
+    QPDFPageDocumentHelper helper(pdf), source(other);
+    other.pushInheritedAttributesToPage();
+    auto pages = source.getAllPages();
+    if (pages.empty()) throw std::runtime_error("el otro documento no tiene páginas");
+    auto first = (long long)helper.getAllPages().size();
+
+    QPDFOutlineDocumentHelper names(other);
+    for (auto &page : pages) {
+        auto o = page.getObjectHandle();
+        // Estos números señalan la estructura de accesibilidad de su documento; aquí señalarían otra cosa.
+        o.removeKey("/StructParents");
+        auto annotations = o.getKey("/Annots");
+        if (annotations.isArray()) for (auto &a : annotations.getArrayAsVector()) {
+            if (!a.isDictionary()) continue;
+            a.removeKey("/StructParent");
+            resolveDestination(a, names);
+        }
+    }
+
+    QPDFPageLabelDocumentHelper labels(pdf), otherLabels(other);
+    std::vector<OH> list;
+    bool labelled = labels.hasPageLabels() || otherLabels.hasPageLabels();
+    if (labelled) {
+        // qpdf falla si se le piden las etiquetas de un documento que no tiene: sus páginas se numeran desde el 1.
+        auto collect = [&](QPDFPageLabelDocumentHelper &from, long long count, long long start) {
+            if (from.hasPageLabels()) { from.getLabelsForPageRange(0, count - 1, start, list); return; }
+            list.push_back(OH::newInteger(start));
+            list.push_back(OH::parse("<</S/D/St 1>>"));
+        };
+        collect(labels, first, 0);
+        collect(otherLabels, (long long)pages.size(), first);
+    }
+
+    QPDFAcroFormDocumentHelper forms(pdf), otherForms(other);
+    std::vector<OH> added;
+    for (auto &page : pages) {
+        helper.addPage(page, false);
+        added.push_back(pdf.getAllPages().back());
+    }
+    // Con todas las páginas ya copiadas, y cambiando el nombre de los campos que se repitan.
+    if (otherForms.hasAcroForm())
+        for (size_t i = 0; i < pages.size(); ++i) forms.fixCopiedAnnotations(added[i], pages[i].getObjectHandle(), otherForms);
+    appendOutlines(pdf, other, names);
+    appendLayers(pdf, other);
+    if (labelled) {
+        auto tree = OH::newDictionary(); tree.replaceKey("/Nums", OH::newArray(list));
+        pdf.getRoot().replaceKey("/PageLabels", tree);
+    }
+}
+
 /// Abre el PDF, le aplica un cambio y devuelve el resultado con la protección original.
 int rewrite(const uint8_t *p, size_t n, const char *password, std::function<void(QPDF &)> const &change,
-            uint8_t **out, size_t *on, char *err, size_t en) {
+            uint8_t **out, size_t *on, char *err, size_t en, std::function<void(QPDFWriter &)> const &configure = {}) {
     try {
         QPDF pdf;
         pdf.setSuppressWarnings(true);
         pdf.processMemoryFile("in", reinterpret_cast<const char *>(p), n, password);
         change(pdf);
-        QPDFWriter w(pdf); w.setOutputMemory(); w.write();
+        QPDFWriter w(pdf); w.setOutputMemory(); if (configure) configure(w); w.write();
         auto b = w.getBufferSharedPointer();
         *out = static_cast<uint8_t *>(malloc(b->getSize()));
         if (!*out) throw std::bad_alloc();
@@ -184,7 +313,17 @@ int cq_keep_pages(const uint8_t *p, size_t n, const char *password, const int *l
     return rewrite(p, n, password, [&](QPDF &pdf) { keepPages(pdf, std::vector<int>(list, list + count)); }, out, on, err, en);
 }
 
-int cq_rotate_page(const uint8_t *p, size_t n, const char *password, int page, int degrees,
-                   uint8_t **out, size_t *on, char *err, size_t en) {
-    return rewrite(p, n, password, [&](QPDF &pdf) { rotatePage(pdf, page, degrees); }, out, on, err, en);
+int cq_rotate_pages(const uint8_t *p, size_t n, const char *password, const int *list, size_t count, int degrees,
+                    uint8_t **out, size_t *on, char *err, size_t en) {
+    return rewrite(p, n, password, [&](QPDF &pdf) { for (size_t i = 0; i < count; ++i) rotatePage(pdf, list[i], degrees); }, out, on, err, en);
+}
+
+int cq_append_pages(const uint8_t *p, size_t n, const char *password, const uint8_t *q, size_t m, const char *otherPassword,
+                    uint8_t **out, size_t *on, char *err, size_t en) {
+    QPDF other; // sus datos se leen al escribir el resultado: tiene que seguir abierto
+    other.setSuppressWarnings(true);
+    return rewrite(p, n, password, [&](QPDF &pdf) {
+        other.processMemoryFile("other", reinterpret_cast<const char *>(q), m, otherPassword);
+        appendPages(pdf, other);
+    }, out, on, err, en, [&](QPDFWriter &w) { w.setMinimumPDFVersion(other.getVersionAsPDFVersion()); });
 }

@@ -34,6 +34,8 @@ public struct RenderedPage: @unchecked Sendable {
     /// Contiene alguna firma digital: cualquier cambio la invalida.
     public nonisolated let isSigned: Bool
     public nonisolated var byteCount: Int { handle.storage.size }
+    /// Se ha abierto con contraseña.
+    public nonisolated var isProtected: Bool { password != nil }
     var document: FPDF_DOCUMENT? { handle.document }
 
     /// Límite por imagen (unos 160 MB) para que un zoom alto no agote la memoria.
@@ -85,17 +87,36 @@ public struct RenderedPage: @unchecked Sendable {
         return result
     }
 
-    /// Documento nuevo con la página girada 90 grados.
-    public nonisolated func rotating(page: Int, clockwise: Bool) async throws -> PDFEngine {
-        guard pageSizes.indices.contains(page) else { throw PDFError.page(page) }
+    /// Documento nuevo con las páginas de otro al final.
+    public nonisolated func appending(_ other: PDFEngine) async throws -> PDFEngine {
+        let data = try await Task.detached(priority: .userInitiated) { [self] in
+            let bytes = UnsafePointer(other.handle.storage.pointer.assumingMemoryBound(to: UInt8.self)), count = other.handle.storage.size
+            return try output { mine, size, password, out, outSize, error, capacity in
+                var status: Int32 = 1
+                for candidate in Self.encodings(of: other.password) where status != 0 {
+                    status = if let candidate { cq_append_pages(mine, size, password, bytes, count, candidate, out, outSize, error, capacity) }
+                        else { cq_append_pages(mine, size, password, bytes, count, nil, out, outSize, error, capacity) }
+                }
+                return status
+            }
+        }.value
+        let result = try await PDFEngine(data: data, password: password)
+        guard result.pageSizes == pageSizes + other.pageSizes else { throw PDFError.edit("La unión no ha superado la comprobación.") }
+        return result
+    }
+
+    /// Documento nuevo con las páginas giradas 90 grados.
+    public nonisolated func rotating(pages: [Int], clockwise: Bool) async throws -> PDFEngine {
+        guard !pages.isEmpty, Set(pages).count == pages.count, pages.allSatisfy(pageSizes.indices.contains) else { throw PDFError.edit("Lista de páginas no válida.") }
+        let list = pages.map(Int32.init)
         let data = try await Task.detached(priority: .userInitiated) { [self] in
             try output { bytes, size, password, out, outSize, error, capacity in
-                cq_rotate_page(bytes, size, password, Int32(page), clockwise ? 90 : -90, out, outSize, error, capacity)
+                cq_rotate_pages(bytes, size, password, list, list.count, clockwise ? 90 : -90, out, outSize, error, capacity)
             }
         }.value
         let result = try await PDFEngine(data: data, password: password)
         var expected = pageSizes
-        expected[page] = CGSize(width: pageSizes[page].height, height: pageSizes[page].width)
+        for page in pages { expected[page] = CGSize(width: pageSizes[page].height, height: pageSizes[page].width) }
         guard result.pageSizes == expected else { throw PDFError.edit("El giro no ha superado la comprobación.") }
         return result
     }

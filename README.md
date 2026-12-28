@@ -11,7 +11,8 @@
 
 - **Texto:** editar, mover, borrar y añadir líneas; cambiar fuente, tamaño, color, negrita y cursiva.
 - **Imágenes:** añadir, mover, cambiar de tamaño, reemplazar y borrar (PNG y JPEG).
-- **Páginas:** reordenar, girar y borrar.
+- **Páginas:** reordenar, girar y borrar, una o varias a la vez.
+- **Archivos:** unir varios PDF, extraer páginas y dividir un PDF en varios.
 - **Deshacer y rehacer** todos los cambios, y uso con teclado.
 - PDF con contraseña, y avisos para los firmados y los escaneados.
 
@@ -61,7 +62,7 @@ El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple
 
 ## English
 
-PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, and reorders, rotates or deletes pages. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface is in Spanish. [Download the latest release](https://github.com/Sh909/pdf-simple/releases/latest); it is not notarized, so the first time allow it in System Settings › Privacy & Security. To build it yourself, install the Command Line Tools and CMake, then run `scripts/make-app.sh`.
+PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, reorders, rotates or deletes pages, and merges, splits or extracts PDFs. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface is in Spanish. [Download the latest release](https://github.com/Sh909/pdf-simple/releases/latest); it is not notarized, so the first time allow it in System Settings › Privacy & Security. To build it yourself, install the Command Line Tools and CMake, then run `scripts/make-app.sh`.
 
 ## Licencia
 

@@ -43,12 +43,12 @@ enum TextEntry {
         thumbnails.totalCostLimit = 80_000_000
     }
 
-    /// Versión nueva del mismo archivo, con una página cambiada.
-    init(_ previous: OpenDocument, engine: PDFEngine, changedPage: Int) {
+    /// Versión nueva del mismo archivo, con páginas cambiadas o añadidas.
+    init(_ previous: OpenDocument, engine: PDFEngine, changedPages: [Int]) {
         self.engine = engine
         url = previous.url
         fileID = previous.fileID
-        pageVersions = previous.pageVersions.merging([changedPage: UUID()]) { $1 }
+        pageVersions = previous.pageVersions.merging(changedPages.map { ($0, UUID()) }) { $1 }
         thumbnails = previous.thumbnails
     }
 
@@ -79,6 +79,8 @@ enum TextEntry {
         let data: Data
         let url: URL
         var wasWrong: Bool
+        /// Quien espera la contraseña para añadir el PDF; nil si es para abrirlo.
+        var reply: (@MainActor (String?) -> Void)?
     }
 
     static let zoomRange: ClosedRange<CGFloat> = 0.1...8
@@ -130,9 +132,20 @@ enum TextEntry {
     private var redoStack: [Revision] = []
     private var savedID = 0
     private(set) var isSaving = false
+    /// Archivos escritos al dividir el PDF.
+    private(set) var splitProgress: (done: Int, total: Int)?
+    @ObservationIgnored private var splitTask: Task<URL, any Error>?
+    /// Se está eligiendo cómo dividirlo.
+    var isChoosingSplit = false
     var savedCopy: URL?
     private(set) var isLoading = false
     private(set) var currentPage = 0
+    /// Páginas elegidas en las miniaturas, por su posición original. Incluye siempre la que se ve.
+    private(set) var selectedPages: Set<Int> = []
+    /// Se están leyendo otros PDF para añadirlos.
+    private(set) var isAddingFiles = false
+    /// PDF que se añadirán en cuanto se abra el primero.
+    @ObservationIgnored private var filesToAdd: [URL] = []
     var zoom = Zoom.fit
     /// Escala que se ve ahora mismo; la informa la vista de página.
     var visibleScale: CGFloat = 1
@@ -148,7 +161,7 @@ enum TextEntry {
     var pages: [Int] { revision?.pages ?? [] }
     var pageCount: Int { pages.count }
     var hasUnsavedChanges: Bool { revision.map { $0.id != savedID } ?? false }
-    var canDeletePage: Bool { pageCount > 1 && !isEditing }
+    var canDeletePage: Bool { canDeletePages(at: currentPage) }
     var canRotatePage: Bool { document != nil && !isEditing }
     var canDeleteSelection: Bool { selection?.element.isEditable == true && !isEditing && !isEditingText }
     var canReplaceImage: Bool { canDeleteSelection && selection?.element.kind == .image }
@@ -162,11 +175,12 @@ enum TextEntry {
 
     // MARK: Abrir
 
-    func open(_ url: URL) async {
+    func open(_ url: URL, adding others: [URL] = []) async {
         openID += 1
         let id = openID
         isLoading = true
-        passwordRequest = nil
+        filesToAdd = others
+        cancelPassword(passwordRequest)
         let data = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: url) }.value
         guard id == openID else { return }
         guard let data else {
@@ -181,9 +195,15 @@ enum TextEntry {
     /// Recibe la petición porque el diálogo la borra de `passwordRequest` al cerrarse.
     func submitPassword(_ password: String, for request: PasswordRequest) async {
         passwordRequest = nil
+        if let reply = request.reply { reply(password); return }
         openID += 1
         isLoading = true
         await load(request.data, url: request.url, password: password, id: openID)
+    }
+
+    func cancelPassword(_ request: PasswordRequest?) {
+        passwordRequest = nil
+        request?.reply?(nil)
     }
 
     private func load(_ data: Data, url: URL, password: String?, id: Int) async {
@@ -200,6 +220,7 @@ enum TextEntry {
             revision = opened
             savedID = opened.id
             currentPage = 0
+            selectedPages = Set(opened.pages.prefix(1))
             openNotice = Self.notice(for: engine)
             hasExplainedPictures = false
             isPlacingText = false
@@ -207,6 +228,9 @@ enum TextEntry {
             newTextStyle = NewText.Style()
             hint = nil
             zoom = .fit
+            let others = filesToAdd
+            filesToAdd = []
+            if await addPages(from: others), id == openID { goToPage(0) }
         case .failure(PDFError.passwordRequired):
             passwordRequest = PasswordRequest(data: data, url: url, wasWrong: false)
         case .failure(PDFError.wrongPassword):
@@ -246,7 +270,10 @@ enum TextEntry {
     /// Cierra el documento y descarta sus cambios.
     func close() {
         openID += 1
+        cancelPassword(passwordRequest)
+        filesToAdd = []
         revision = nil
+        selectedPages = []
         selection = nil
         undoStack = []
         redoStack = []
@@ -387,6 +414,12 @@ enum TextEntry {
     /// Aplica un cambio a la página y lo añade al historial. Si falla, el documento queda como estaba.
     private func edit(page: Int, failure: String, reason: String? = nil,
                       _ change: (PDFEngine) async throws -> (PDFEngine, String?)) async {
+        await edit(pages: [page], failure: failure, reason: reason, change)
+    }
+
+    /// Igual, con varias páginas cambiadas. Si el resultado tiene páginas nuevas, van en la posición `place`.
+    private func edit(pages changed: [Int], insertingAt place: Int = 0, failure: String, reason: String? = nil,
+                      _ change: (PDFEngine) async throws -> (PDFEngine, String?)) async {
         guard let revision else { return }
         isEditing = true
         defer { isEditing = false }
@@ -394,9 +427,16 @@ enum TextEntry {
             let (engine, note) = try await change(revision.document.engine)
             if engine === revision.document.engine { return }
             // Mientras tanto se ha podido abrir otro documento.
-            guard self.revision?.id == revision.id, let position = pages.firstIndex(of: page) else { return }
-            let next = OpenDocument(revision.document, engine: engine, changedPage: page)
-            commit(newRevision(next, revision.pages), at: position)
+            guard self.revision?.id == revision.id else { return }
+            let added = Array(revision.document.pageSizes.count..<engine.pageSizes.count), affected = changed + added
+            var list = revision.pages
+            list.insert(contentsOf: added, at: place)
+            // De varias páginas cambiadas, se sigue viendo la actual si es una de ellas.
+            let visible = added.first ?? (changed.contains(pages[currentPage]) ? pages[currentPage] : changed.first)
+            guard let visible, let position = list.firstIndex(of: visible) else { return }
+            commit(newRevision(OpenDocument(revision.document, engine: engine, changedPages: affected), list), at: position)
+            // Las añadidas no: la lista tarda en tener sus filas y no las mostraría seleccionadas.
+            if changed.count > 1 { selectedPages = Set(changed) }
             if let note { showHint(note) }
         } catch {
             guard self.revision?.id == revision.id else { return }
@@ -513,39 +553,152 @@ enum TextEntry {
         }
     }
 
-    func deleteCurrentPage() {
-        deletePage(at: currentPage)
+    // MARK: Páginas
+
+    /// Selecciona varias páginas. La que se ve cambia solo si deja de estar entre ellas o es la única.
+    func selectPages(_ chosen: Set<Int>) {
+        let chosen = chosen.intersection(pages)
+        guard !chosen.isEmpty, chosen != selectedPages else { return }
+        if chosen.count == 1 || !chosen.contains(pages[currentPage]) {
+            let new = chosen.subtracting(selectedPages)
+            let candidates = positions(of: new.isEmpty ? chosen : new)
+            if let nearest = candidates.min(by: { abs($0 - currentPage) < abs($1 - currentPage) }) { goToPage(nearest) }
+        }
+        selectedPages = chosen
     }
 
+    private func positions(of chosen: Set<Int>) -> [Int] { pages.indices.filter { chosen.contains(pages[$0]) } }
+
+    /// Páginas a las que afecta una orden dada sobre una: toda la selección, si forma parte de ella.
     /// Las operaciones con páginas usan su posición actual, no la del archivo original.
-    func deletePage(at position: Int) {
-        guard canDeletePage, let document, pages.indices.contains(position) else { return }
-        var pages = pages
-        pages.remove(at: position)
-        commit(newRevision(document, pages), at: position)
+    func targets(at position: Int) -> [Int] {
+        guard pages.indices.contains(position) else { return [] }
+        return selectedPages.contains(pages[position]) ? positions(of: selectedPages) : [position]
     }
 
+    func canDeletePages(at position: Int) -> Bool {
+        let count = targets(at: position).count
+        return count > 0 && count < pageCount && !isEditing
+    }
+
+    func deleteCurrentPage() { deletePage(at: currentPage) }
+
+    func deletePage(at position: Int) {
+        guard canDeletePages(at: position), let document else { return }
+        let targets = Set(targets(at: position))
+        commit(newRevision(document, pages.indices.filter { !targets.contains($0) }.map { pages[$0] }), at: targets.min() ?? position)
+    }
+
+    /// Las páginas elegidas se mueven juntas: tienen que estar seguidas.
     func canMovePage(from position: Int, by step: Int) -> Bool {
-        document != nil && !isEditing && pages.indices.contains(position) && pages.indices.contains(position + step)
+        let targets = targets(at: position)
+        guard document != nil, !isEditing, let first = targets.first, let last = targets.last else { return false }
+        return last - first + 1 == targets.count && first + step >= 0 && last + step < pageCount
+    }
+
+    func movePage(from position: Int, by step: Int) {
+        guard step != 0, canMovePage(from: position, by: step) else { return }
+        let targets = targets(at: position)
+        movePages(from: targets, before: step > 0 ? targets[targets.count - 1] + step + 1 : targets[0] + step)
     }
 
     /// Lleva una página a otra posición y la deja a la vista.
     func movePage(from position: Int, to target: Int) {
-        guard position != target, canMovePage(from: position, by: target - position), let document else { return }
-        var pages = pages
-        pages.insert(pages.remove(at: position), at: target)
-        commit(newRevision(document, pages), at: target)
+        guard position != target, pages.indices.contains(position), pages.indices.contains(target) else { return }
+        movePages(from: [position], before: target > position ? target + 1 : target)
+    }
+
+    /// Coloca páginas, juntas y en su orden, delante de la que ocupa `target` (o al final).
+    func movePages(from positions: [Int], before target: Int) {
+        let positions = Set(positions).filter(pages.indices.contains)
+        guard let document, !isEditing, !positions.isEmpty, (0...pageCount).contains(target) else { return }
+        let moved = positions.sorted().map { pages[$0] }, start = target - positions.count { $0 < target }
+        var next = pages.indices.filter { !positions.contains($0) }.map { pages[$0] }
+        next.insert(contentsOf: moved, at: start)
+        guard next != pages else { return }
+        commit(newRevision(document, next), at: start)
+        selectedPages = Set(moved)
     }
 
     func rotatePage(at position: Int, clockwise: Bool) async {
         guard canRotatePage, pages.indices.contains(position) else { return }
         // Lo que se esté escribiendo pertenece a la página sin girar.
-        let page = pages[position], file = document?.fileID
+        let chosen = targets(at: position).map { pages[$0] }, file = document?.fileID
         await finishTextEditing()
-        guard canRotatePage, document?.fileID == file, pages.contains(page) else { return }
-        await edit(page: page, failure: "No se ha podido girar la página",
+        guard canRotatePage, document?.fileID == file, chosen.allSatisfy(pages.contains) else { return }
+        await edit(pages: chosen, failure: chosen.count > 1 ? "No se han podido girar las páginas" : "No se ha podido girar la página",
                    reason: "Este PDF no permite girar la página con seguridad. El documento no ha cambiado.") { engine in
-            (try await engine.rotating(page: page, clockwise: clockwise), nil)
+            (try await engine.rotating(pages: chosen, clockwise: clockwise), nil)
+        }
+    }
+
+    // MARK: Unir
+
+    /// Abre el primero y le añade los demás al final.
+    func merge(_ urls: [URL]) async {
+        guard let first = urls.first else { return }
+        await open(first, adding: Array(urls.dropFirst()))
+    }
+
+    /// Añade todas las páginas de otros PDF en una posición; al final, si es nil. Se deshace de una vez.
+    @discardableResult func addPages(from urls: [URL], at position: Int? = nil) async -> Bool {
+        await finishTextEditing()
+        guard !urls.isEmpty, canAdd, !isAddingFiles, let file = document?.fileID else { return false }
+        isAddingFiles = true
+        defer { isAddingFiles = false }
+        // Mientras se pide una contraseña las páginas pueden cambiar de sitio: cuenta la que queda delante.
+        let position = min(max(position ?? pageCount, 0), pageCount), previous = position > 0 ? pages[position - 1] : nil
+        var others: [PDFEngine] = [], hasSignature = false, hasPassword = false
+        for url in urls {
+            switch await readForAdding(url) {
+            case .success(let other):
+                guard document?.fileID == file else { return false }
+                guard !other.restrictsEditing else {
+                    return cannotAddFile("El autor de «\(url.lastPathComponent)» ha restringido su edición, así que no se puede unir a otro. El documento no ha cambiado.")
+                }
+                hasSignature = hasSignature || other.isSigned
+                hasPassword = hasPassword || other.isProtected
+                others.append(other)
+            case .failure(is CancellationError): return false
+            case .failure(let error):
+                guard document?.fileID == file else { return false }
+                return cannotAddFile(Self.message(for: error, name: url.lastPathComponent) + " El documento no ha cambiado.")
+            }
+        }
+        guard document?.fileID == file, canAdd else { return false }
+        var notes: [String] = []
+        if hasSignature { notes.append("Las firmas digitales de lo añadido no serán válidas en la copia.") }
+        if hasPassword, document?.engine.isProtected == false { notes.append("La copia no tendrá contraseña.") }
+        let note = notes.isEmpty ? nil : notes.joined(separator: " "), before = revision?.id
+        let place = previous.map { (pages.firstIndex(of: $0) ?? pageCount - 1) + 1 } ?? 0
+        await edit(pages: [], insertingAt: place, failure: "No se ha podido añadir el PDF",
+                   reason: "Alguno de los archivos tiene una estructura que no se puede unir con seguridad. El documento no ha cambiado.") { engine in
+            var result = engine
+            for other in others { result = try await result.appending(other) }
+            return (result, note)
+        }
+        return revision?.id != before
+    }
+
+    private func cannotAddFile(_ message: String) -> Bool {
+        errorTitle = "No se ha podido añadir el PDF"
+        errorMessage = message
+        return false
+    }
+
+    /// Lee un PDF y pide su contraseña las veces que haga falta. Cancelar devuelve CancellationError.
+    private func readForAdding(_ url: URL) async -> Result<PDFEngine, any Error> {
+        guard let data = await Task.detached(priority: .userInitiated, operation: { try? Data(contentsOf: url) }).value else { return .failure(PDFError.damaged) }
+        var password: String?
+        while true {
+            do { return .success(try await PDFEngine(data: data, password: password)) }
+            catch let error as PDFError where error == .passwordRequired || error == .wrongPassword {
+                password = await withCheckedContinuation { reply in
+                    cancelPassword(passwordRequest)
+                    passwordRequest = PasswordRequest(data: data, url: url, wasWrong: error == .wrongPassword) { reply.resume(returning: $0) }
+                }
+                if password == nil { return .failure(CancellationError()) }
+            } catch { return .failure(error) }
         }
     }
 
@@ -609,6 +762,99 @@ enum TextEntry {
         }
     }
 
+    /// Guarda en un PDF nuevo solo unas páginas. No cuenta como guardar los cambios del documento.
+    @discardableResult func extractPages(at position: Int, in folder: URL) async -> Bool {
+        let positions = targets(at: position)
+        guard let revision, !positions.isEmpty, !isSaving, !isEditing else { return false }
+        isSaving = true
+        defer { isSaving = false }
+        let document = revision.document, name = CopyWriter.baseName(of: document.name) + " - " + Self.describe(positions)
+        do {
+            let data = try await document.engine.export(pages: positions.map { revision.pages[$0] })
+            savedCopy = try await Task.detached { try CopyWriter.write(data, named: name, in: folder) }.value
+            return true
+        } catch {
+            errorTitle = "No se han podido extraer las páginas"
+            errorMessage = Self.saveMessage(for: error, folder: folder)
+            return false
+        }
+    }
+
+    /// «página 3», «páginas 2-4», «páginas 1, 3-5» o, si son muchos tramos, «12 páginas».
+    static func describe(_ positions: [Int]) -> String {
+        var runs: [ClosedRange<Int>] = []
+        for p in positions.sorted() {
+            if let last = runs.last, last.upperBound + 1 == p { runs[runs.count - 1] = last.lowerBound...p } else { runs.append(p...p) }
+        }
+        if runs.count > 4 { return "\(positions.count) páginas" }
+        let text = runs.map { $0.count == 1 ? "\($0.lowerBound + 1)" : "\($0.lowerBound + 1)-\($0.upperBound + 1)" }
+        return (positions.count == 1 ? "página " : "páginas ") + text.joined(separator: ", ")
+    }
+
+    var canSplit: Bool { pageCount > 1 && !isSaving && !isEditing }
+
+    /// Reparte todas las páginas, en su orden actual, en archivos de `size` páginas dentro de una carpeta nueva.
+    @discardableResult func split(every size: Int, in folder: URL) async -> Bool {
+        guard canSplit, let revision, (1..<pageCount).contains(size) else { return false }
+        isSaving = true
+        defer { isSaving = false; splitProgress = nil; splitTask = nil }
+        let base = CopyWriter.baseName(of: revision.document.name), engine = revision.document.engine
+        let parts = stride(from: 0, to: revision.pages.count, by: size).map { Array(revision.pages[$0..<min($0 + size, revision.pages.count)]) }
+        let digits = String(parts.count).count
+        splitProgress = (0, parts.count)
+        let task = Task {
+            let target = try CopyWriter.makeFolder(named: base + " - dividido", in: folder)
+            var written: [URL] = []
+            do {
+                // Varias a la vez, pero pocas: cada una necesita memoria para el documento entero.
+                try await withThrowingTaskGroup(of: URL.self) { group in
+                    var pending = parts.enumerated().makeIterator()
+                    func startNext() {
+                        guard let (index, pages) = pending.next() else { return }
+                        let number = String(index + 1), name = "\(base) - parte " + String(repeating: "0", count: digits - number.count) + number
+                        group.addTask {
+                            try Task.checkCancellation()
+                            return try CopyWriter.write(try await engine.export(pages: pages), named: name, in: target)
+                        }
+                    }
+                    for _ in 0..<4 { startNext() }
+                    // Se recogen todas, también si una falla, para poder borrar lo que hayan escrito.
+                    var failure: (any Error)?
+                    while let result = await group.nextResult() {
+                        switch result {
+                        case .success(let url):
+                            written.append(url)
+                            splitProgress?.done = written.count
+                            if failure == nil, !Task.isCancelled { startNext() }
+                        case .failure(let error): failure = failure ?? error
+                        }
+                    }
+                    if let failure { throw failure }
+                    try Task.checkCancellation()
+                }
+                return target
+            } catch {
+                // Solo se borra lo que se acaba de crear; rmdir no quita una carpeta con algo más dentro.
+                for url in written { unlink(url.path) }
+                rmdir(target.path)
+                throw error
+            }
+        }
+        splitTask = task
+        do {
+            savedCopy = try await task.value
+            return true
+        } catch is CancellationError {
+            return false
+        } catch {
+            errorTitle = "No se ha podido dividir el PDF"
+            errorMessage = Self.saveMessage(for: error, folder: folder)
+            return false
+        }
+    }
+
+    func cancelSplit() { splitTask?.cancel() }
+
     private static func saveMessage(for error: Error, folder: URL) -> String {
         let folder = folder.lastPathComponent
         return switch (error as? POSIXError)?.code ?? (error as NSError).underlyingErrors.lazy.compactMap({ ($0 as? POSIXError)?.code }).first {
@@ -625,6 +871,7 @@ enum TextEntry {
         let target = min(max(page, 0), pageCount - 1)
         if target != currentPage { selection = nil }
         currentPage = target
+        selectedPages = [pages[target]]
     }
 
     func zoomIn() { setScale(currentScale * 1.25) }

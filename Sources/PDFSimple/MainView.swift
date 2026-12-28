@@ -9,7 +9,8 @@ struct MainView: View {
 
     var body: some View {
         content
-            .overlay { if model.isLoading || model.isSaving { ProgressView().controlSize(.large) } }
+            .overlay { progress }
+            .sheet(isPresented: $model.isChoosingSplit) { SplitSheet(model: model, pageCount: model.pageCount) }
             .overlay {
                 if isDropTarget {
                     RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: 4).allowsHitTesting(false)
@@ -17,6 +18,9 @@ struct MainView: View {
             }
             .dropDestination(for: URL.self) { urls, _ in
                 guard let url = urls.first else { return false }
+                // Varios PDF a la vez se unen.
+                let pdfs = urls.filter(\.isPDF)
+                if pdfs.count > 1 { Task { await model.confirmAndMerge(pdfs) }; return true }
                 // Una imagen se añade a la página; cualquier otro archivo se abre.
                 let type = UTType(filenameExtension: url.pathExtension)
                 if model.canAdd || model.isEditingText, type == .png || type == .jpeg { Task { await model.addImage(from: url) } }
@@ -53,7 +57,7 @@ struct MainView: View {
                     password = ""
                     Task { await model.submitPassword(entered, for: request) }
                 }
-                Button("Cancelar", role: .cancel) { password = ""; model.passwordRequest = nil }
+                Button("Cancelar", role: .cancel) { password = ""; model.cancelPassword(request) }
             } message: { request in
                 Text(request.wasWrong
                      ? "La contraseña no es correcta. Vuelve a escribir la de «\(request.url.lastPathComponent)»."
@@ -85,7 +89,20 @@ struct MainView: View {
                 Text("Arrastra un PDF aquí o ábrelo desde tu Mac.")
             } actions: {
                 Button("Abrir PDF…") { model.chooseFile() }.buttonStyle(.borderedProminent)
+                Button("Unir varios PDF…") { model.chooseFilesAndMerge() }
             }
+        }
+    }
+
+    @ViewBuilder private var progress: some View {
+        if let split = model.splitProgress {
+            VStack(spacing: 12) {
+                ProgressView("\(split.done) de \(split.total) archivos", value: Double(split.done), total: Double(split.total)).frame(width: 220)
+                Button("Cancelar", role: .cancel) { model.cancelSplit() }.keyboardShortcut(.cancelAction)
+            }
+            .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        } else if model.isLoading || model.isSaving || (model.isAddingFiles && model.passwordRequest == nil) {
+            ProgressView().controlSize(.large)
         }
     }
 
@@ -136,12 +153,15 @@ struct MainView: View {
                 Button("Reemplazar imagen", systemImage: "photo.badge.arrow.down") { Task { await model.chooseImageAndReplace() } }
                     .disabled(!model.canReplaceImage)
                     .help("Cambiar la imagen seleccionada por un PNG o un JPEG")
+                Button("Añadir PDF", systemImage: "doc.badge.plus") { model.chooseFilesAndAdd(after: model.currentPage) }
+                    .disabled(!model.canAdd || model.isAddingFiles)
+                    .help("Añadir las páginas de otro PDF detrás de la actual")
                 Button("Girar página", systemImage: "rotate.right") { Task { await model.rotatePage(at: model.currentPage, clockwise: true) } }
                     .disabled(!model.canRotatePage)
                     .help("Girar la página a la derecha")
-                Button("Borrar página", systemImage: "trash") { model.deleteCurrentPage() }
+                Button(model.targets(at: model.currentPage).count > 1 ? "Borrar páginas" : "Borrar página", systemImage: "trash") { model.deleteCurrentPage() }
                     .disabled(!model.canDeletePage)
-                    .help(model.canDeletePage ? "Borrar la página seleccionada" : "No se puede borrar la única página")
+                    .help(model.canDeletePage ? "Borrar las páginas seleccionadas" : "Tiene que quedar al menos una página")
                 Button("Guardar copia", systemImage: "square.and.arrow.down") { Task { await model.chooseFolderAndSave() } }
                     .disabled(model.isSaving || model.isEditing)
             }
@@ -221,13 +241,16 @@ struct ThumbnailList: View {
                         .accessibilityActions { PageCommands(model: model, position: position) }
                 }
                 .onMove { from, to in
-                    // `to` cuenta el hueco que deja la propia página.
-                    if let from = from.first { model.movePage(from: from, to: to > from ? to - 1 : to) }
+                    // SwiftUI puede avisar solo de la página arrastrada: las demás seleccionadas van con ella.
+                    model.movePages(from: from.flatMap(model.targets(at:)), before: to)
+                }
+                .dropDestination(for: URL.self) { urls, position in
+                    Task { await model.addPages(from: urls.filter(\.isPDF), at: position) }
                 }
             }
             .onDeleteCommand { model.deleteCurrentPage() }
             .onKeyPress(.deleteForward) { model.deleteCurrentPage(); return .handled }
-            .onChange(of: selection.wrappedValue) { _, page in
+            .onChange(of: pages.indices.contains(model.currentPage) ? pages[model.currentPage] : nil) { _, page in
                 // Después de que la lista termine de actualizarse.
                 if let page { Task { proxy.scrollTo(page) } }
             }
@@ -236,38 +259,71 @@ struct ThumbnailList: View {
     }
 
     /// La lista identifica las páginas por su posición original, que no cambia al borrar otras.
-    private var selection: Binding<Int?> {
-        Binding {
-            pages.indices.contains(model.currentPage) ? pages[model.currentPage] : nil
-        } set: { page in
-            if let page, let position = pages.firstIndex(of: page), position != model.currentPage { model.goToPage(position) }
-        }
+    private var selection: Binding<Set<Int>> {
+        Binding { model.selectedPages.intersection(pages) } set: { model.selectPages($0) }
     }
 }
 
-/// Acciones sobre una página, por su posición actual. Las comparten el menú Página y el de cada miniatura.
+/// Acciones sobre una página, por su posición actual, o sobre todas las seleccionadas si es una de ellas. Las comparten el menú Página y el de cada miniatura.
 struct PageCommands: View {
     let model: EditorModel
     let position: Int
     var hasShortcuts = false
 
     var body: some View {
+        let count = model.targets(at: position).count, several = count > 1
         Button("Girar a la izquierda") { rotate(clockwise: false) }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("l") : nil).disabled(!model.canRotatePage)
         Button("Girar a la derecha") { rotate(clockwise: true) }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("r") : nil).disabled(!model.canRotatePage)
         Divider()
-        Button("Mover hacia arriba") { model.movePage(from: position, to: position - 1) }
+        Button("Mover hacia arriba") { model.movePage(from: position, by: -1) }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut(.upArrow, modifiers: [.command, .option]) : nil)
             .disabled(!model.canMovePage(from: position, by: -1))
-        Button("Mover hacia abajo") { model.movePage(from: position, to: position + 1) }
+        Button("Mover hacia abajo") { model.movePage(from: position, by: 1) }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut(.downArrow, modifiers: [.command, .option]) : nil)
             .disabled(!model.canMovePage(from: position, by: 1))
         Divider()
-        Button("Borrar página") { model.deletePage(at: position) }.disabled(!model.canDeletePage)
+        Button("Añadir PDF detrás…") { model.chooseFilesAndAdd(after: position) }.disabled(!model.canAdd || model.isAddingFiles)
+        Button(several ? "Extraer \(count) páginas…" : "Extraer página…") { Task { await model.chooseFolderAndExtract(at: position) } }
+            .disabled(count == 0 || model.isSaving || model.isEditing)
+        Divider()
+        Button(several ? "Borrar \(count) páginas" : "Borrar página") { model.deletePage(at: position) }.disabled(!model.canDeletePages(at: position))
     }
 
     private func rotate(clockwise: Bool) { Task { await model.rotatePage(at: position, clockwise: clockwise) } }
+}
+
+/// Pregunta cuántas páginas tendrá cada archivo.
+struct SplitSheet: View {
+    let model: EditorModel
+    let pageCount: Int
+    @ViewState private var size = 1
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Dividir en varios PDF").font(.headline)
+            HStack {
+                TextField("Páginas por archivo", value: $size, format: .number).frame(width: 60).multilineTextAlignment(.trailing)
+                Stepper("páginas por archivo", value: $size, in: 1...max(1, pageCount - 1))
+            }
+            Text(isValid ? "Se crearán \((pageCount + size - 1) / size) archivos en una carpeta nueva. El original no cambia."
+                         : "Escribe un número entre 1 y \(pageCount - 1).").foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancelar", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Elegir carpeta…") { [size] in
+                    dismiss()
+                    Task { await model.chooseFolderAndSplit(every: size) }
+                }
+                .keyboardShortcut(.defaultAction).disabled(!isValid)
+            }
+        }
+        .padding(20).frame(width: 380)
+    }
+
+    private var isValid: Bool { size >= 1 && size < pageCount }
 }
 
 struct Thumbnail: View {
@@ -336,6 +392,32 @@ extension EditorModel {
         await open(url)
     }
 
+    private func choosePDFs(message: String, prompt: String) -> [URL] {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.allowsMultipleSelection = true
+        panel.message = message
+        panel.prompt = prompt
+        guard panel.runModal() == .OK else { return [] }
+        return panel.urls.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+    }
+
+    func chooseFilesAndMerge() {
+        let urls = choosePDFs(message: "Elige los PDF que quieres unir. Irán por orden de nombre; después podrás reordenar las páginas.", prompt: "Unir")
+        if !urls.isEmpty { Task { await confirmAndMerge(urls) } }
+    }
+
+    func confirmAndMerge(_ urls: [URL]) async {
+        guard await confirmDiscardingChanges() else { return }
+        await merge(urls)
+    }
+
+    func chooseFilesAndAdd(after position: Int) {
+        guard canAdd, !isAddingFiles else { return }
+        let urls = choosePDFs(message: "Elige los PDF cuyas páginas quieres añadir detrás de la página \(position + 1).", prompt: "Añadir")
+        if !urls.isEmpty { Task { await addPages(from: urls, at: position + 1) } }
+    }
+
     private func chooseImage(message: String, prompt: String) -> URL? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.png, .jpeg]
@@ -366,16 +448,32 @@ extension EditorModel {
     /// Pide la carpeta y guarda. Devuelve si la copia se ha guardado.
     @discardableResult func chooseFolderAndSave() async -> Bool {
         await finishTextEditingBeforePanel()
-        guard let document, !isSaving else { return false }
+        guard !isSaving, let folder = chooseFolder(message: "Elige la carpeta donde guardar la copia. El original no se modificará.") else { return false }
+        return await saveCopy(in: folder)
+    }
+
+    func chooseFolderAndExtract(at position: Int) async {
+        await finishTextEditingBeforePanel()
+        guard !isSaving, let folder = chooseFolder(message: "Elige la carpeta donde guardar el PDF con las páginas extraídas.") else { return }
+        await extractPages(at: position, in: folder)
+    }
+
+    func chooseFolderAndSplit(every size: Int) async {
+        await finishTextEditingBeforePanel()
+        guard canSplit, let folder = chooseFolder(message: "Elige dónde crear la carpeta con los PDF.") else { return }
+        await split(every: size, in: folder)
+    }
+
+    private func chooseFolder(message: String) -> URL? {
+        guard let document else { return nil }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.directoryURL = document.url.deletingLastPathComponent()
-        panel.message = "Elige la carpeta donde guardar la copia. El original no se modificará."
+        panel.message = message
         panel.prompt = "Guardar aquí"
-        guard panel.runModal() == .OK, let folder = panel.url else { return false }
-        return await saveCopy(in: folder)
+        return panel.runModal() == .OK ? panel.url : nil
     }
 
     /// Si hay cambios sin guardar, pregunta qué hacer. Devuelve si se puede continuar.
@@ -407,3 +505,7 @@ extension EditorModel {
 
 /// En el SDK 27, `@State` es una macro que necesita Xcode. Con este alias se usa el tipo directamente.
 typealias ViewState = SwiftUI.State
+
+extension URL {
+    var isPDF: Bool { UTType(filenameExtension: pathExtension) == .pdf }
+}

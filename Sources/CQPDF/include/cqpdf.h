@@ -65,9 +65,13 @@ int cq_add_text(const uint8_t *pdf, size_t size, const char *password, int page,
 /// Lo que solo pertenecía a las páginas borradas no queda en el resultado.
 int cq_keep_pages(const uint8_t *pdf, size_t size, const char *password, const int *pages, size_t count,
                   uint8_t **out, size_t *outSize, char *err, size_t errSize);
-/// Gira una página los grados indicados (múltiplo de 90; positivo, a la derecha) respecto a como está.
-int cq_rotate_page(const uint8_t *pdf, size_t size, const char *password, int page, int degrees,
-                   uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Gira páginas los grados indicados (múltiplo de 90; positivo, a la derecha) respecto a como están.
+int cq_rotate_pages(const uint8_t *pdf, size_t size, const char *password, const int *pages, size_t count, int degrees,
+                    uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Añade al final todas las páginas de otro PDF, con sus marcadores, enlaces, campos y capas. Conserva la protección del primero.
+/// No copia la estructura de accesibilidad ni los adjuntos del otro.
+int cq_append_pages(const uint8_t *pdf, size_t size, const char *password, const uint8_t *other, size_t otherSize, const char *otherPassword,
+                    uint8_t **out, size_t *outSize, char *err, size_t errSize);
 void cq_free(uint8_t *p);
 #ifdef __cplusplus
 }

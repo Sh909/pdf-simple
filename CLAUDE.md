@@ -65,6 +65,9 @@ scripts/make-app.sh       # genera build/PDF Simple.app
 - Lo nuevo se dibuja al final con `Content::append`, nunca pegando instrucciones a mano: la página puede acabar con el estado gráfico cambiado.
 - Un fragmento sin texto puede ser un símbolo que PDFium no sabe leer: consérvalo, no lo des por vacío.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
+- Las páginas de otro PDF se añaden siempre al final del archivo interno (`cq_append_pages`); dónde se ven lo decide la lista de páginas.
+- Con páginas de otro PDF, los nombres de destinos, capas, campos y etiquetas son de su documento: hay que traducirlos (`appendPages`).
+- No llames a `getLabelsForPageRange` si el documento no tiene etiquetas: qpdf se cierra.
 - Al borrar, revisa también la estructura de accesibilidad y los recursos heredados: pueden conservar el contenido.
 
 ## Particularidades de SwiftUI aquí
@@ -74,6 +77,7 @@ scripts/make-app.sh       # genera build/PDF Simple.app
 - La página se dibuja a mano: cada elemento necesita su `ElementAccessibility` para existir en VoiceOver.
 - Las ventanas auxiliares son `NSPanel`: Cmd+W en una ventana normal pregunta por el documento.
 - Pasa a cada vista el documento y sus páginas juntos. Si una vista lee uno del modelo y recibe el otro, puede mezclar dos PDF y cerrar la app.
+- `onMove` puede avisar solo de la página arrastrada aunque haya varias seleccionadas: usa `targets(at:)`.
 - Un diálogo borra su petición al cerrarse, antes de ejecutar tareas del botón: pasa los datos al botón.
 
 ## Convenciones

@@ -17,11 +17,13 @@ import SwiftUI
             CommandGroup(replacing: .help) {}
             CommandGroup(replacing: .newItem) {
                 Button("Abrir…") { model.chooseFile() }.keyboardShortcut("o")
+                Button("Unir varios PDF…") { model.chooseFilesAndMerge() }.keyboardShortcut("o", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .saveItem) {
                 Button("Cerrar") { closeKeyWindow() }.keyboardShortcut("w")
                 Button("Guardar copia…") { Task { await model.chooseFolderAndSave() } }.keyboardShortcut("s")
                     .disabled(model.document == nil || model.isSaving || model.isEditing)
+                Button("Dividir en varios PDF…") { model.isChoosingSplit = true }.disabled(!model.canSplit)
             }
             CommandGroup(replacing: .undoRedo) {
                 // Mientras se escribe, deshacer actúa sobre el campo de texto.

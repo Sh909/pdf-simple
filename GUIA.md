@@ -241,6 +241,29 @@ Pendiente:
 
 **Resultado (28-12-2026): superada.** En cinco libros reales se hicieron 244 cambios (mover, tamaño y color, negrita) sin alterar nada fuera de la línea; otros 2 se rechazaron porque ninguna fuente tenía sus símbolos. Cada cambio tardó 2,2 s como máximo con todos los tests a la vez.
 
+### Fase 11. Unir, extraer y dividir
+- [x] Añadir otros PDF en cualquier posición, con el menú o arrastrándolos a las miniaturas, y unir varios de una vez.
+- [x] Extraer páginas a un PDF nuevo y dividir el documento en varios, sin sobrescribir nada.
+- [x] Girar, mover, extraer y borrar varias páginas a la vez.
+- [x] Las páginas añadidas conservan su aspecto, enlaces, marcadores, campos y capas ocultas.
+
+**Resultado (28-12-2026): superada.** Cinco libros reales se unieron con otro en los dos órdenes: todas las páginas comparadas salieron idénticas. Cada unión tardó 0,8 s como máximo y extraer 5 páginas, 0,3 s.
+
+Límites:
+- Las páginas añadidas pierden sus etiquetas de accesibilidad, y los adjuntos del otro PDF no se copian.
+- No se añaden PDF cuyo autor ha restringido la edición.
+
+### Siguientes fases
+Funciones habituales en los editores más conocidos (Acrobat, PDF Expert, Vista Previa, Stirling PDF) que encajan con las reglas del proyecto, por orden propuesto:
+
+- **12. Buscar** texto en el documento.
+- **13. Anotar y firmar:** resaltar, subrayar, notas y firma manuscrita.
+- **14. Rellenar formularios.**
+- **15. Comprimir y proteger** la copia con contraseña.
+- **16. OCR local** para los escaneados, con Vision.
+
+Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.
+
 ## 7. PDF de prueba
 
 Los tests generan sus propios PDF. Para la prueba manual, reúne copias de:

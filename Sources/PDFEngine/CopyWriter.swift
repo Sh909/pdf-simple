@@ -14,8 +14,30 @@ public enum CopyWriter {
     }
 
     public static func write(_ data: Data, copyOf original: String, in folder: URL) throws -> URL {
+        try write(data, in: folder) { fileName(for: original, attempt: $0) }
+    }
+
+    /// Nombre del original sin la extensión ni el añadido « - editado».
+    public static func baseName(of original: String) -> String { String(fileName(for: original, attempt: 1).dropLast(" - editado.pdf".count)) }
+
+    /// «nombre.pdf», «nombre 2.pdf»…
+    public static func write(_ data: Data, named name: String, in folder: URL) throws -> URL {
+        try write(data, in: folder) { name + ($0 > 1 ? " \($0)" : "") + ".pdf" }
+    }
+
+    /// Crea una carpeta nueva: «nombre», «nombre 2»…
+    public static func makeFolder(named name: String, in folder: URL) throws -> URL {
         for attempt in 1...9999 {
-            let url = folder.appendingPathComponent(fileName(for: original, attempt: attempt))
+            let url = folder.appendingPathComponent(name + (attempt > 1 ? " \(attempt)" : ""), isDirectory: true)
+            if mkdir(url.path, 0o755) == 0 { return url }
+            if errno != EEXIST { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        }
+        throw POSIXError(.EEXIST)
+    }
+
+    private static func write(_ data: Data, in folder: URL, name: (Int) -> String) throws -> URL {
+        for attempt in 1...9999 {
+            let url = folder.appendingPathComponent(name(attempt))
             // O_EXCL: el propio sistema impide abrir un archivo que ya existe.
             let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
             if descriptor < 0 {

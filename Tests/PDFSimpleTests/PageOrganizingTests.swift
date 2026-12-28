@@ -52,7 +52,7 @@ private func nestedPDF() -> Data {
 
     /// La página 0 hereda un giro de 90; la 1 lo anula; la 2 no tiene.
     @Test(arguments: [0, 1, 2], [true, false]) func rotatesOnlyThatPage(page: Int, clockwise: Bool) async throws {
-        let before = try await PDFEngine(data: nestedPDF()), after = try await before.rotating(page: page, clockwise: clockwise)
+        let before = try await PDFEngine(data: nestedPDF()), after = try await before.rotating(pages: [page], clockwise: clockwise)
         let out = try await after.export(pages: Array(0..<4)), pdf = try #require(PDFDocument(data: out))
         let start = page == 0 ? 90 : 0
         #expect(pdf.page(at: page)?.rotation == (start + (clockwise ? 90 : 270)) % 360)
@@ -74,13 +74,13 @@ private func nestedPDF() -> Data {
     @Test func fourTurnsComeBack() async throws {
         let start = try await PDFEngine(data: nestedPDF())
         var engine = start
-        for _ in 0..<4 { engine = try await engine.rotating(page: 0, clockwise: true) }
+        for _ in 0..<4 { engine = try await engine.rotating(pages: [0], clockwise: true) }
         #expect(try await same(start, 0, engine, 0))
     }
 
     @Test func protectedFileKeepsItsPassword() async throws {
         let engine = try await PDFEngine(data: makePDF(pages: 3, password: "clave"), password: "clave")
-        let out = try await engine.rotating(page: 1, clockwise: true).export(pages: [1, 0, 2])
+        let out = try await engine.rotating(pages: [1], clockwise: true).export(pages: [1, 0, 2])
         await #expect(throws: PDFError.passwordRequired) { try await PDFEngine(data: out) }
         let sizes = try await PDFEngine(data: out, password: "clave").pageSizes
         #expect(sizes[0] == CGSize(width: sizes[1].height, height: sizes[1].width))
@@ -208,8 +208,8 @@ private func grays(_ image: CGImage) -> [UInt8] {
         var slowest = Duration.zero, broken: [Int] = []
         for page in stride(from: 0, to: count, by: max(1, count / 5)) {
             var turned = engine
-            slowest = max(slowest, try await clock.measure { turned = try await engine.rotating(page: page, clockwise: true) })
-            let back = try await turned.rotating(page: page, clockwise: false)
+            slowest = max(slowest, try await clock.measure { turned = try await engine.rotating(pages: [page], clockwise: true) })
+            let back = try await turned.rotating(pages: [page], clockwise: false)
             if try await !same(engine, page, back, page) { broken.append(page) }
             let next = (page + 1) % count
             if next != page, try await !same(engine, next, turned, next) { broken.append(next) }
