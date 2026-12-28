@@ -39,7 +39,7 @@ extension PDFEngine {
     /// Cambia el texto de una línea. Lo que no cambia conserva su fuente y su estilo.
     public nonisolated func replacingText(of element: PageElement, page: Int, with newText: String, fonts: FontLibrary) async throws -> TextEdit {
         guard case .text(let shown) = element.kind, element.isEditable else { throw PDFError.edit("No es un texto editable.") }
-        let clean = String(newText.map { $0.isWhitespace ? " " : $0 }).precomposedStringWithCanonicalMapping.trimmingCharacters(in: .whitespaces)
+        let clean = Self.singleLine(newText)
         if clean.isEmpty { return TextEdit(engine: try await deleting(element, page: page), substituteFont: nil) }
 
         let before = try await scan(page: page), wanted = Set(element.objects)
@@ -90,23 +90,104 @@ extension PDFEngine {
                 return cq_replace_text(bytes, size, password, Int32(page), line, line.count, count, text, text.count, nil,
                                        Int32(texts), Int32(images), out, outSize, error, capacity)
             }
-            return font.data.withUnsafeBytes { data in
-                font.postScriptName.withCString { name in
-                    font.unicodes.withUnsafeBufferPointer { unicodes in
-                        font.glyphs.withUnsafeBufferPointer { glyphs in
-                            font.widths.withUnsafeBufferPointer { widths in
-                                var new = cq_new_font(
-                                    data: data.bindMemory(to: UInt8.self).baseAddress, size: data.count, name: name, unicodes: unicodes.baseAddress,
-                                    glyphs: glyphs.baseAddress, widths: widths.baseAddress, count: unicodes.count, flags: 32,
-                                    italicAngle: font.italicAngle, ascent: font.ascent, descent: font.descent, capHeight: font.capHeight, stemV: 80,
-                                    bbox: (font.box[0], font.box[1], font.box[2], font.box[3]), whole: whole ? 1 : 0)
-                                return cq_replace_text(bytes, size, password, Int32(page), line, line.count, count, text, text.count, &new,
-                                                       Int32(texts), Int32(images), out, outSize, error, capacity)
-                            }
-                        }
-                    }
-                }
+            return font.withC(whole: whole) { new in
+                cq_replace_text(bytes, size, password, Int32(page), line, line.count, count, text, text.count, new,
+                                Int32(texts), Int32(images), out, outSize, error, capacity)
             }
         }
+    }
+
+    /// Texto en una sola línea, sin espacios en los extremos.
+    static nonisolated func singleLine(_ text: String) -> String {
+        String(text.map { $0.isWhitespace ? " " : $0 }).precomposedStringWithCanonicalMapping.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Añade una línea de texto encima de lo que hay. `fits` indica si cabe a lo ancho.
+    public nonisolated func addingText(_ new: NewText, page: Int, fonts: FontLibrary) async throws -> (engine: PDFEngine, fits: Bool) {
+        let text = Self.singleLine(new.text), style = new.style
+        if text.isEmpty { return (self, true) }
+        guard pageSizes.indices.contains(page), style.size > 0 else { throw PDFError.edit("Texto no válido.") }
+        let unicodes = text.unicodeScalars.map(\.value)
+        guard let font = fonts.subset(for: FontTraits(name: style.fontName), text: unicodes) else { throw PDFError.missingGlyphs }
+        let widths = Dictionary(uniqueKeysWithValues: zip(font.unicodes, font.widths))
+        let width = unicodes.reduce(0) { $0 + CGFloat(widths[$1] ?? 0) } * style.size / 1000
+        // Si se sale por la derecha y hay sitio a la izquierda, se desplaza lo justo.
+        let frame = pageSizes[page], x = max(0, min(new.origin.x, frame.width - width))
+        let origin = CGPoint(x: x, y: min(max(new.origin.y, style.size * 0.8), max(style.size * 0.8, frame.height - style.size * 0.2)))
+
+        let before = try await scan(page: page), t = try await viewToPage(page: page), start = origin.applying(t)
+        // Derecho tal como se ve, aunque la página esté girada.
+        let values = [t.a, t.b, -t.c, -t.d, start.x, start.y].map(Double.init), color = style.color.rgb
+        let data = try await Task.detached(priority: .userInitiated) { [self] in
+            try output { bytes, size, password, out, outSize, error, capacity in
+                font.withC(whole: true) { new in
+                    cq_add_text(bytes, size, password, Int32(page), values, Double(style.size), color, unicodes, unicodes.count, new,
+                                Int32(before.texts.count), Int32(before.images.count), out, outSize, error, capacity)
+                }
+            }
+        }.value
+        let result = try await PDFEngine(data: data, password: password), after = try await result.scan(page: page)
+        let area = CGRect(x: x, y: origin.y - style.size, width: max(width, 1), height: style.size * 1.3).insetBy(dx: -style.size / 2, dy: -style.size / 2)
+        guard result.pageSizes == pageSizes, after.images == before.images, after.texts.count == before.texts.count + 1,
+              zip(after.texts, before.texts).allSatisfy({ $0.text == $1.text && $0.bounds == $1.bounds }),
+              let added = after.texts.last, area.contains(added.bounds),
+              added.text.filter({ !$0.isWhitespace }) == text.filter({ !$0.isWhitespace })
+        else { throw PDFError.edit("El resultado no ha superado la comprobación.") }
+        return (result, width <= frame.width)
+    }
+}
+
+/// Texto que se añade a una página.
+public struct NewText: Sendable, Equatable {
+    public enum Family: String, Sendable, CaseIterable { case arial = "Arial", times = "Times New Roman", courier = "Courier New" }
+    public enum Color: Sendable, CaseIterable {
+        case black, gray, red, blue, green
+        public var rgb: [Double] {
+            switch self {
+            case .black: [0, 0, 0]
+            case .gray: [0.4, 0.4, 0.4]
+            case .red: [0.8, 0.1, 0.1]
+            case .blue: [0.1, 0.3, 0.8]
+            case .green: [0.05, 0.5, 0.2]
+            }
+        }
+    }
+    public struct Style: Sendable, Equatable {
+        public var family = Family.arial, size: CGFloat = 12, isBold = false, isItalic = false, color = Color.black
+        public init() {}
+        /// Con la clase de letra y el tamaño de un texto de la página.
+        public init(matching element: PageElement) {
+            let traits = FontTraits(name: element.fontName)
+            family = traits.mono ? .courier : traits.serif ? .times : .arial
+            size = min(max((element.fontSize * 2).rounded() / 2, 6), 144)
+        }
+        public var fontName: String {
+            let style = isBold || isItalic ? "-" + (isBold ? "Bold" : "") + (isItalic ? "Italic" : "") : ""
+            return switch family {
+            case .arial: "Arial\(style)MT"
+            case .times: "TimesNewRomanPS\(style)MT"
+            case .courier: "CourierNewPS\(style)MT"
+            }
+        }
+    }
+    public let text: String
+    public let style: Style
+    /// Dónde empieza la base de la línea, en puntos de la vista.
+    public let origin: CGPoint
+    public init(text: String, style: Style, origin: CGPoint) { (self.text, self.style, self.origin) = (text, style, origin) }
+}
+
+private extension FontSubset {
+    func withC<T>(whole: Bool, _ body: (UnsafePointer<cq_new_font>) -> T) -> T {
+        data.withUnsafeBytes { data in postScriptName.withCString { name in
+            unicodes.withUnsafeBufferPointer { unicodes in glyphs.withUnsafeBufferPointer { glyphs in widths.withUnsafeBufferPointer { widths in
+                var new = cq_new_font(
+                    data: data.bindMemory(to: UInt8.self).baseAddress, size: data.count, name: name, unicodes: unicodes.baseAddress,
+                    glyphs: glyphs.baseAddress, widths: widths.baseAddress, count: unicodes.count, flags: 32,
+                    italicAngle: italicAngle, ascent: ascent, descent: descent, capHeight: capHeight, stemV: 80,
+                    bbox: (box[0], box[1], box[2], box[3]), whole: whole ? 1 : 0)
+                return body(&new)
+            } } }
+        } }
     }
 }

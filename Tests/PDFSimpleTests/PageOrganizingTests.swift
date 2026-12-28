@@ -148,15 +148,15 @@ private func grays(_ image: CGImage) -> [UInt8] {
     /// Lo que se estaba escribiendo se aplica antes de girar.
     @Test func rotatingKeepsTheTextBeingWritten() async throws {
         final class Field: TextEditorSession {
-            let result: (EditorModel.Selection, String)
-            init(_ result: (EditorModel.Selection, String)) { self.result = result }
-            func end() -> (EditorModel.Selection, String) { result }
+            let result: TextEntry
+            init(_ result: TextEntry) { self.result = result }
+            func end() -> TextEntry { result }
         }
         let model = try await opened(nestedPDF())
         model.goToPage(3)
         let found = try await model.document?.elements(3).items.first, line = try #require(found)
         model.select(line)
-        let selected = try #require(model.selection), field = Field((selected, "cuarto"))
+        let selected = try #require(model.selection), field = Field(.replace(selected, with: "cuarto"))
         model.beginTextEditing(field)
         await model.rotatePage(at: 3, clockwise: false)
         #expect(model.errorMessage == nil, "\(model.errorMessage ?? "")")

@@ -144,10 +144,9 @@ struct Piece { std::string ops; double advance = 0; }; // avance en milésimas d
 
 OH realArray(std::vector<int> const &v) { auto a = OH::newArray(); for (int x : v) a.appendItem(OH::newInteger(x)); return a; }
 
-/// El texto con una fuente nueva, que se incrusta en el PDF.
-Piece withNew(Content &c, Show &sh, std::vector<uint32_t> const &text, cq_new_font const &f, std::string &key) {
-    std::map<uint32_t, size_t> index; for (size_t i = 0; i < f.count; ++i) index[f.unicodes[i]] = i;
-    if (key.empty()) {
+/// Incrusta la fuente en el PDF y devuelve su nombre en la página.
+std::string embed(Content &c, cq_new_font const &f) {
+    std::string key;
     auto file = c.pdf.newStream(std::string(reinterpret_cast<const char *>(f.data), f.size));
     file.getDict().replaceKey("/Length1", OH::newInteger((long long)f.size));
     auto name = OH::newName(std::string("/PDFSIM+") + f.name);
@@ -178,7 +177,13 @@ Piece withNew(Content &c, Show &sh, std::vector<uint32_t> const &text, cq_new_fo
     auto fonts = c.ownResource("/Font");
     for (int i = 1; fonts.hasKey(key = "/PSF" + std::to_string(i)); ++i) {}
     fonts.replaceKey(key, c.pdf.makeIndirectObject(font));
-    }
+    return key;
+}
+
+/// El texto con una fuente nueva.
+Piece withNew(Content &c, Show &sh, std::vector<uint32_t> const &text, cq_new_font const &f, std::string &key) {
+    std::map<uint32_t, size_t> index; for (size_t i = 0; i < f.count; ++i) index[f.unicodes[i]] = i;
+    if (key.empty()) key = embed(c, f);
 
     Piece p; std::string out;
     double word = 1000 * sh.st.tw / sh.st.size;
@@ -300,4 +305,22 @@ int cq_replace_text(const uint8_t *p, size_t n, const char *password, int page, 
         c.apply(edits, marks); c.dropUnusedResources(false); c.write(out, on);
     });
     return failed ? (status ? status : 1) : 0;
+}
+
+int cq_add_text(const uint8_t *p, size_t n, const char *password, int page, const double *m, double size, const double *color,
+                const uint32_t *text, size_t length, const cq_new_font *font, int expectedTexts, int expectedImages,
+                uint8_t **out, size_t *on, char *err, size_t en) {
+    return guard(err, en, [&] {
+        Content c(p, n, page, password);
+        if (int(c.shows.size()) != expectedTexts || int(c.images.size()) != expectedImages) throw std::runtime_error("PDFium y qpdf no ven los mismos elementos");
+        if (!length || size <= 0) throw std::runtime_error("texto no válido");
+        std::map<uint32_t, uint16_t> glyphs; for (size_t i = 0; i < font->count; ++i) glyphs[font->unicodes[i]] = font->glyphs[i];
+        std::string codes, s;
+        for (size_t i = 0; i < length; ++i) { auto g = glyphs.at(text[i]); codes += char(g >> 8); codes += char(g & 255); }
+        for (int i = 0; i < 3; ++i) s += fmt(color[i]) + " ";
+        s += "rg BT " + embed(c, *font) + " " + fmt(size) + " Tf ";
+        for (int i = 0; i < 6; ++i) s += fmt(m[i]) + " ";
+        c.append(s + "Tm " + hexString(codes) + " Tj ET ");
+        c.write(out, on);
+    });
 }

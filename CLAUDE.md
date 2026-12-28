@@ -1,6 +1,6 @@
 # PDF Simple
 
-App nativa de macOS para editar PDF: abrir, borrar, girar y reordenar páginas, editar o borrar texto e imágenes, y guardar una copia en la carpeta que elija el usuario.
+App nativa de macOS para editar PDF: abrir, borrar, girar y reordenar páginas, añadir, editar o borrar texto e imágenes, y guardar una copia en la carpeta que elija el usuario.
 
 Plan por fases y detalles técnicos: `GUIA.md`. Prompt de arranque: `PROMPT.md`.
 
@@ -62,6 +62,7 @@ scripts/make-app.sh       # genera build/PDF Simple.app
 - Con una fuente incrustada, usa solo letras que ya aparezcan en el documento: puede declarar otras que no contiene.
 - Al borrar o reemplazar una imagen, borra también el texto invisible (OCR) que tenga encima.
 - Al mover una imagen, mueve también los marcos que la recortan (`Place` y `redraw` en `images.cpp`).
+- Lo nuevo se dibuja al final con `Content::append`, nunca pegando instrucciones a mano: la página puede acabar con el estado gráfico cambiado.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
 - Al borrar, revisa también la estructura de accesibilidad y los recursos heredados: pueden conservar el contenido.
 

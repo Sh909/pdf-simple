@@ -1,3 +1,4 @@
+import PDFEngine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -16,7 +17,10 @@ struct MainView: View {
             }
             .dropDestination(for: URL.self) { urls, _ in
                 guard let url = urls.first else { return false }
-                Task { await model.confirmAndOpen(url) }
+                // Una imagen se añade a la página; cualquier otro archivo se abre.
+                let type = UTType(filenameExtension: url.pathExtension)
+                if model.canAdd || model.isEditingText, type == .png || type == .jpeg { Task { await model.addImage(from: url) } }
+                else { Task { await model.confirmAndOpen(url) } }
                 return true
             } isTargeted: { isDropTarget = $0 }
             .onOpenURL { url in Task { await model.confirmAndOpen(url) } }
@@ -32,7 +36,7 @@ struct MainView: View {
             .alert(model.openNotice?.title ?? "", isPresented: isPresent($model.openNotice), presenting: model.openNotice) { _ in
                 Button("Entendido") {}
             } message: { Text($0.message) }
-            .onChange(of: model.selectionNotice ?? model.hint) { _, text in
+            .onChange(of: noticeText) { _, text in
                 // VoiceOver lee los avisos que aparecen sobre la página.
                 if let text { AccessibilityNotification.Announcement(text).post() }
             }
@@ -64,8 +68,10 @@ struct MainView: View {
                     .navigationSplitViewColumnWidth(min: 140, ideal: 180, max: 280)
             } detail: {
                 PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
-                           label: "Página \(model.currentPage + 1) de \(model.pageCount)", zoom: model.zoom, selection: model.selection)
+                           label: "Página \(model.currentPage + 1) de \(model.pageCount)", zoom: model.zoom, selection: model.selection,
+                           isPlacingText: model.isPlacingText, newTextStyle: model.newTextStyle)
                     .overlay(alignment: .bottom) { notice }
+                    .overlay(alignment: .top) { if model.isAddingText { TextStyleBar(model: model) } }
             }
         } else {
             ContentUnavailableView {
@@ -78,8 +84,12 @@ struct MainView: View {
         }
     }
 
+    private var noticeText: String? {
+        model.isPlacingText ? "Haz clic donde quieras escribir. Esc para cancelar." : model.selectionNotice ?? model.hint
+    }
+
     @ViewBuilder private var notice: some View {
-        if let text = model.selectionNotice ?? model.hint {
+        if let text = noticeText {
             Label(text, systemImage: model.selectionNotice == nil ? "info.circle" : "lock").padding(.horizontal, 14).padding(.vertical, 8)
                 .background(.regularMaterial, in: Capsule()).padding(.bottom, 16)
         }
@@ -105,6 +115,12 @@ struct MainView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if model.document != nil {
+                Button("Añadir texto", systemImage: "character.textbox") { Task { await model.startPlacingText() } }
+                    .disabled(!model.canAdd)
+                    .help("Añadir texto: después, haz clic donde quieras escribir")
+                Button("Añadir imagen", systemImage: "photo.badge.plus") { Task { await model.chooseImageAndAdd() } }
+                    .disabled(!model.canAdd)
+                    .help("Añadir una imagen PNG o JPEG a la página")
                 Button("Borrar selección", systemImage: "eraser") { Task { await model.deleteSelection() } }
                     .disabled(!model.canDeleteSelection)
                     .help("Borrar el texto o la imagen seleccionados")
@@ -126,6 +142,54 @@ struct MainView: View {
 
     private func isPresent<T>(_ value: Binding<T?>) -> Binding<Bool> {
         Binding { value.wrappedValue != nil } set: { if !$0 { value.wrappedValue = nil } }
+    }
+}
+
+/// Letra del texto nuevo. Los botones no quitan el cursor del campo.
+struct TextStyleBar: View {
+    static let sizes: [CGFloat] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72]
+    let model: EditorModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Picker("Fuente", selection: style.family) {
+                ForEach(NewText.Family.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .frame(width: 150)
+            Picker("Tamaño", selection: style.size) {
+                // El tamaño puede venir de una línea del documento y no estar en la lista.
+                ForEach(Set(Self.sizes + [model.newTextStyle.size]).sorted(), id: \.self) { Text(Double($0), format: .number).tag($0) }
+            }
+            .frame(width: 70)
+            Toggle("Negrita", systemImage: "bold", isOn: style.isBold).keyboardShortcut("b").help("Negrita (⌘B)")
+            Toggle("Cursiva", systemImage: "italic", isOn: style.isItalic).keyboardShortcut("i").help("Cursiva (⌘I)")
+            Picker("Color", selection: style.color) {
+                ForEach(NewText.Color.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+            .frame(width: 90)
+        }
+        .labelsHidden()
+        .toggleStyle(.button)
+        .labelStyle(.iconOnly)
+        .padding(8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .padding(.top, 10)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Letra del texto nuevo")
+    }
+
+    private var style: Binding<NewText.Style> { Binding { model.newTextStyle } set: { model.chooseStyle($0) } }
+}
+
+extension NewText.Color {
+    var name: String {
+        switch self {
+        case .black: "Negro"
+        case .gray: "Gris"
+        case .red: "Rojo"
+        case .blue: "Azul"
+        case .green: "Verde"
+        }
     }
 }
 
@@ -259,14 +323,23 @@ extension EditorModel {
         await open(url)
     }
 
-    func chooseImageAndReplace() async {
-        guard canReplaceImage else { return }
+    private func chooseImage(message: String, prompt: String) -> URL? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.png, .jpeg]
         panel.allowsMultipleSelection = false
-        panel.message = "Elige la imagen nueva. Se ajustará al hueco de la actual sin deformarse."
-        panel.prompt = "Reemplazar"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        panel.message = message
+        panel.prompt = prompt
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    func chooseImageAndAdd() async {
+        guard canAdd, let url = chooseImage(message: "Elige la imagen que quieres añadir a la página.", prompt: "Añadir") else { return }
+        await addImage(from: url)
+    }
+
+    func chooseImageAndReplace() async {
+        guard canReplaceImage else { return }
+        guard let url = chooseImage(message: "Elige la imagen nueva. Se ajustará al hueco de la actual sin deformarse.", prompt: "Reemplazar") else { return }
         await replaceImage(with: url)
     }
 

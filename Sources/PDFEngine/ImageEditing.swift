@@ -101,10 +101,34 @@ public struct NewImage: Sendable {
         return nil
     }
 
+    /// Tamaño para una imagen recién añadida: como mucho, media página y un punto por píxel.
+    public func initialBox(around center: CGPoint, page: CGSize) -> CGRect {
+        let scale = min(1, page.width / 2 / size.width, page.height / 2 / size.height)
+        let w = max(8, size.width * scale), h = max(8, size.height * scale)
+        return CGRect(x: min(max(center.x - w / 2, 0), max(0, page.width - w)), y: min(max(center.y - h / 2, 0), max(0, page.height - h)), width: w, height: h)
+    }
+
     /// Mayor rectángulo con la proporción de la imagen que cabe centrado en otro.
     func fitted(in box: CGRect) -> CGRect {
         let scale = min(box.width / size.width, box.height / size.height), fit = CGSize(width: size.width * scale, height: size.height * scale)
         return CGRect(x: box.midX - fit.width / 2, y: box.midY - fit.height / 2, width: fit.width, height: fit.height)
+    }
+
+    /// Transformación del cuadrado unidad al rectángulo de la vista, en coordenadas del PDF.
+    func matrix(in box: CGRect, toPage: CGAffineTransform) -> [Double] {
+        let c = corners(in: box).map { $0.applying(toPage) }
+        return [c[1].x - c[0].x, c[1].y - c[0].y, c[2].x - c[0].x, c[2].y - c[0].y, c[0].x, c[0].y].map(Double.init)
+    }
+
+    func withC<T>(_ body: (UnsafePointer<cq_new_image>) throws -> T) throws -> T {
+        try data.withUnsafeBytes { data in try alpha.withUnsafeBytes { alpha in try profile.withUnsafeBytes { profile in
+            var new = cq_new_image(
+                data: data.bindMemory(to: UInt8.self).baseAddress, size: data.count, width: Int32(width), height: Int32(height),
+                components: Int32(components), jpeg: isJPEG ? 1 : 0,
+                icc: profile.bindMemory(to: UInt8.self).baseAddress, iccSize: profile.count,
+                alpha: alpha.bindMemory(to: UInt8.self).baseAddress, alphaSize: alpha.count)
+            return try body(&new)
+        } } }
     }
 
     /// Esquinas inferior izquierda, inferior derecha y superior izquierda de los datos guardados, colocados en un rectángulo de la vista.
@@ -151,22 +175,31 @@ extension PDFEngine {
 
     private nonisolated func replacingOnlyImage(_ element: PageElement, page: Int, with image: NewImage) async throws -> PDFEngine {
         let (before, index) = try await self.image(element, page: page)
-        let target = image.fitted(in: element.bounds), toPage = try await viewToPage(page: page)
-        let corners = image.corners(in: target).map { $0.applying(toPage) }
-        let matrix = CGAffineTransform(a: corners[1].x - corners[0].x, b: corners[1].y - corners[0].y,
-                                       c: corners[2].x - corners[0].x, d: corners[2].y - corners[0].y, tx: corners[0].x, ty: corners[0].y)
-        return try await changingImage(page: page, before: before, index: index, expected: target) { [values = Self.values(matrix)] engine in
-            try image.data.withUnsafeBytes { data in try image.alpha.withUnsafeBytes { alpha in try image.profile.withUnsafeBytes { profile in
-                var new = cq_new_image(
-                    data: data.bindMemory(to: UInt8.self).baseAddress, size: data.count, width: Int32(image.width), height: Int32(image.height),
-                    components: Int32(image.components), jpeg: image.isJPEG ? 1 : 0,
-                    icc: profile.bindMemory(to: UInt8.self).baseAddress, iccSize: profile.count,
-                    alpha: alpha.bindMemory(to: UInt8.self).baseAddress, alphaSize: alpha.count)
-                return try engine.output { bytes, size, password, out, outSize, error, capacity in
-                    cq_replace_image(bytes, size, password, Int32(page), Int32(index), values, &new, Int32(before.texts), Int32(before.images.count),
+        let target = image.fitted(in: element.bounds), values = image.matrix(in: target, toPage: try await viewToPage(page: page))
+        return try await changingImage(page: page, before: before, index: index, expected: target) { engine in
+            try image.withC { new in
+                try engine.output { bytes, size, password, out, outSize, error, capacity in
+                    cq_replace_image(bytes, size, password, Int32(page), Int32(index), values, new, Int32(before.texts), Int32(before.images.count),
                                      out, outSize, error, capacity)
                 }
-            } } }
+            }
+        }
+    }
+
+    /// Añade una imagen encima de lo que hay, dentro de `box` y sin deformarla.
+    public nonisolated func addingImage(_ image: NewImage, page: Int, in box: CGRect) async throws -> PDFEngine {
+        guard pageSizes.indices.contains(page), box.width >= 1, box.height >= 1 else { throw PDFError.edit("Tamaño no válido.") }
+        let seen = try await scan(page: page), target = image.fitted(in: box)
+        let values = image.matrix(in: target, toPage: try await viewToPage(page: page))
+        // La nueva es la última de la página.
+        let before: Seen = (seen.texts.count, seen.images)
+        return try await changingImage(page: page, before: (before.texts, before.images + [target]), index: before.images.count, expected: target) { engine in
+            try image.withC { new in
+                try engine.output { bytes, size, password, out, outSize, error, capacity in
+                    cq_add_image(bytes, size, password, Int32(page), values, new, Int32(before.texts), Int32(before.images.count),
+                                 out, outSize, error, capacity)
+                }
+            }
         }
     }
 
@@ -196,10 +229,10 @@ extension PDFEngine {
         return result
     }
 
-    private static nonisolated func values(_ m: CGAffineTransform) -> [Double] { [m.a, m.b, m.c, m.d, m.tx, m.ty].map(Double.init) }
+    static nonisolated func values(_ m: CGAffineTransform) -> [Double] { [m.a, m.b, m.c, m.d, m.tx, m.ty].map(Double.init) }
 
     /// De puntos de la vista a coordenadas del PDF, con la rotación y los márgenes de la página.
-    private func viewToPage(page index: Int) throws -> CGAffineTransform {
+    func viewToPage(page index: Int) throws -> CGAffineTransform {
         guard pageSizes.indices.contains(index), let page = FPDF_LoadPage(document, Int32(index)) else { throw PDFError.page(index) }
         defer { FPDF_ClosePage(page) }
         let size = pageSizes[index], precision: CGFloat = 100

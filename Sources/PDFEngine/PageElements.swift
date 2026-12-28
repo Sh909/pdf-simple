@@ -41,6 +41,12 @@ public struct PageElements: Sendable {
     let imageCount: Int
     /// La página es una imagen, por ejemplo escaneada: no hay texto visible que editar.
     public let isPicture: Bool
+    /// Falso si no se sabe qué instrucción corresponde a cada elemento: entonces la página no se modifica.
+    public let isEditable: Bool
+
+    /// Elemento con el último texto o la última imagen: lo recién añadido.
+    public var lastText: PageElement? { items.first { if case .text = $0.kind { $0.objects.contains(textCount - 1) } else { false } } }
+    public var lastImage: PageElement? { items.first { $0.kind == .image && $0.objects == [imageCount - 1] } }
 
     /// Elemento bajo un punto. El texto va antes que las imágenes, y lo pequeño antes que lo grande.
     public func element(at point: CGPoint) -> PageElement? {
@@ -180,7 +186,7 @@ extension PDFEngine {
                 PageElement(kind: $0.kind, bounds: $0.bounds.intersection(frame), objects: $0.objects, isEditable: $0.isEditable,
                             fontSize: $0.fontSize, fontName: $0.fontName)
             },
-            textCount: fragments.count, imageCount: images.count, isPicture: isPicture)
+            textCount: fragments.count, imageCount: images.count, isPicture: isPicture, isEditable: editable)
     }
 
     /// Cuántas instrucciones de texto e imagen encuentra qpdf en la página.

@@ -6,7 +6,18 @@ import PDFEngine
 /// Campo de texto abierto sobre la página.
 @MainActor protocol TextEditorSession: AnyObject {
     /// Cierra el campo y devuelve lo escrito.
-    func end() -> (EditorModel.Selection, String)
+    func end() -> TextEntry
+}
+
+enum TextEntry {
+    case replace(EditorModel.Selection, with: String)
+    case add(NewText, page: Int)
+}
+
+/// Vista de la página, para colocar lo nuevo donde el usuario está mirando.
+@MainActor protocol PageArea: AnyObject {
+    /// Parte visible, en puntos de la página.
+    var visiblePage: CGRect { get }
 }
 
 /// Archivo abierto y sus miniaturas. Sus páginas se identifican por su posición original.
@@ -100,6 +111,14 @@ import PDFEngine
     /// Campo donde se está escribiendo, si lo hay.
     @ObservationIgnored weak var textEditor: (any TextEditorSession)?
     private(set) var isEditingText = false
+    /// Lo que se escribe es un texto nuevo.
+    private(set) var isAddingText = false
+    /// El próximo clic en la página coloca un texto nuevo.
+    private(set) var isPlacingText = false
+    /// Letra del texto nuevo. Sigue a la línea más cercana hasta que el usuario elige otra.
+    private(set) var newTextStyle = NewText.Style()
+    @ObservationIgnored private var hasChosenStyle = false
+    @ObservationIgnored weak var pageArea: (any PageArea)?
     @ObservationIgnored private let fonts: FontLibrary
     /// Espacio máximo en disco para las versiones que permite recuperar «Deshacer».
     @ObservationIgnored var historyLimit = 2_000_000_000
@@ -129,6 +148,7 @@ import PDFEngine
     var canRotatePage: Bool { document != nil && !isEditing }
     var canDeleteSelection: Bool { selection?.element.isEditable == true && !isEditing && !isEditingText }
     var canReplaceImage: Bool { canDeleteSelection && selection?.element.kind == .image }
+    var canAdd: Bool { document != nil && !isEditing && !isEditingText }
     var canUndo: Bool { !undoStack.isEmpty && !isEditing }
     var canRedo: Bool { !redoStack.isEmpty && !isEditing }
     var canGoBack: Bool { currentPage > 0 }
@@ -178,6 +198,9 @@ import PDFEngine
             currentPage = 0
             openNotice = Self.notice(for: engine)
             hasExplainedPictures = false
+            isPlacingText = false
+            hasChosenStyle = false
+            newTextStyle = NewText.Style()
             hint = nil
             zoom = .fit
         case .failure(PDFError.passwordRequired):
@@ -225,6 +248,7 @@ import PDFEngine
         redoStack = []
         savedID = 0
         currentPage = 0
+        isPlacingText = false
         isLoading = false
     }
 
@@ -297,27 +321,30 @@ import PDFEngine
     @discardableResult func replaceImage(with url: URL) async -> Bool {
         guard canReplaceImage, let selection else { return false }
         return await editImage(selection, failure: "No se ha podido reemplazar la imagen") { engine in
-            let image = try await Task.detached(priority: .userInitiated) {
-                guard let data = try? Data(contentsOf: url) else { throw PDFError.unreadableImage }
-                return try NewImage(data: data)
-            }.value
-            return try await engine.replacingImage(selection.element, page: selection.page, with: image)
+            try await engine.replacingImage(selection.element, page: selection.page, with: Self.readImage(url))
         }
     }
 
     private func editImage(_ selection: Selection, failure: String, _ change: (PDFEngine) async throws -> PDFEngine) async -> Bool {
+        await editAndSelect(page: selection.page, failure: failure, { (try await change($0), nil) }) { found in
+            found.items.first { $0.id == selection.element.id }
+        }
+    }
+
+    /// Aplica un cambio y deja seleccionado un elemento del resultado. Devuelve si se ha podido.
+    private func editAndSelect(page: Int, failure: String, reason: String? = nil, _ change: (PDFEngine) async throws -> (PDFEngine, String?),
+                               _ pick: (PageElements) -> PageElement?) async -> Bool {
         let previous = revision?.id
-        await edit(page: selection.page, failure: failure) { (try await change($0), nil) }
+        await edit(page: page, failure: failure, reason: reason, change)
         guard let document, let id = revision?.id, id != previous else { return false }
-        let found = try? await document.elements(selection.page).items.first { $0.id == selection.element.id }
+        let found = (try? await document.elements(page)).flatMap(pick)
         // Mientras tanto se ha podido seleccionar otra cosa.
-        if revision?.id == id, self.selection == nil, pages.indices.contains(currentPage), pages[currentPage] == selection.page { select(found) }
+        if revision?.id == id, self.selection == nil, pages.indices.contains(currentPage), pages[currentPage] == page { select(found) }
         return true
     }
 
     /// Aplica un cambio a la página y lo añade al historial. Si falla, el documento queda como estaba.
-    private func edit(page: Int, failure: String,
-                      reason: String = "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado.",
+    private func edit(page: Int, failure: String, reason: String? = nil,
                       _ change: (PDFEngine) async throws -> (PDFEngine, String?)) async {
         guard let revision else { return }
         isEditing = true
@@ -336,7 +363,7 @@ import PDFEngine
             errorMessage = switch error as? PDFError {
             case .missingGlyphs: "Ninguna fuente disponible tiene todas esas letras o símbolos. El documento no ha cambiado."
             case .unreadableImage: "No se puede leer esa imagen. Elige un archivo PNG o JPEG. El documento no ha cambiado."
-            default: reason
+            default: reason ?? "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado."
             }
         }
     }
@@ -349,20 +376,99 @@ import PDFEngine
         }
     }
 
+    // MARK: Añadir
+
+    private static let cannotAdd = "La estructura de esta página no permite añadir nada con seguridad. El documento no ha cambiado."
+
+    /// Espera a que el usuario elija dónde escribir. Repetirlo lo cancela.
+    func startPlacingText() async {
+        if isPlacingText { isPlacingText = false; return }
+        await finishTextEditing()
+        guard canAdd, let document, pages.indices.contains(currentPage) else { return }
+        let page = pages[currentPage], found = try? await document.elements(page)
+        guard canAdd, document === self.document, pages.indices.contains(currentPage), pages[currentPage] == page else { return }
+        guard found?.isEditable != false else {
+            errorTitle = "No se ha podido añadir texto"
+            errorMessage = Self.cannotAdd
+            return
+        }
+        select(nil)
+        isPlacingText = true
+    }
+
+    func cancelPlacingText() { isPlacingText = false }
+
+    /// El usuario ha elegido el sitio. Devuelve la página, o nil si no se puede escribir ahora.
+    func placeText(at point: CGPoint, in elements: PageElements?) -> Int? {
+        guard isPlacingText, canAdd, pages.indices.contains(currentPage) else { return nil }
+        isPlacingText = false
+        if !hasChosenStyle {
+            let lines = (elements?.items ?? []).filter { if case .text = $0.kind { $0.bounds.width > $0.bounds.height } else { false } }
+            let nearest = lines.min { distance($0.bounds, point) < distance($1.bounds, point) }
+            newTextStyle = nearest.map(NewText.Style.init(matching:)) ?? NewText.Style()
+        }
+        return pages[currentPage]
+    }
+
+    private func distance(_ box: CGRect, _ p: CGPoint) -> CGFloat {
+        hypot(max(box.minX - p.x, 0, p.x - box.maxX), max(box.minY - p.y, 0, p.y - box.maxY))
+    }
+
+    func chooseStyle(_ style: NewText.Style) {
+        newTextStyle = style
+        hasChosenStyle = true
+    }
+
+    func addText(_ text: NewText, page: Int) async {
+        guard !isEditing else { return }
+        let fonts = fonts
+        _ = await editAndSelect(page: page, failure: "No se ha podido añadir el texto", reason: Self.cannotAdd, { engine in
+            let result = try await engine.addingText(text, page: page, fonts: fonts)
+            return (result.engine, result.fits ? nil : "El texto es más ancho que la página: una parte no se ve.")
+        }) { $0.lastText }
+    }
+
+    /// Añade un PNG o un JPEG en el centro de lo que se ve y lo deja seleccionado para ajustarlo.
+    @discardableResult func addImage(from url: URL) async -> Bool {
+        await finishTextEditing()
+        guard canAdd, let document, pages.indices.contains(currentPage) else { return false }
+        isPlacingText = false
+        let page = pages[currentPage], size = document.pageSizes[page]
+        let visible = (pageArea?.visiblePage ?? .null).intersection(CGRect(origin: .zero, size: size))
+        let center = visible.isEmpty ? CGPoint(x: size.width / 2, y: size.height / 2) : CGPoint(x: visible.midX, y: visible.midY)
+        return await editAndSelect(page: page, failure: "No se ha podido añadir la imagen", reason: Self.cannotAdd, { engine in
+            let image = try await Self.readImage(url)
+            return (try await engine.addingImage(image, page: page, in: image.initialBox(around: center, page: size)), nil)
+        }) { $0.lastImage }
+    }
+
+    private static func readImage(_ url: URL) async throws -> NewImage {
+        try await Task.detached(priority: .userInitiated) {
+            guard let data = try? Data(contentsOf: url) else { throw PDFError.unreadableImage }
+            return try NewImage(data: data)
+        }.value
+    }
+
     // MARK: Escribir texto
 
-    func beginTextEditing(_ session: any TextEditorSession) {
+    func beginTextEditing(_ session: any TextEditorSession, isNew: Bool = false) {
         textEditor = session
         isEditingText = true
+        isAddingText = isNew
     }
 
     /// Termina de escribir y aplica el cambio. Hay que llamarla antes de guardar, cerrar o cambiar de documento.
     func finishTextEditing(cancel: Bool = false) async {
-        guard let session = textEditor else { isEditingText = false; return }
-        textEditor = nil
         isEditingText = false
-        let (selection, text) = session.end()
-        if !cancel { await replaceText(selection, with: text) }
+        isAddingText = false
+        guard let session = textEditor else { return }
+        textEditor = nil
+        let entry = session.end()
+        guard !cancel else { return }
+        switch entry {
+        case .replace(let selection, let text): await replaceText(selection, with: text)
+        case .add(let text, let page): await addText(text, page: page)
+        }
     }
 
     func deleteCurrentPage() {

@@ -157,9 +157,9 @@ private func line(_ engine: PDFEngine, _ text: String, page: Int = 0) async thro
 
 @MainActor @Suite struct TextModelTests {
     final class Session: TextEditorSession {
-        let result: (EditorModel.Selection, String)
-        init(_ selection: EditorModel.Selection, _ text: String) { result = (selection, text) }
-        func end() -> (EditorModel.Selection, String) { result }
+        let result: TextEntry
+        init(_ selection: EditorModel.Selection, _ text: String) { result = .replace(selection, with: text) }
+        func end() -> TextEntry { result }
     }
 
     @Test func editsUndoesAndSaves() async throws {

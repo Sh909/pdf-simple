@@ -19,7 +19,6 @@ std::string cm(M m) {
     std::string s; for (double v : {m.a, m.b, m.c, m.d, m.e, m.f}) s += OH::newReal(v, 7).unparse() + " ";
     return s + "cm ";
 }
-std::string times(std::string const &s, size_t n) { std::string r; while (n--) r += s; return r; }
 
 /// Un nivel de `q`: las instrucciones que cambian el estado gráfico, para poder repetirlas.
 struct Level { std::string ops; M ctm; bool clip = false, textClip = false; double textMode = 0; };
@@ -88,6 +87,31 @@ Image &find(Content &c, int index, int texts, int images) {
     return c.images[size_t(index)];
 }
 OH bytes(Content &c, const uint8_t *p, size_t n) { return c.pdf.newStream(std::string(reinterpret_cast<const char *>(p), n)); }
+
+/// Guarda la imagen entre los recursos de la página y devuelve su nombre.
+std::string addImage(Content &c, cq_new_image const &image) {
+    auto header = [&](OH stream, int components) {
+        auto d = stream.getDict();
+        d.replaceKey("/Type", OH::newName("/XObject")); d.replaceKey("/Subtype", OH::newName("/Image"));
+        d.replaceKey("/Width", OH::newInteger(image.width)); d.replaceKey("/Height", OH::newInteger(image.height));
+        d.replaceKey("/BitsPerComponent", OH::newInteger(8));
+        d.replaceKey("/ColorSpace", OH::newName(components == 1 ? "/DeviceGray" : "/DeviceRGB"));
+    };
+    auto x = bytes(c, image.data, image.size); header(x, image.components);
+    if (image.jpeg) x.getDict().replaceKey("/Filter", OH::newName("/DCTDecode"));
+    if (image.iccSize) {
+        auto icc = bytes(c, image.icc, image.iccSize); icc.getDict().replaceKey("/N", OH::newInteger(image.components));
+        icc.getDict().replaceKey("/Alternate", x.getDict().getKey("/ColorSpace"));
+        x.getDict().replaceKey("/ColorSpace", OH::newArray(std::vector<OH>{OH::newName("/ICCBased"), icc}));
+    }
+    if (image.alphaSize) {
+        auto mask = bytes(c, image.alpha, image.alphaSize); header(mask, 1); x.getDict().replaceKey("/SMask", mask);
+    }
+    auto all = c.ownResource("/XObject"); std::string name;
+    for (int i = 1; all.hasKey(name = "/PSI" + std::to_string(i)); ++i) {}
+    all.replaceKey(name, x);
+    return name;
+}
 } // namespace
 
 int cq_move_image(const uint8_t *p, size_t n, const char *password, int page, int index, const double *m, int expectedTexts, int expectedImages,
@@ -109,30 +133,21 @@ int cq_replace_image(const uint8_t *p, size_t n, const char *password, int page,
     return guard(err, en, [&] {
         Content c(p, n, page, password); auto im = find(c, index, expectedTexts, expectedImages);
         Place place(c, im); M where{m[0], m[1], m[2], m[3], m[4], m[5]};
-        auto header = [&](OH stream, int components) {
-            auto d = stream.getDict();
-            d.replaceKey("/Type", OH::newName("/XObject")); d.replaceKey("/Subtype", OH::newName("/Image"));
-            d.replaceKey("/Width", OH::newInteger(image->width)); d.replaceKey("/Height", OH::newInteger(image->height));
-            d.replaceKey("/BitsPerComponent", OH::newInteger(8));
-            d.replaceKey("/ColorSpace", OH::newName(components == 1 ? "/DeviceGray" : "/DeviceRGB"));
-        };
-        auto x = bytes(c, image->data, image->size); header(x, image->components);
-        if (image->jpeg) x.getDict().replaceKey("/Filter", OH::newName("/DCTDecode"));
-        if (image->iccSize) {
-            auto icc = bytes(c, image->icc, image->iccSize); icc.getDict().replaceKey("/N", OH::newInteger(image->components));
-            icc.getDict().replaceKey("/Alternate", x.getDict().getKey("/ColorSpace"));
-            x.getDict().replaceKey("/ColorSpace", OH::newArray(std::vector<OH>{OH::newName("/ICCBased"), icc}));
-        }
-        if (image->alphaSize) {
-            auto mask = bytes(c, image->alpha, image->alphaSize); header(mask, 1); x.getDict().replaceKey("/SMask", mask);
-        }
-        auto all = c.ownResource("/XObject"); std::string name;
-        for (int i = 1; all.hasKey(name = "/PSI" + std::to_string(i)); ++i) {}
-        all.replaceKey(name, x);
+        auto name = addImage(c, *image);
         // El texto alternativo describía la imagen anterior: se quita. Tampoco hereda sus marcos ni sus transparencias.
         redraw(c, im, place, 0, {im.marks.begin(), im.marks.end()}, [&](M base, std::string const &, size_t) {
             return cm(mul(where, inverse(base))) + name + " Do ";
         });
         c.dropUnusedResources(true); c.write(out, on);
+    });
+}
+
+int cq_add_image(const uint8_t *p, size_t n, const char *password, int page, const double *m, const cq_new_image *image,
+                 int expectedTexts, int expectedImages, uint8_t **out, size_t *on, char *err, size_t en) {
+    return guard(err, en, [&] {
+        Content c(p, n, page, password);
+        if (int(c.shows.size()) != expectedTexts || int(c.images.size()) != expectedImages) throw std::runtime_error("PDFium y qpdf no ven los mismos elementos");
+        c.append(cm({m[0], m[1], m[2], m[3], m[4], m[5]}) + addImage(c, *image) + " Do ");
+        c.write(out, on);
     });
 }

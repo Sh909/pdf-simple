@@ -49,6 +49,13 @@ typedef struct {
 /// Cambia una imagen solo donde se usa aquí. `matrix` lleva el cuadrado unidad a su sitio en la página.
 int cq_replace_image(const uint8_t *pdf, size_t size, const char *password, int page, int index, const double *matrix, const cq_new_image *image,
                      int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Añade una imagen encima de todo. `matrix`, como en cq_replace_image.
+int cq_add_image(const uint8_t *pdf, size_t size, const char *password, int page, const double *matrix, const cq_new_image *image,
+                 int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Añade una línea de texto encima de todo. `matrix` sitúa el principio de su base; `color`: rojo, verde y azul, de 0 a 1.
+int cq_add_text(const uint8_t *pdf, size_t size, const char *password, int page, const double *matrix, double fontSize, const double *color,
+                const uint32_t *text, size_t length, const cq_new_font *font, int expectedTexts, int expectedImages,
+                uint8_t **out, size_t *outSize, char *err, size_t errSize);
 /// Copia el PDF con solo las páginas indicadas, en ese orden. Conserva la protección original.
 /// Lo que solo pertenecía a las páginas borradas no queda en el resultado.
 int cq_keep_pages(const uint8_t *pdf, size_t size, const char *password, const int *pages, size_t count,

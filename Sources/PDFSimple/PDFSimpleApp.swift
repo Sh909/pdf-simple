@@ -30,6 +30,9 @@ import SwiftUI
                 Button("Rehacer") { if model.isEditingText { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) } else { model.redo() } }
                     .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo && !model.isEditingText)
                 Divider()
+                Button("Añadir texto") { Task { await model.startPlacingText() } }.keyboardShortcut("t", modifiers: [.command, .control]).disabled(!model.canAdd)
+                Button("Añadir imagen…") { Task { await model.chooseImageAndAdd() } }.keyboardShortcut("i", modifiers: [.command, .control]).disabled(!model.canAdd)
+                Divider()
                 Button("Borrar selección") { Task { await model.deleteSelection() } }.disabled(!model.canDeleteSelection)
                 Button("Reemplazar imagen…") { Task { await model.chooseImageAndReplace() } }.disabled(!model.canReplaceImage)
             }

@@ -39,6 +39,7 @@ struct Image { size_t first, last; std::string name; std::vector<size_t> marks; 
 
 double num(OH o) { return o.isNumber() ? o.getNumericValue() : 0; }
 std::string fmt(double d) { return OH::newReal(d, 5).unparse(); }
+std::string times(std::string const &s, size_t n) { std::string r; while (n--) r += s; return r; }
 
 struct Content {
     QPDF pdf; OH page, stream; std::string data;
@@ -198,6 +199,33 @@ struct Content {
         for (auto &e : edits) d.replace(e.from, e.to - e.from, " " + e.text + " ");
         page.replaceKey("/Contents", pdf.newStream(d));
         page.removeKey("/Thumb"); // miniatura incrustada: enseñaría el contenido anterior
+    }
+
+    /// Dibuja algo encima de todo, con el estado gráfico inicial de la página. Lo que ya había se ve igual.
+    void append(std::string const &drawing) {
+        static const std::set<std::string> state{"cm", "w", "J", "j", "M", "d", "ri", "i", "gs", "CS", "cs", "SC", "SCN", "sc", "scn", "G", "g", "RG", "rg",
+                                                 "K", "k", "Tc", "Tw", "Tz", "TL", "Tf", "Tr", "Ts", "TD", "\"", "W", "W*"},
+            path{"m", "l", "c", "v", "y", "h", "re", "W", "W*"};
+        std::vector<Edit> edits; size_t depth = 0, open = 0; bool dirty = false, inText = false;
+        for (auto &o : ops) {
+            auto &n = o.name;
+            if (n == "q") ++depth;
+            // Un Q de más no hace nada, pero cerraría el nivel que se añade aquí.
+            else if (n == "Q") { if (depth) --depth; else edits.push_back({o.start, o.end, ""}); }
+            else if (n == "BT") inText = true;
+            else if (n == "ET") inText = false;
+            else if (n == "BMC" || n == "BDC") ++open;
+            else if (n == "EMC") { if (open) --open; }
+            else if (!depth && state.count(n)) dirty = true;
+        }
+        std::string end = "\n";
+        if (!ops.empty() && path.count(ops.back().name)) end += "n ";
+        if (inText) end += "ET ";
+        end += times("EMC ", open) + times("Q ", depth);
+        // Solo si hace falta: al añadir muchas cosas, los niveles no se acumulan.
+        if (dirty) { edits.push_back({0, 0, "q"}); end += "Q "; }
+        edits.push_back({data.size(), data.size(), end + "q " + drawing + "Q"});
+        apply(edits, {});
     }
 
     /// Instrucción que sustituye a un texto borrado: conserva el salto de línea y el avance.

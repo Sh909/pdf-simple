@@ -1,18 +1,21 @@
 import AppKit
 import PDFEngine
 
-/// Campo para escribir encima de una línea de la página.
+/// Campo para escribir en la página: cambia una línea o añade una nueva.
 final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
-    private let selection: EditorModel.Selection
+    private enum Purpose {
+        case line(EditorModel.Selection)
+        /// Texto nuevo; `baseline` es el principio de la base de la línea.
+        case new(baseline: CGPoint, page: Int)
+    }
+    private let purpose: Purpose
+    private var style = NewText.Style()
     private let page: CGRect
     private let finish: (_ cancel: Bool) -> Void
     var onEnd: (() -> Void)?
 
-    init(selection: EditorModel.Selection, in page: CGRect, finish: @escaping (_ cancel: Bool) -> Void) {
-        self.selection = selection
-        self.page = page
-        self.finish = finish
-        super.init(frame: .zero)
+    convenience init(selection: EditorModel.Selection, in page: CGRect, finish: @escaping (_ cancel: Bool) -> Void) {
+        self.init(.line(selection), in: page, finish: finish)
         if case .text(let text) = selection.element.kind { stringValue = text }
         let size = min(max(selection.element.fontSize, 6), 200)
         let base = NSFont(name: selection.element.fontName, size: size) ?? .systemFont(ofSize: size)
@@ -20,6 +23,22 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
         let width = (stringValue as NSString).size(withAttributes: [.font: base]).width, box = selection.element.bounds
         let ratio = width > 0 && box.width > box.height ? min(max(box.width / width, 0.75), 1.25) : 1
         font = NSFont(descriptor: base.fontDescriptor, size: size * ratio) ?? base
+        setAccessibilityLabel("Editar texto")
+        fit()
+    }
+
+    /// Texto nuevo: el clic queda a media altura de las letras.
+    convenience init(at point: CGPoint, page index: Int, style: NewText.Style, in page: CGRect, finish: @escaping (_ cancel: Bool) -> Void) {
+        self.init(.new(baseline: CGPoint(x: point.x, y: point.y + style.size * 0.35), page: index), in: page, finish: finish)
+        setAccessibilityLabel("Texto nuevo")
+        apply(style)
+    }
+
+    private init(_ purpose: Purpose, in page: CGRect, finish: @escaping (_ cancel: Bool) -> Void) {
+        self.purpose = purpose
+        self.page = page
+        self.finish = finish
+        super.init(frame: .zero)
         delegate = self
         isBordered = false
         focusRingType = .none
@@ -34,10 +53,24 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
         wantsLayer = true
         layer?.borderWidth = 1
         layer?.borderColor = NSColor.controlAccentColor.cgColor
-        setAccessibilityLabel("Editar texto")
-        fit()
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// Cambia la letra de un texto nuevo, también mientras se escribe.
+    func apply(_ style: NewText.Style) {
+        guard case .new = purpose, style != self.style || font?.fontName != style.fontName else { return }
+        self.style = style
+        let font = NSFont(name: style.fontName, size: style.size) ?? .systemFont(ofSize: style.size), rgb = style.color.rgb
+        let color = NSColor(srgbRed: rgb[0], green: rgb[1], blue: rgb[2], alpha: 1)
+        self.font = font
+        textColor = color
+        if let editor = currentEditor() as? NSTextView {
+            editor.font = font
+            editor.textColor = color
+            editor.typingAttributes = [.font: font, .foregroundColor: color]
+        }
+        fit()
+    }
 
     func placeCursor(at point: NSPoint?) {
         guard let text = currentEditor() as? NSTextView else { return }
@@ -47,7 +80,23 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
 
     /// Crece con el texto hasta el borde de la página.
     private func fit() {
-        let box = selection.element.bounds, wanted = cell?.cellSize ?? box.size
+        // Mientras se escribe, la medida del campo va con retraso: el ancho sale del texto.
+        let text = (currentEditor()?.string ?? stringValue) as NSString
+        var wanted = cell?.cellSize ?? .zero
+        if let font { wanted.width = max(wanted.width, text.size(withAttributes: [.font: font]).width + 4) }
+        defer {
+            // Si ya cabe entero, se ve desde el principio.
+            if wanted.width <= frame.width { (currentEditor()?.superview as? NSClipView)?.scroll(to: .zero) }
+        }
+        if case .new(let baseline, _) = purpose {
+            let width = min(max(wanted.width + 12, 60), page.width)
+            // El texto empieza 2 puntos dentro del campo.
+            frame = CGRect(x: max(0, min(baseline.x - 2, page.width - width)), y: baseline.y - (font?.ascender ?? 0), width: width, height: wanted.height)
+            frame.origin.y = baseline.y - firstBaselineOffsetFromTop
+            return
+        }
+        guard case .line(let selection) = purpose else { return }
+        let box = selection.element.bounds
         let width = min(max(box.width + 12, wanted.width + 12, 60), page.width), height = max(wanted.height, box.height + 4)
         frame = CGRect(x: max(0, min(box.minX - 3, page.width - width)), y: box.midY - height / 2, width: width, height: height)
     }
@@ -63,11 +112,14 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
         return true
     }
 
-    func end() -> (EditorModel.Selection, String) {
+    func end() -> TextEntry {
         let text = currentEditor()?.string ?? stringValue
         delegate = nil
         removeFromSuperview()
         onEnd?()
-        return (selection, text)
+        return switch purpose {
+        case .line(let selection): .replace(selection, with: text)
+        case .new(let baseline, let page): .add(NewText(text: text, style: style, origin: baseline), page: page)
+        }
     }
 }

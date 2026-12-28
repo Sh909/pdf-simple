@@ -12,6 +12,8 @@
 | Borrar página | Seleccionar la miniatura y pulsar Supr o "Borrar página" |
 | Reordenar páginas | Arrastrar la miniatura, o ⌥⌘↑ y ⌥⌘↓ |
 | Girar página | ⌘L y ⌘R, el botón de la barra o el menú de la miniatura |
+| Añadir texto | ⌃⌘T o el botón de la barra; después, clic donde se quiera escribir |
+| Añadir imagen | ⌃⌘I, el botón de la barra o arrastrar un PNG o JPEG a la ventana |
 | Seleccionar texto o imagen | Clic |
 | Editar texto | Doble clic; Intro confirma y Esc cancela |
 | Borrar texto o imagen | Seleccionar y pulsar Supr |
@@ -106,6 +108,8 @@ Algunos PDF dibujan el mismo texto dos veces en el mismo sitio. Se muestra como 
 **Mover o redimensionar imagen.** Muchos PDF recortan la imagen con un marco. Si solo se mueve la imagen, desaparece al salir de él. Por eso se cierran los niveles `q` que tienen recorte, se aplica la transformación, se repiten sus instrucciones de estado, se dibuja la imagen y se restaura el estado. Así el marco se mueve con ella y lo demás no cambia. No se admite el recorte hecho con texto.
 
 **Reemplazar imagen.** Se crea un recurso nuevo y se cambia solo esa instrucción, así que las demás páginas que usan la imagen no cambian. La nueva se centra en el hueco sin deformarse y no hereda el marco ni las transparencias de la anterior. Los JPEG RGB o grises se incrustan sin recomprimir, con su perfil de color y su orientación, pero sin datos como el lugar de la foto. Los PNG se guardan con su transparencia aparte (`SMask`), en 8 bits y con un máximo de 25 millones de píxeles.
+
+**Añadir texto e imágenes.** `Content::append` cierra lo que la página dejó abierto (`q`, `BT`, marcas) y dibuja lo nuevo al final, con el estado gráfico inicial. Solo envuelve el contenido anterior en `q … Q` si hace falta, para que los niveles no se acumulen. Lo añadido es un texto o una imagen normal: se puede seleccionar, editar y borrar como los demás. El texto es de una sola línea, siempre con una fuente incrustada (Arial, Times New Roman o Courier New, o su equivalente Liberation).
 
 **Borrar página.** La app solo guarda la lista de páginas que quedan, así que borrar y deshacer son inmediatos. qpdf las quita al guardar. También elimina lo que podría conservar su contenido: marcadores, campos de formulario, textos de accesibilidad y recursos compartidos. No se puede borrar la última.
 
@@ -216,6 +220,13 @@ Pendiente:
 - [x] Deshacer, rehacer y guardar la copia con el orden y el giro nuevos.
 
 **Resultado (28-12-2026): superada.** Se invirtió el orden de cinco libros reales y se giraron varias páginas de cada uno: todas las páginas comparadas salieron idénticas. Guardar el libro invertido tardó 0,7 s como máximo y cada giro, 0,6 s.
+
+### Fase 9. Añadir texto e imágenes
+- [x] Escribir donde se hace clic, eligiendo fuente, tamaño, color, negrita y cursiva.
+- [x] Añadir un PNG o JPEG y dejarlo seleccionado para moverlo o cambiar su tamaño.
+- [x] No cambia nada fuera de lo añadido, tampoco en páginas giradas o con el estado gráfico sin cerrar.
+
+**Resultado (28-12-2026): superada.** En cinco libros reales se añadieron un texto y una imagen a 44 páginas sin alterar ningún píxel fuera de su zona. Cada cambio tardó entre 2 y 4 s como máximo con todos los tests a la vez.
 
 ## 7. PDF de prueba
 

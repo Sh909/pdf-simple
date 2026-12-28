@@ -11,15 +11,19 @@ struct PageCanvas: NSViewRepresentable {
     let label: String
     let zoom: EditorModel.Zoom
     let selection: EditorModel.Selection?
+    let isPlacingText: Bool
+    let newTextStyle: NewText.Style
 
     func makeNSView(context: Context) -> PageScrollView { PageScrollView(model: model) }
     func updateNSView(_ view: PageScrollView, context: Context) {
         view.show(document, page: page, label: label, zoom: zoom)
         view.pageView.selected = selection?.page == page ? selection?.element : nil
+        view.pageView.isPlacingText = isPlacingText
+        view.pageView.editor?.apply(newTextStyle)
     }
 }
 
-final class PageScrollView: NSScrollView {
+final class PageScrollView: NSScrollView, PageArea {
     private let model: EditorModel
     let pageView: PageView
     private var document: OpenDocument?
@@ -42,6 +46,7 @@ final class PageScrollView: NSScrollView {
         minMagnification = EditorModel.zoomRange.lowerBound
         maxMagnification = EditorModel.zoomRange.upperBound
         backgroundColor = .underPageBackgroundColor
+        model.pageArea = self
         NotificationCenter.default.addObserver(
             self, selector: #selector(pinchEnded), name: NSScrollView.didEndLiveMagnifyNotification, object: self)
     }
@@ -77,6 +82,8 @@ final class PageScrollView: NSScrollView {
         }
         renderIfNeeded(edited: edited)
     }
+
+    var visiblePage: CGRect { pageView.visibleRect }
 
     private func loadElements(_ document: OpenDocument, _ page: Int) {
         pageView.elements = nil
@@ -151,6 +158,13 @@ final class PageView: NSView {
 
     var content = Content.loading { didSet { if case .loading = content { isSharp = false }; if drag?.isApplying == true { drag = nil }; needsDisplay = true } }
     var isSharp = false
+    var isPlacingText = false {
+        didSet {
+            guard isPlacingText != oldValue else { return }
+            hovered = nil
+            if isPlacingText { window?.makeFirstResponder(self) }
+        }
+    }
     var elements: PageElements? { didSet { hovered = nil; updateHover(); updateAccessibility() } }
     var selected: PageElement? { didSet { if selected != oldValue { needsDisplay = true } } }
     private var hovered: PageElement? { didSet { if hovered != oldValue { needsDisplay = true } } }
@@ -218,6 +232,7 @@ final class PageView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        if isPlacingText { NSCursor.iBeam.set(); return }
         let point = convert(event.locationInWindow, from: nil)
         hovered = elements?.element(at: point)
         if let selected, selected.isMovable, !model.isEditingText, let corner = corner(of: selected.bounds, at: point) { corner.cursor.set() }
@@ -227,7 +242,7 @@ final class PageView: NSView {
     override func mouseExited(with event: NSEvent) { hovered = nil; NSCursor.arrow.set() }
 
     private func updateHover() {
-        guard let window, window.isKeyWindow else { return }
+        guard let window, window.isKeyWindow, !isPlacingText else { return }
         let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
         if visibleRect.contains(point) { hovered = elements?.element(at: point) }
     }
@@ -239,6 +254,7 @@ final class PageView: NSView {
             Task { await model.finishTextEditing() }
             return
         }
+        if isPlacingText { addText(at: point); return }
         if !model.isEditing, drag == nil {
             if let selected, selected.isMovable, let corner = corner(of: selected.bounds, at: point) {
                 drag = Drag(element: selected, corner: corner, start: point, target: selected.bounds)
@@ -392,10 +408,18 @@ final class PageView: NSView {
     /// `point`, en la ventana, es donde queda el cursor; sin él, al final de la línea.
     func beginEditing(_ element: PageElement, at point: NSPoint? = nil) {
         guard editor == nil, !model.isEditing, let selection = model.selection, selection.element == element else { return }
-        let editor = LineEditor(selection: selection, in: bounds) { [weak self] cancel in
-            guard let self else { return }
-            Task { await self.model.finishTextEditing(cancel: cancel) }
-        }
+        open(LineEditor(selection: selection, in: bounds, finish: finishEditing), at: point)
+    }
+
+    /// Abre un campo vacío en ese punto de la página.
+    private func addText(at point: CGPoint) {
+        guard editor == nil, let page = model.placeText(at: point, in: elements) else { return }
+        open(LineEditor(at: point, page: page, style: model.newTextStyle, in: bounds, finish: finishEditing), at: nil, isNew: true)
+    }
+
+    private func finishEditing(cancel: Bool) { Task { [model] in await model.finishTextEditing(cancel: cancel) } }
+
+    private func open(_ editor: LineEditor, at point: NSPoint?, isNew: Bool = false) {
         editor.onEnd = { [weak self] in
             self?.editor = nil
             self?.window?.makeFirstResponder(self)
@@ -404,10 +428,19 @@ final class PageView: NSView {
         addSubview(editor)
         window?.makeFirstResponder(editor)
         editor.placeCursor(at: point)
-        model.beginTextEditing(editor)
+        model.beginTextEditing(editor, isNew: isNew)
     }
 
     override func keyDown(with event: NSEvent) {
+        if isPlacingText {
+            // Con el teclado, el texto nuevo va al centro de lo que se ve.
+            switch event.keyCode {
+            case 36: addText(at: CGPoint(x: visibleRect.midX, y: visibleRect.midY))
+            case 53: model.cancelPlacingText()
+            default: super.keyDown(with: event)
+            }
+            return
+        }
         let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
         let movable = selected.flatMap { $0.isMovable ? $0 : nil }
         switch event.specialKey {
