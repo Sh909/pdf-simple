@@ -14,6 +14,12 @@ struct LineChange: Equatable {
     let fragments: Range<Int>
     let text: String
 
+    /// Reescribe unos fragmentos con el mismo texto.
+    init(keeping line: ComposedLine, fragments: Range<Int>) {
+        self.fragments = fragments
+        text = String(Array(line.text)[line.ranges[fragments.lowerBound].lowerBound..<line.ranges[fragments.upperBound - 1].upperBound])
+    }
+
     /// `pieces` son los fragmentos sin los espacios que solo son huecos. Devuelve nil si no cambia nada.
     init?(old: ComposedLine, new: String) {
         let a = Array(old.text), b = Array(new)
@@ -49,12 +55,22 @@ extension PDFEngine {
         // Los espacios de los extremos no se muestran, pero se conservan.
         let padding = (old.text.prefix { $0.isWhitespace }, String(old.text.reversed().prefix { $0.isWhitespace }.reversed()))
         guard let change = LineChange(old: old, new: padding.0 + clean + padding.1) else { return TextEdit(engine: self, substituteFont: nil) }
+        return try await rewriting(line, copies, change, before: before, page: page, fonts: fonts)
+    }
+
+    typealias Scan = (texts: [TextFragment], images: [CGRect], groups: [CGRect])
+
+    /// Reescribe parte de una línea. Con `forced`, siempre en esa fuente; si no, en la original siempre que se pueda.
+    nonisolated func rewriting(_ line: [TextFragment], _ copies: [(fragment: TextFragment, of: Int)], _ change: LineChange, before: Scan, page: Int,
+                               fonts: FontLibrary, forced: FontTraits? = nil) async throws -> TextEdit {
 
         let unicodes = change.text.unicodeScalars.map { $0.value == 0xA0 ? 32 : $0.value }
         // Las copias superpuestas cambian igual que el original: si no, el texto antiguo seguiría debajo.
-        let rest = (line.enumerated().map { ($1, $0) } + copies.map { ($0.fragment, $0.of) })
-            .filter { $0.1 >= change.fragments.lowerBound }.map { fragment, position in
-                let role = position == change.fragments.lowerBound ? cq_write : change.fragments.contains(position) ? cq_remove : cq_shift
+        let rest = (line.enumerated().map { ($1, $0, false) } + copies.map { ($0.fragment, $0.of, true) })
+            .filter { $0.1 >= change.fragments.lowerBound }.map { fragment, position, isCopy in
+                // Al cambiar de fuente, lo que PDFium no ha sabido leer se conserva: puede ser un símbolo.
+                let isKept = forced != nil && !isCopy && fragment.text.isEmpty
+                let role = isKept ? cq_shift : position == change.fragments.lowerBound ? cq_write : change.fragments.contains(position) ? cq_remove : cq_shift
                 return cq_fragment(index: Int32(fragment.index), origin: fragment.origin, end: fragment.end, scale: fragment.scale, role: Int32(role))
             }
         let writes = rest.count { $0.role == Int32(cq_write) }
@@ -74,6 +90,10 @@ extension PDFEngine {
                   (before.texts.count - removed - writes...before.texts.count - removed + pieces).contains(after.texts.count), expected.isEmpty || readable
             else { throw PDFError.edit("El resultado no ha superado la comprobación.") }
             return result
+        }
+        if let forced {
+            guard let font = fonts.subset(for: forced, text: unicodes) else { throw PDFError.missingGlyphs }
+            return TextEdit(engine: try await attempt(font, whole: true), substituteFont: font.displayName)
         }
         if let result = try? await attempt(nil) { return TextEdit(engine: result, substituteFont: nil) }
         let traits = line[change.fragments.lowerBound].font

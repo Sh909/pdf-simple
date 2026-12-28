@@ -32,7 +32,7 @@ struct Collector : OH::ParserCallbacks {
     void handleEOF() override {}
 };
 
-struct State { std::string font; double size = 0, tc = 0, tw = 0; };
+struct State { std::string font; double size = 0, tc = 0, tw = 0, rise = 0; std::string fill = "0 g"; };
 struct Show { size_t op; State st; std::vector<size_t> marks; };
 struct Edit { size_t from, to; std::string text; };
 struct Image { size_t first, last; std::string name; std::vector<size_t> marks; };
@@ -69,6 +69,10 @@ struct Content {
             else if (n == "Tf" && a.size() == 2 && a[0].isName()) { s.font = a[0].getName(); s.size = num(a[1]); }
             else if (n == "Tc" && a.size() == 1) s.tc = num(a[0]);
             else if (n == "Tw" && a.size() == 1) s.tw = num(a[0]);
+            else if (n == "Ts" && a.size() == 1) s.rise = num(a[0]);
+            // Color de relleno, tal como está escrito, para poder repetirlo.
+            else if (n == "g" || n == "rg" || n == "k" || n == "cs") { s.fill = data.substr(o.start, o.end - o.start); std::replace(s.fill.begin(), s.fill.end(), '\n', ' '); }
+            else if (n == "sc" || n == "scn") s.fill = s.fill.substr(0, s.fill.find('\n')) + "\n" + data.substr(o.start, o.end - o.start);
             else if (n == "BMC" || n == "BDC") marks.push_back(i);
             else if (n == "EMC") { if (!marks.empty()) marks.pop_back(); }
             else if (n == "BI") bi = i;

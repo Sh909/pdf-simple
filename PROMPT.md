@@ -31,7 +31,7 @@ LÍMITES
 - Usa Swift Package Manager. No hay Xcode instalado.
 
 CÓMO TRABAJAR
-- Las fases 0 a 9 de GUIA.md ya están superadas. Lee sus resultados y lo que falta
+- Las fases 0 a 10 de GUIA.md ya están superadas. Lee sus resultados y lo que falta
   por probar antes de proponer cambios. Si algo no funciona como dice la guía,
   para y explícame las opciones antes de seguir.
 - No pases de fase hasta cumplir sus criterios. Ejecuta los tests y enséñame el

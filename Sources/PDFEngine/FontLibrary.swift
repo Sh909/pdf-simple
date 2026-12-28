@@ -13,7 +13,8 @@ struct FontTraits: Equatable, Sendable {
         bold = weight >= 600 || ["bold", "black", "heavy", "semibold"].contains { lower.contains($0) }
         italic = flags & 64 != 0 || lower.contains("italic") || lower.contains("oblique")
         serif = flags & 2 != 0 || ["times", "serif", "garamond", "georgia", "roman no9"].contains { lower.contains($0) } && !lower.contains("sans")
-        mono = flags & 1 != 0 || lower.contains("courier") || lower.contains("mono")
+        // Algunos PDF marcan como de ancho fijo fuentes que no lo son.
+        mono = flags & 1 != 0 && !["helvetica", "arial", "times"].contains { lower.contains($0) } || lower.contains("courier") || lower.contains("mono")
     }
 }
 

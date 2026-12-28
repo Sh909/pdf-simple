@@ -14,13 +14,16 @@ public struct PageElement: Sendable, Equatable, Identifiable {
     }
     public let kind: Kind
     /// Posición en puntos, con el origen arriba a la izquierda y la rotación aplicada.
-    public let bounds: CGRect
+    public internal(set) var bounds: CGRect
     /// Números de los textos o imágenes que lo forman, en el orden del PDF.
     let objects: [Int]
     public let isEditable: Bool
     /// Tamaño de letra en puntos y nombre de la fuente, para editar con un aspecto parecido.
     public var fontSize: CGFloat = 12
     public var fontName = ""
+    public internal(set) var isBold = false, isItalic = false
+    /// Color del texto: rojo, verde y azul, de 0 a 255.
+    public internal(set) var color: [Int] = [0, 0, 0]
 
     public var id: String { "\(kind.name)-\(objects.first ?? -1)" }
 }
@@ -45,6 +48,10 @@ public struct PageElements: Sendable {
     public let isEditable: Bool
 
     /// Elemento con el último texto o la última imagen: lo recién añadido.
+    /// La línea que contiene ahora el primer texto de otra: moverla o cambiar su color no altera los números.
+    public func line(like old: PageElement) -> PageElement? {
+        items.first { item in if case .text = item.kind { old.objects.first.map(item.objects.contains) ?? false } else { false } }
+    }
     public var lastText: PageElement? { items.first { if case .text = $0.kind { $0.objects.contains(textCount - 1) } else { false } } }
     public var lastImage: PageElement? { items.first { $0.kind == .image && $0.objects == [imageCount - 1] } }
 
@@ -77,6 +84,9 @@ struct TextFragment {
     var font = FontTraits()
     /// Los PDF escaneados llevan a menudo el texto reconocido, invisible, sobre la imagen.
     var isInvisible = false
+    /// De unidades de texto a la página, sin el tamaño de letra.
+    var matrix = CGAffineTransform.identity
+    var color: [Int] = [0, 0, 0]
 
     func isHidden(over image: CGRect) -> Bool { isInvisible && image.insetBy(dx: -2, dy: -2).contains(CGPoint(x: bounds.midX, y: bounds.midY)) }
 }
@@ -147,6 +157,12 @@ enum LineGrouping {
         return ComposedLine(text: text, ranges: ranges)
     }
 
+    /// El fragmento con más letras: el que da su aspecto a la línea. El primero puede ser solo una viñeta.
+    static func main(_ line: [TextFragment]) -> TextFragment {
+        func letters(_ f: TextFragment) -> Int { f.text.count { $0.isLetter || $0.isNumber } }
+        return line.dropFirst().reduce(line[0]) { letters($1) > letters($0) ? $1 : $0 }
+    }
+
     static func text(of line: [TextFragment]) -> String { compose(separateCopies(line).line).text.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
@@ -173,18 +189,21 @@ extension PDFEngine {
         let isPicture = covered >= 0.7 * frame.width * frame.height && groups.isEmpty
             && !shown.contains { $0.contains { !$0.isInvisible && $0.bounds.intersects(frame) } }
         let lines = shown.map { line in
-            PageElement(kind: .text(LineGrouping.text(of: line)),
+            let main = LineGrouping.main(line)
+            return PageElement(kind: .text(LineGrouping.text(of: line)),
                         bounds: line.dropFirst().reduce(line[0].bounds) { $0.union($1.bounds) },
                         objects: line.map(\.index).sorted(), isEditable: editable,
-                        fontSize: line[0].size, fontName: line[0].font.name)
+                        fontSize: main.size, fontName: main.font.name,
+                        isBold: main.font.bold, isItalic: main.font.italic, color: main.color)
         }
         let items = lines
             + images.enumerated().map { PageElement(kind: .image, bounds: $1, objects: [$0], isEditable: editable) }
             + groups.enumerated().map { PageElement(kind: .group, bounds: $1, objects: [$0], isEditable: false) }
         return PageElements(
             items: items.filter { !$0.bounds.isEmpty && $0.bounds.intersects(frame) }.map {
-                PageElement(kind: $0.kind, bounds: $0.bounds.intersection(frame), objects: $0.objects, isEditable: $0.isEditable,
-                            fontSize: $0.fontSize, fontName: $0.fontName)
+                var item = $0
+                item.bounds = $0.bounds.intersection(frame)
+                return item
             },
             textCount: fragments.count, imageCount: images.count, isPicture: isPicture, isEditable: editable)
     }
@@ -242,7 +261,8 @@ extension PDFEngine {
                     index: texts.count, text: strings[object] ?? "", size: max(abs(height), 0.1), angle: angle,
                     start: along.min() ?? 0, end: along.max() ?? 0, baseline: y * cosine - x * sine, bounds: toView(bounds),
                     origin: x * cosine + y * sine, scale: hypot(a, b), font: Self.traits(of: object),
-                    isInvisible: FPDFTextObj_GetTextRenderMode(object) == FPDF_TEXTRENDERMODE_INVISIBLE))
+                    isInvisible: FPDFTextObj_GetTextRenderMode(object) == FPDF_TEXTRENDERMODE_INVISIBLE,
+                    matrix: CGAffineTransform(a: a, b: b, c: CGFloat(matrix.c), d: CGFloat(matrix.d), tx: x, ty: y), color: Self.color(of: object)))
             case FPDF_PAGEOBJ_IMAGE: images.append(toView(Self.clipped(box(object), object)))
             case FPDF_PAGEOBJ_FORM: groups.append(toView(Self.clipped(box(object), object)))
             default: break
@@ -262,6 +282,11 @@ extension PDFEngine {
             result[object, default: ""].unicodeScalars.append(scalar)
         }
         return result
+    }
+
+    private static func color(of object: FPDF_PAGEOBJECT) -> [Int] {
+        var (r, g, b, a): (UInt32, UInt32, UInt32, UInt32) = (0, 0, 0, 0)
+        return FPDFPageObj_GetFillColor(object, &r, &g, &b, &a) != 0 ? [Int(r), Int(g), Int(b)] : [0, 0, 0]
     }
 
     private static func traits(of object: FPDF_PAGEOBJECT) -> FontTraits {

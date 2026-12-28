@@ -14,6 +14,8 @@
 | Girar página | ⌘L y ⌘R, el botón de la barra o el menú de la miniatura |
 | Añadir texto | ⌃⌘T o el botón de la barra; después, clic donde se quiera escribir |
 | Añadir imagen | ⌃⌘I, el botón de la barra o arrastrar un PNG o JPEG a la ventana |
+| Mover texto | Arrastrar la línea, o seleccionarla y usar las flechas (Mayús: 10 puntos) |
+| Cambiar el formato | Seleccionar la línea y usar la barra: fuente, tamaño, color, ⌘B y ⌘I |
 | Seleccionar texto o imagen | Clic |
 | Editar texto | Doble clic; Intro confirma y Esc cancela |
 | Borrar texto o imagen | Seleccionar y pulsar Supr |
@@ -110,6 +112,10 @@ Algunos PDF dibujan el mismo texto dos veces en el mismo sitio. Se muestra como 
 **Reemplazar imagen.** Se crea un recurso nuevo y se cambia solo esa instrucción, así que las demás páginas que usan la imagen no cambian. La nueva se centra en el hueco sin deformarse y no hereda el marco ni las transparencias de la anterior. Los JPEG RGB o grises se incrustan sin recomprimir, con su perfil de color y su orientación, pero sin datos como el lugar de la foto. Los PNG se guardan con su transparencia aparte (`SMask`), en 8 bits y con un máximo de 25 millones de píxeles.
 
 **Añadir texto e imágenes.** `Content::append` cierra lo que la página dejó abierto (`q`, `BT`, marcas) y dibuja lo nuevo al final, con el estado gráfico inicial. Solo envuelve el contenido anterior en `q … Q` si hace falta, para que los niveles no se acumulen. Lo añadido es un texto o una imagen normal: se puede seleccionar, editar y borrar como los demás. El texto es de una sola línea, siempre con una fuente incrustada (Arial, Times New Roman o Courier New, o su equivalente Liberation).
+
+**Mover texto y cambiar tamaño o color.** Se hace en el sitio, sin tocar la matriz del texto: un hueco (`TJ`) lo desplaza a lo largo de la línea, la elevación (`Ts`) en perpendicular, y después se restaura todo. Así los textos siguientes no se mueven. El tamaño crece desde el principio de la línea.
+
+**Cambiar fuente, negrita o cursiva.** Hay que reescribir la línea entera con otra fuente incrustada: la misma familia si está instalada o, si no, la Liberation más parecida. Las viñetas y símbolos que la fuente nueva no tiene conservan la suya. PDFium devuelve sin texto lo que no sabe leer: ese fragmento nunca se borra.
 
 **Borrar página.** La app solo guarda la lista de páginas que quedan, así que borrar y deshacer son inmediatos. qpdf las quita al guardar. También elimina lo que podría conservar su contenido: marcadores, campos de formulario, textos de accesibilidad y recursos compartidos. No se puede borrar la última.
 
@@ -227,6 +233,13 @@ Pendiente:
 - [x] No cambia nada fuera de lo añadido, tampoco en páginas giradas o con el estado gráfico sin cerrar.
 
 **Resultado (28-12-2026): superada.** En cinco libros reales se añadieron un texto y una imagen a 44 páginas sin alterar ningún píxel fuera de su zona. Cada cambio tardó entre 2 y 4 s como máximo con todos los tests a la vez.
+
+### Fase 10. Mover texto y cambiar su formato
+- [x] Mover una línea con el ratón y con las flechas.
+- [x] Cambiar fuente, tamaño, color, negrita y cursiva de una línea existente.
+- [x] Los demás textos de la página no se mueven ni cambian de color.
+
+**Resultado (28-12-2026): superada.** En cinco libros reales se hicieron 244 cambios (mover, tamaño y color, negrita) sin alterar nada fuera de la línea; otros 2 se rechazaron porque ninguna fuente tenía sus símbolos. Cada cambio tardó 2,2 s como máximo con todos los tests a la vez.
 
 ## 7. PDF de prueba
 

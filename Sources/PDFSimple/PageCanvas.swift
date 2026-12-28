@@ -205,7 +205,7 @@ final class PageView: NSView {
         if let hovered, hovered != selected { outline(hovered, isSelected: false) }
         if let selected {
             outline(selected, isSelected: true)
-            if selected.isMovable { drawHandles(selected.bounds) }
+            if selected.isResizable { drawHandles(selected.bounds) }
         }
     }
 
@@ -235,7 +235,7 @@ final class PageView: NSView {
         if isPlacingText { NSCursor.iBeam.set(); return }
         let point = convert(event.locationInWindow, from: nil)
         hovered = elements?.element(at: point)
-        if let selected, selected.isMovable, !model.isEditingText, let corner = corner(of: selected.bounds, at: point) { corner.cursor.set() }
+        if let selected, selected.isResizable, !model.isEditingText, let corner = corner(of: selected.bounds, at: point) { corner.cursor.set() }
         else if let selected, selected.isMovable, !model.isEditingText, hovered == selected { NSCursor.openHand.set() }
         else { NSCursor.arrow.set() }
     }
@@ -256,7 +256,7 @@ final class PageView: NSView {
         }
         if isPlacingText { addText(at: point); return }
         if !model.isEditing, drag == nil {
-            if let selected, selected.isMovable, let corner = corner(of: selected.bounds, at: point) {
+            if let selected, selected.isResizable, let corner = corner(of: selected.bounds, at: point) {
                 drag = Drag(element: selected, corner: corner, start: point, target: selected.bounds)
                 return
             }
@@ -300,7 +300,7 @@ final class PageView: NSView {
         drag.isApplying = true
         self.drag = drag
         Task {
-            if await !model.moveImage(selection, to: drag.target) { self.drag = nil }
+            if await !model.move(selection, to: drag.target) { self.drag = nil }
         }
     }
 
@@ -310,7 +310,7 @@ final class PageView: NSView {
     private var nudgeTask: Task<Void, Never>?
     private var spoken: [ElementAccessibility] = []
 
-    /// Mueve la imagen seleccionada. Las pulsaciones seguidas forman un solo cambio.
+    /// Mueve lo seleccionado. Las pulsaciones seguidas forman un solo cambio.
     private func nudge(_ element: PageElement, _ dx: CGFloat, _ dy: CGFloat) {
         guard !model.isEditing, drag.map({ $0.isFromKeyboard && !$0.isApplying }) ?? true else { return }
         var drag = drag ?? Drag(element: element, corner: nil, start: .zero, target: element.bounds, isFromKeyboard: true)
@@ -398,7 +398,7 @@ final class PageView: NSView {
         path.lineWidth = 2 / magnification
         NSColor.controlAccentColor.setStroke()
         path.stroke()
-        drawHandles(drag.target)
+        if drag.element.isResizable { drawHandles(drag.target) }
     }
 
     // MARK: Edición de texto
@@ -407,6 +407,7 @@ final class PageView: NSView {
 
     /// `point`, en la ventana, es donde queda el cursor; sin él, al final de la línea.
     func beginEditing(_ element: PageElement, at point: NSPoint? = nil) {
+        if drag?.isApplying != true { drag = nil }
         guard editor == nil, !model.isEditing, let selection = model.selection, selection.element == element else { return }
         open(LineEditor(selection: selection, in: bounds, finish: finishEditing), at: point)
     }
@@ -470,13 +471,14 @@ private final class CenteringClipView: NSClipView {
 }
 
 private extension PageElement {
-    var isMovable: Bool { kind == .image && isEditable }
+    var isMovable: Bool { kind != .group && isEditable }
+    var isResizable: Bool { kind == .image && isEditable }
 }
 private extension CGRect {
     var area: CGFloat { width * height }
 }
 
-/// Imagen que se está moviendo o cambiando de tamaño.
+/// Texto o imagen que se está moviendo, o imagen que cambia de tamaño.
 struct Drag {
     enum Corner: CaseIterable {
         case topLeft, topRight, bottomLeft, bottomRight

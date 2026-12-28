@@ -63,6 +63,7 @@ scripts/make-app.sh       # genera build/PDF Simple.app
 - Al borrar o reemplazar una imagen, borra también el texto invisible (OCR) que tenga encima.
 - Al mover una imagen, mueve también los marcos que la recortan (`Place` y `redraw` en `images.cpp`).
 - Lo nuevo se dibuja al final con `Content::append`, nunca pegando instrucciones a mano: la página puede acabar con el estado gráfico cambiado.
+- Un fragmento sin texto puede ser un símbolo que PDFium no sabe leer: consérvalo, no lo des por vacío.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
 - Al borrar, revisa también la estructura de accesibilidad y los recursos heredados: pueden conservar el contenido.
 

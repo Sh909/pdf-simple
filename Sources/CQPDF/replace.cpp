@@ -324,3 +324,37 @@ int cq_add_text(const uint8_t *p, size_t n, const char *password, int page, cons
         c.write(out, on);
     });
 }
+
+int cq_restyle_text(const uint8_t *p, size_t n, const char *password, int page, const cq_move *moves, size_t count, double scale, const double *color,
+                    int expectedTexts, int expectedImages, uint8_t **out, size_t *on, char *err, size_t en) {
+    return guard(err, en, [&] {
+        Content c(p, n, page, password);
+        if (int(c.shows.size()) != expectedTexts || int(c.images.size()) != expectedImages) throw std::runtime_error("PDFium y qpdf no ven los mismos elementos");
+        if (!count || !(scale > 0)) throw std::runtime_error("cambio no válido");
+        std::vector<Edit> edits;
+        for (size_t i = 0; i < count; ++i) {
+            auto &sh = c.shows.at(size_t(moves[i].index)); auto &o = c.ops[sh.op]; auto &st = sh.st;
+            if (st.size == 0) throw std::runtime_error("tamaño de letra no válido");
+            double dx = moves[i].dx / st.size * 1000, dy = moves[i].dy;
+            auto font = [&](double k) { return OH::newName(st.font).unparse() + " " + fmt(st.size * k) + " Tf " + fmt(st.tc * k) + " Tc " + fmt(st.tw * k) + " Tw "; };
+            std::string s, draw = c.data.substr(o.start, o.end - o.start);
+            if (o.name == "'") { s = "T* "; draw = o.args[0].unparseBinary() + " Tj"; }
+            if (o.name == "\"") { s = o.args[0].unparse() + " Tw " + o.args[1].unparse() + " Tc T* "; draw = o.args[2].unparseBinary() + " Tj"; }
+            // A lo largo de la línea se mueve con un hueco; en vertical, con la elevación. Así no cambia la matriz de los demás textos.
+            if (std::fabs(dx) > 1e-4) s += "[" + fmt(-dx) + "] TJ ";
+            if (scale != 1) s += font(scale);
+            if (std::fabs(dy) > 1e-5) s += fmt(st.rise + dy) + " Ts ";
+            if (color) { for (int k = 0; k < 3; ++k) s += fmt(color[k]) + " "; s += "rg "; }
+            s += draw + " ";
+            if (color) s += st.fill + " ";
+            if (std::fabs(dy) > 1e-5) s += fmt(st.rise) + " Ts ";
+            if (scale != 1) s += font(1);
+            if (c.nextIsRelative(sh.op)) {
+                double back = dx + (scale != 1 ? (scale - 1) * c.advance(sh) : 0);
+                if (std::fabs(back) > 1e-4) s += "[" + fmt(back) + "] TJ";
+            }
+            edits.push_back({o.start, o.end, s});
+        }
+        c.apply(edits, {}); c.write(out, on);
+    });
+}

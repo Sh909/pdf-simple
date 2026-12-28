@@ -38,6 +38,11 @@ typedef struct {
 int cq_replace_text(const uint8_t *pdf, size_t size, const char *password, int page, const cq_fragment *line, size_t count, size_t replaced,
                     const uint32_t *text, size_t length, const cq_new_font *font, int expectedTexts, int expectedImages,
                     uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Desplazamiento de un texto, en sus propias unidades: a lo largo de la línea y en perpendicular.
+typedef struct { int index; double dx, dy; } cq_move;
+/// Mueve textos, los escala (`scale`; 1 = igual) y les cambia el color (`color` = NULL: igual). Los demás no se mueven.
+int cq_restyle_text(const uint8_t *pdf, size_t size, const char *password, int page, const cq_move *moves, size_t count, double scale, const double *color,
+                    int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
 /// Mueve o cambia de tamaño una imagen, junto con los marcos que la recortan. `matrix`: seis números, en coordenadas de la página.
 int cq_move_image(const uint8_t *pdf, size_t size, const char *password, int page, int index, const double *matrix,
                   int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);

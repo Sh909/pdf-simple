@@ -32,7 +32,7 @@ final class ElementAccessibility: NSAccessibilityElement {
     }
     override func accessibilityHelp() -> String? {
         if !element.isEditable { return "No se puede editar" }
-        return element.kind == .image ? "Pulsa para seleccionarla. Las flechas la mueven." : "Pulsa para seleccionarlo. Intro lo edita."
+        return element.kind == .image ? "Pulsa para seleccionarla. Las flechas la mueven." : "Pulsa para seleccionarlo. Intro lo edita y las flechas lo mueven."
     }
     override func isAccessibilitySelected() -> Bool { view?.selected == element }
     override func accessibilityFrame() -> NSRect {

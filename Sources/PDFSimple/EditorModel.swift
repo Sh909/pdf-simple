@@ -118,6 +118,10 @@ enum TextEntry {
     /// Letra del texto nuevo. Sigue a la línea más cercana hasta que el usuario elige otra.
     private(set) var newTextStyle = NewText.Style()
     @ObservationIgnored private var hasChosenStyle = false
+    /// El texto está arriba de lo que se ve: la barra de formato lo taparía y se pone abajo.
+    private(set) var isFormattingNearTop = false
+    /// Formato que se está aplicando; mientras tanto la línea deja de estar seleccionada.
+    private var pendingFormat: TextFormat?
     @ObservationIgnored weak var pageArea: (any PageArea)?
     @ObservationIgnored private let fonts: FontLibrary
     /// Espacio máximo en disco para las versiones que permite recuperar «Deshacer».
@@ -284,6 +288,12 @@ enum TextEntry {
     func select(_ element: PageElement?) {
         guard let element, pages.indices.contains(currentPage) else { selection = nil; return }
         selection = Selection(element: element, page: pages[currentPage])
+        updateBarPlace(element.bounds.minY)
+    }
+
+    private func updateBarPlace(_ y: CGFloat) {
+        guard let visible = pageArea?.visiblePage, visible.height > 0 else { return }
+        isFormattingNearTop = y - visible.minY < 0.15 * visible.height
     }
 
     /// Explica por qué no se puede editar lo seleccionado.
@@ -308,6 +318,37 @@ enum TextEntry {
             let edit = try await engine.replacingText(of: selection.element, page: selection.page, with: text, fonts: fonts)
             return (edit.engine, edit.substituteFont.map { "La fuente original no incluye alguna letra. En esas palabras se ha usado \($0)." })
         }
+    }
+
+    /// Letra del texto nuevo o de la línea seleccionada; nil si no hay nada a lo que darle formato.
+    var textFormat: TextFormat? {
+        if isAddingText { return TextFormat(newTextStyle) }
+        if let pendingFormat { return pendingFormat }
+        guard canDeleteSelection, let element = selection?.element, case .text = element.kind else { return nil }
+        return TextFormat(of: element)
+    }
+
+    func setTextFormat(_ format: TextFormat) async {
+        if isAddingText { chooseStyle(format.style); return }
+        guard canDeleteSelection, let selection, case .text = selection.element.kind, format != TextFormat(of: selection.element) else { return }
+        pendingFormat = format
+        defer { pendingFormat = nil }
+        let fonts = fonts, wantsSameFont = format.family == nil
+        var changed: PageElement?
+        _ = await editAndSelect(page: selection.page, failure: "No se ha podido cambiar el formato", { engine in
+            let result = try await engine.formatting(selection.element, page: selection.page, as: format, fonts: fonts)
+            changed = result.element
+            return (result.engine, wantsSameFont ? result.font.map { "Se ha usado \($0), la fuente disponible más parecida." } : nil)
+        }) { found in changed.flatMap { new in found.items.first { $0.id == new.id } } }
+    }
+
+    /// Mueve el texto o la imagen, o cambia el tamaño de la imagen.
+    func move(_ selection: Selection, to target: CGRect) async -> Bool {
+        guard case .text = selection.element.kind else { return await moveImage(selection, to: target) }
+        guard selection.element.isEditable, !isEditing, !isEditingText else { return false }
+        return await editAndSelect(page: selection.page, failure: "No se ha podido mover el texto", {
+            (try await $0.movingText(selection.element, page: selection.page, to: target.origin), nil)
+        }) { $0.line(like: selection.element) }
     }
 
     /// Devuelve si se ha podido. La imagen queda seleccionada para seguir ajustándola.
@@ -402,6 +443,7 @@ enum TextEntry {
     func placeText(at point: CGPoint, in elements: PageElements?) -> Int? {
         guard isPlacingText, canAdd, pages.indices.contains(currentPage) else { return nil }
         isPlacingText = false
+        updateBarPlace(point.y)
         if !hasChosenStyle {
             let lines = (elements?.items ?? []).filter { if case .text = $0.kind { $0.bounds.width > $0.bounds.height } else { false } }
             let nearest = lines.min { distance($0.bounds, point) < distance($1.bounds, point) }

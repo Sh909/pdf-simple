@@ -70,8 +70,13 @@ struct MainView: View {
                 PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
                            label: "Página \(model.currentPage + 1) de \(model.pageCount)", zoom: model.zoom, selection: model.selection,
                            isPlacingText: model.isPlacingText, newTextStyle: model.newTextStyle)
-                    .overlay(alignment: .bottom) { notice }
-                    .overlay(alignment: .top) { if model.isAddingText { TextStyleBar(model: model) } }
+                    .overlay(alignment: .bottom) {
+                        VStack(spacing: 0) {
+                            if model.isFormattingNearTop { formatBar }
+                            notice
+                        }
+                    }
+                    .overlay(alignment: .top) { if !model.isFormattingNearTop { formatBar } }
             }
         } else {
             ContentUnavailableView {
@@ -82,6 +87,10 @@ struct MainView: View {
                 Button("Abrir PDF…") { model.chooseFile() }.buttonStyle(.borderedProminent)
             }
         }
+    }
+
+    @ViewBuilder private var formatBar: some View {
+        if let format = model.textFormat { TextStyleBar(model: model, format: format) }
     }
 
     private var noticeText: String? {
@@ -145,40 +154,44 @@ struct MainView: View {
     }
 }
 
-/// Letra del texto nuevo. Los botones no quitan el cursor del campo.
+/// Letra del texto nuevo o de la línea seleccionada. Los botones no quitan el cursor del campo.
 struct TextStyleBar: View {
     static let sizes: [CGFloat] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72]
     let model: EditorModel
+    let format: TextFormat
 
     var body: some View {
         HStack(spacing: 10) {
             Picker("Fuente", selection: style.family) {
-                ForEach(NewText.Family.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                if format.family == nil { Text("Del documento").tag(NewText.Family?.none) }
+                ForEach(NewText.Family.allCases, id: \.self) { Text($0.rawValue).tag(NewText.Family?.some($0)) }
             }
             .frame(width: 150)
             Picker("Tamaño", selection: style.size) {
                 // El tamaño puede venir de una línea del documento y no estar en la lista.
-                ForEach(Set(Self.sizes + [model.newTextStyle.size]).sorted(), id: \.self) { Text(Double($0), format: .number).tag($0) }
+                ForEach(Set(Self.sizes + [format.size]).sorted(), id: \.self) { Text(Double($0), format: .number).tag($0) }
             }
             .frame(width: 70)
             Toggle("Negrita", systemImage: "bold", isOn: style.isBold).keyboardShortcut("b").help("Negrita (⌘B)")
             Toggle("Cursiva", systemImage: "italic", isOn: style.isItalic).keyboardShortcut("i").help("Cursiva (⌘I)")
             Picker("Color", selection: style.color) {
-                ForEach(NewText.Color.allCases, id: \.self) { Text($0.name).tag($0) }
+                if format.color == nil { Text("Original").tag(NewText.Color?.none) }
+                ForEach(NewText.Color.allCases, id: \.self) { Text($0.name).tag(NewText.Color?.some($0)) }
             }
             .frame(width: 90)
         }
+        .disabled(model.isEditing)
         .labelsHidden()
         .toggleStyle(.button)
         .labelStyle(.iconOnly)
         .padding(8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-        .padding(.top, 10)
+        .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Letra del texto nuevo")
+        .accessibilityLabel("Formato del texto")
     }
 
-    private var style: Binding<NewText.Style> { Binding { model.newTextStyle } set: { model.chooseStyle($0) } }
+    private var style: Binding<TextFormat> { Binding { format } set: { new in Task { await model.setTextFormat(new) } } }
 }
 
 extension NewText.Color {
