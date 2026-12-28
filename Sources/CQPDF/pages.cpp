@@ -81,19 +81,32 @@ Ids sharedResources(QPDFPageObjectHelper &page) {
     return ids;
 }
 
+/// Pone las páginas en el orden indicado. Son los mismos objetos: marcadores y enlaces siguen llevando a ellas.
+void reorder(QPDF &pdf, std::vector<OH> const &order) {
+    // El árbol de páginas pasa a tener un solo nivel, así que cada una se lleva lo que heredaba.
+    pdf.pushInheritedAttributesToPage();
+    auto top = pdf.getRoot().getKey("/Pages");
+    auto kids = OH::newArray();
+    for (auto page : order) { page.replaceKey("/Parent", top); kids.appendItem(page); }
+    top.replaceKey("/Kids", kids);
+    top.replaceKey("/Count", OH::newInteger((long long)order.size()));
+    pdf.updateAllPagesCache();
+}
+
 void keepPages(QPDF &pdf, std::vector<int> const &wanted) {
     QPDFPageDocumentHelper helper(pdf);
     auto pages = helper.getAllPages();
     std::set<int> keep(wanted.begin(), wanted.end());
     if (keep.empty() || *keep.begin() < 0 || size_t(*keep.rbegin()) >= pages.size() || keep.size() != wanted.size())
         throw std::runtime_error("lista de páginas no válida");
-    if (keep.size() == pages.size()) return;
+    bool sorted = std::is_sorted(wanted.begin(), wanted.end());
+    if (sorted && keep.size() == pages.size()) return;
 
     auto root = pdf.getRoot();
     QPDFPageLabelDocumentHelper labels(pdf);
     if (labels.hasPageLabels()) {
         std::vector<OH> list; long long position = 0;
-        for (int i : keep) labels.getLabelsForPageRange(i, i, position++, list);
+        for (int i : wanted) labels.getLabelsForPageRange(i, i, position++, list);
         auto tree = OH::newDictionary(); tree.replaceKey("/Nums", OH::newArray(list));
         root.replaceKey("/PageLabels", tree);
     }
@@ -128,16 +141,31 @@ void keepPages(QPDF &pdf, std::vector<int> const &wanted) {
     // Cualquier referencia que quede (enlaces, etiquetas) apunta a nada.
     for (auto &id : gone) pdf.replaceObject(id, OH::newNull());
     for (auto &id : annotations) pdf.replaceObject(id, OH::newNull());
+    if (sorted) return;
+    std::vector<OH> order;
+    for (int i : wanted) order.push_back(pages[size_t(i)].getObjectHandle());
+    reorder(pdf, order);
 }
-} // namespace
 
-int cq_keep_pages(const uint8_t *p, size_t n, const char *password, const int *list, size_t count,
-                  uint8_t **out, size_t *on, char *err, size_t en) {
+/// Gira la página sumando a su giro actual, que puede ser heredado. No toca su contenido.
+void rotatePage(QPDF &pdf, int index, int degrees) {
+    auto pages = QPDFPageDocumentHelper(pdf).getAllPages();
+    if (index < 0 || size_t(index) >= pages.size() || degrees % 90 != 0) throw std::runtime_error("giro no válido");
+    auto page = pages[size_t(index)].getObjectHandle();
+    auto current = pages[size_t(index)].getAttribute("/Rotate", false);
+    long long angle = current.isInteger() ? current.getIntValue() : 0;
+    page.replaceKey("/Rotate", OH::newInteger((((angle / 90 * 90 + degrees) % 360) + 360) % 360));
+    page.removeKey("/Thumb"); // la miniatura incrustada seguiría sin girar
+}
+
+/// Abre el PDF, le aplica un cambio y devuelve el resultado con la protección original.
+int rewrite(const uint8_t *p, size_t n, const char *password, std::function<void(QPDF &)> const &change,
+            uint8_t **out, size_t *on, char *err, size_t en) {
     try {
         QPDF pdf;
         pdf.setSuppressWarnings(true);
         pdf.processMemoryFile("in", reinterpret_cast<const char *>(p), n, password);
-        keepPages(pdf, std::vector<int>(list, list + count));
+        change(pdf);
         QPDFWriter w(pdf); w.setOutputMemory(); w.write();
         auto b = w.getBufferSharedPointer();
         *out = static_cast<uint8_t *>(malloc(b->getSize()));
@@ -148,4 +176,15 @@ int cq_keep_pages(const uint8_t *p, size_t n, const char *password, const int *l
         if (en) { strncpy(err, e.what(), en - 1); err[en - 1] = 0; }
         return 1;
     }
+}
+} // namespace
+
+int cq_keep_pages(const uint8_t *p, size_t n, const char *password, const int *list, size_t count,
+                  uint8_t **out, size_t *on, char *err, size_t en) {
+    return rewrite(p, n, password, [&](QPDF &pdf) { keepPages(pdf, std::vector<int>(list, list + count)); }, out, on, err, en);
+}
+
+int cq_rotate_page(const uint8_t *p, size_t n, const char *password, int page, int degrees,
+                   uint8_t **out, size_t *on, char *err, size_t en) {
+    return rewrite(p, n, password, [&](QPDF &pdf) { rotatePage(pdf, page, degrees); }, out, on, err, en);
 }

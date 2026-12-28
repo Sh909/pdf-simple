@@ -76,7 +76,7 @@ import PDFEngine
     struct Revision {
         let id: Int
         let document: OpenDocument
-        /// Páginas que quedan, por su posición en el archivo original.
+        /// Páginas que quedan, en su orden actual y por su posición en el archivo original.
         let pages: [Int]
     }
 
@@ -126,6 +126,7 @@ import PDFEngine
     var pageCount: Int { pages.count }
     var hasUnsavedChanges: Bool { revision.map { $0.id != savedID } ?? false }
     var canDeletePage: Bool { pageCount > 1 && !isEditing }
+    var canRotatePage: Bool { document != nil && !isEditing }
     var canDeleteSelection: Bool { selection?.element.isEditable == true && !isEditing && !isEditingText }
     var canReplaceImage: Bool { canDeleteSelection && selection?.element.kind == .image }
     var canUndo: Bool { !undoStack.isEmpty && !isEditing }
@@ -271,7 +272,7 @@ import PDFEngine
 
     func deleteSelection() async {
         guard canDeleteSelection, let selection else { return }
-        await edit(selection, failure: "No se ha podido borrar") { engine in
+        await edit(page: selection.page, failure: "No se ha podido borrar") { engine in
             (try await engine.deleting(selection.element, page: selection.page), nil)
         }
     }
@@ -279,7 +280,7 @@ import PDFEngine
     func replaceText(_ selection: Selection, with text: String) async {
         guard selection.element.isEditable, !isEditing else { return }
         let fonts = fonts
-        await edit(selection, failure: "No se ha podido cambiar el texto") { engine in
+        await edit(page: selection.page, failure: "No se ha podido cambiar el texto") { engine in
             let edit = try await engine.replacingText(of: selection.element, page: selection.page, with: text, fonts: fonts)
             return (edit.engine, edit.substituteFont.map { "La fuente original no incluye alguna letra. En esas palabras se ha usado \($0)." })
         }
@@ -306,7 +307,7 @@ import PDFEngine
 
     private func editImage(_ selection: Selection, failure: String, _ change: (PDFEngine) async throws -> PDFEngine) async -> Bool {
         let previous = revision?.id
-        await edit(selection, failure: failure) { (try await change($0), nil) }
+        await edit(page: selection.page, failure: failure) { (try await change($0), nil) }
         guard let document, let id = revision?.id, id != previous else { return false }
         let found = try? await document.elements(selection.page).items.first { $0.id == selection.element.id }
         // Mientras tanto se ha podido seleccionar otra cosa.
@@ -315,7 +316,9 @@ import PDFEngine
     }
 
     /// Aplica un cambio a la página y lo añade al historial. Si falla, el documento queda como estaba.
-    private func edit(_ selection: Selection, failure: String, _ change: (PDFEngine) async throws -> (PDFEngine, String?)) async {
+    private func edit(page: Int, failure: String,
+                      reason: String = "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado.",
+                      _ change: (PDFEngine) async throws -> (PDFEngine, String?)) async {
         guard let revision else { return }
         isEditing = true
         defer { isEditing = false }
@@ -323,8 +326,8 @@ import PDFEngine
             let (engine, note) = try await change(revision.document.engine)
             if engine === revision.document.engine { return }
             // Mientras tanto se ha podido abrir otro documento.
-            guard self.revision?.id == revision.id, let position = pages.firstIndex(of: selection.page) else { return }
-            let next = OpenDocument(revision.document, engine: engine, changedPage: selection.page)
+            guard self.revision?.id == revision.id, let position = pages.firstIndex(of: page) else { return }
+            let next = OpenDocument(revision.document, engine: engine, changedPage: page)
             commit(newRevision(next, revision.pages), at: position)
             if let note { showHint(note) }
         } catch {
@@ -333,7 +336,7 @@ import PDFEngine
             errorMessage = switch error as? PDFError {
             case .missingGlyphs: "Ninguna fuente disponible tiene todas esas letras o símbolos. El documento no ha cambiado."
             case .unreadableImage: "No se puede leer esa imagen. Elige un archivo PNG o JPEG. El documento no ha cambiado."
-            default: "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado."
+            default: reason
             }
         }
     }
@@ -363,10 +366,39 @@ import PDFEngine
     }
 
     func deleteCurrentPage() {
-        guard canDeletePage, let document, pages.indices.contains(currentPage) else { return }
+        deletePage(at: currentPage)
+    }
+
+    /// Las operaciones con páginas usan su posición actual, no la del archivo original.
+    func deletePage(at position: Int) {
+        guard canDeletePage, let document, pages.indices.contains(position) else { return }
         var pages = pages
-        pages.remove(at: currentPage)
-        commit(newRevision(document, pages), at: currentPage)
+        pages.remove(at: position)
+        commit(newRevision(document, pages), at: position)
+    }
+
+    func canMovePage(from position: Int, by step: Int) -> Bool {
+        document != nil && !isEditing && pages.indices.contains(position) && pages.indices.contains(position + step)
+    }
+
+    /// Lleva una página a otra posición y la deja a la vista.
+    func movePage(from position: Int, to target: Int) {
+        guard position != target, canMovePage(from: position, by: target - position), let document else { return }
+        var pages = pages
+        pages.insert(pages.remove(at: position), at: target)
+        commit(newRevision(document, pages), at: target)
+    }
+
+    func rotatePage(at position: Int, clockwise: Bool) async {
+        guard canRotatePage, pages.indices.contains(position) else { return }
+        // Lo que se esté escribiendo pertenece a la página sin girar.
+        let page = pages[position], file = document?.fileID
+        await finishTextEditing()
+        guard canRotatePage, document?.fileID == file, pages.contains(page) else { return }
+        await edit(page: page, failure: "No se ha podido girar la página",
+                   reason: "Este PDF no permite girar la página con seguridad. El documento no ha cambiado.") { engine in
+            (try await engine.rotating(page: page, clockwise: clockwise), nil)
+        }
     }
 
     func undo() {
@@ -383,9 +415,23 @@ import PDFEngine
 
     /// Página donde se nota el cambio, para enseñarla.
     private func firstDifference(_ other: Revision) -> Int {
-        zip(pages, other.pages).enumerated().first { position, page in
+        if let moved = movedPage(other) { return moved }
+        return zip(pages, other.pages).enumerated().first { position, page in
             page.0 != page.1 || document?.thumbnailKey(page.0) != other.document.thumbnailKey(page.1)
         }?.offset ?? min(pages.count, other.pages.count)
+    }
+
+    /// Si la única diferencia es una página cambiada de sitio, su posición en la otra versión.
+    private func movedPage(_ other: Revision) -> Int? {
+        let different = pages.indices.filter { pages.count == other.pages.count && pages[$0] != other.pages[$0] }
+        guard let first = different.first, let last = different.last else { return nil }
+        let targets = [(first, last), (last, first)].filter { from, to in
+            var moved = pages
+            moved.insert(moved.remove(at: from), at: to)
+            return moved == other.pages
+        }
+        // Entre dos páginas vecinas, cualquiera pudo ser la que se movió: mejor la que se está viendo.
+        return (targets.first { $0.0 == currentPage } ?? targets.first)?.1
     }
 
     private func show(_ revision: Revision, at page: Int) {

@@ -111,6 +111,9 @@ struct MainView: View {
                 Button("Reemplazar imagen", systemImage: "photo.badge.arrow.down") { Task { await model.chooseImageAndReplace() } }
                     .disabled(!model.canReplaceImage)
                     .help("Cambiar la imagen seleccionada por un PNG o un JPEG")
+                Button("Girar página", systemImage: "rotate.right") { Task { await model.rotatePage(at: model.currentPage, clockwise: true) } }
+                    .disabled(!model.canRotatePage)
+                    .help("Girar la página a la derecha")
                 Button("Borrar página", systemImage: "trash") { model.deleteCurrentPage() }
                     .disabled(!model.canDeletePage)
                     .help(model.canDeletePage ? "Borrar la página seleccionada" : "No se puede borrar la única página")
@@ -137,6 +140,12 @@ struct ThumbnailList: View {
             List(selection: selection) {
                 ForEach(Array(pages.enumerated()), id: \.element) { position, page in
                     Thumbnail(document: document, page: page, number: position + 1)
+                        .contextMenu { PageCommands(model: model, position: position) }
+                        .accessibilityActions { PageCommands(model: model, position: position) }
+                }
+                .onMove { from, to in
+                    // `to` cuenta el hueco que deja la propia página.
+                    if let from = from.first { model.movePage(from: from, to: to > from ? to - 1 : to) }
                 }
             }
             .onDeleteCommand { model.deleteCurrentPage() }
@@ -159,6 +168,31 @@ struct ThumbnailList: View {
     }
 }
 
+/// Acciones sobre una página, por su posición actual. Las comparten el menú Página y el de cada miniatura.
+struct PageCommands: View {
+    let model: EditorModel
+    let position: Int
+    var hasShortcuts = false
+
+    var body: some View {
+        Button("Girar a la izquierda") { rotate(clockwise: false) }
+            .keyboardShortcut(hasShortcuts ? KeyboardShortcut("l") : nil).disabled(!model.canRotatePage)
+        Button("Girar a la derecha") { rotate(clockwise: true) }
+            .keyboardShortcut(hasShortcuts ? KeyboardShortcut("r") : nil).disabled(!model.canRotatePage)
+        Divider()
+        Button("Mover hacia arriba") { model.movePage(from: position, to: position - 1) }
+            .keyboardShortcut(hasShortcuts ? KeyboardShortcut(.upArrow, modifiers: [.command, .option]) : nil)
+            .disabled(!model.canMovePage(from: position, by: -1))
+        Button("Mover hacia abajo") { model.movePage(from: position, to: position + 1) }
+            .keyboardShortcut(hasShortcuts ? KeyboardShortcut(.downArrow, modifiers: [.command, .option]) : nil)
+            .disabled(!model.canMovePage(from: position, by: 1))
+        Divider()
+        Button("Borrar página") { model.deletePage(at: position) }.disabled(!model.canDeletePage)
+    }
+
+    private func rotate(clockwise: Bool) { Task { await model.rotatePage(at: position, clockwise: clockwise) } }
+}
+
 struct Thumbnail: View {
     static let width: CGFloat = 110
     let document: OpenDocument
@@ -172,7 +206,7 @@ struct Thumbnail: View {
         VStack(spacing: 4) {
             ZStack {
                 Color.white
-                if let image { Image(decorative: image, scale: 1).resizable() }
+                if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
             }
             .frame(width: Self.width, height: min(max(Self.width * size.height / size.width, 20), 300))
             .border(.separator)

@@ -52,6 +52,8 @@ final class PageScrollView: NSScrollView {
         let changed = document.fileID != self.document?.fileID || page != self.page
         // La misma página, editada: se mantiene a la vista hasta tener la nueva.
         let edited = !changed && document.thumbnailKey(page) != self.document?.thumbnailKey(page)
+        // Girada: la imagen anterior ya no sirve, porque la página tiene otra forma.
+        let resized = edited && document.pageSizes[page] != self.document?.pageSizes[page]
         self.zoom = zoom
         pageView.setAccessibilityLabel(label)
         self.document = document
@@ -60,7 +62,7 @@ final class PageScrollView: NSScrollView {
             if pageView.editor != nil { Task { await model.finishTextEditing() } }
             loadElements(document, page)
         }
-        if changed {
+        if changed || resized {
             self.page = page
             renderedScale = 0
             // La miniatura sirve de vista previa mientras se dibuja la página.
@@ -68,7 +70,7 @@ final class PageScrollView: NSScrollView {
             pageView.setFrameSize(document.pageSizes[page])
         }
         applyZoom()
-        if changed {
+        if changed || resized {
             // La página empieza por arriba (la vista está invertida: y = 0 es el borde superior).
             contentView.scroll(to: contentView.constrainBoundsRect(NSRect(origin: .zero, size: contentView.bounds.size)).origin)
             reflectScrolledClipView(contentView)

@@ -1,6 +1,6 @@
 # PDF Simple
 
-App nativa de macOS para editar PDF: abrir, borrar páginas, editar o borrar texto e imágenes, y guardar una copia en la carpeta que elija el usuario.
+App nativa de macOS para editar PDF: abrir, borrar, girar y reordenar páginas, editar o borrar texto e imágenes, y guardar una copia en la carpeta que elija el usuario.
 
 Plan por fases y detalles técnicos: `GUIA.md`. Prompt de arranque: `PROMPT.md`.
 

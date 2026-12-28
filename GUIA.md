@@ -10,6 +10,8 @@
 |---|---|
 | Abrir | Cmd+O o arrastrar |
 | Borrar página | Seleccionar la miniatura y pulsar Supr o "Borrar página" |
+| Reordenar páginas | Arrastrar la miniatura, o ⌥⌘↑ y ⌥⌘↓ |
+| Girar página | ⌘L y ⌘R, el botón de la barra o el menú de la miniatura |
 | Seleccionar texto o imagen | Clic |
 | Editar texto | Doble clic; Intro confirma y Esc cancela |
 | Borrar texto o imagen | Seleccionar y pulsar Supr |
@@ -107,6 +109,10 @@ Algunos PDF dibujan el mismo texto dos veces en el mismo sitio. Se muestra como 
 
 **Borrar página.** La app solo guarda la lista de páginas que quedan, así que borrar y deshacer son inmediatos. qpdf las quita al guardar. También elimina lo que podría conservar su contenido: marcadores, campos de formulario, textos de accesibilidad y recursos compartidos. No se puede borrar la última.
 
+**Reordenar páginas.** También es solo un cambio en la lista de páginas, inmediato. Al guardar, qpdf deja el árbol de páginas en un solo nivel con el orden nuevo; antes, cada página recibe lo que heredaba (tamaño, giro y recursos). Los marcadores, los enlaces y la numeración propia del PDF siguen a su página.
+
+**Girar página.** Se suma 90 grados al valor `Rotate` de la página, que puede ser heredado. Su contenido no cambia, así que se puede seguir editando.
+
 **PDF escaneados.** Si una imagen ocupa la página y no hay texto visible, se avisa de que no se puede editar. El texto invisible que suelen llevar encima no se ofrece para editar, porque el cambio no se vería, y se borra al borrar o reemplazar la imagen.
 
 **PDF firmados.** Se avisa al abrir: cualquier cambio invalida la firma en la copia.
@@ -203,6 +209,13 @@ Pendiente:
 - [x] Licencias visibles en "Acerca de".
 
 **Resultado (27-12-2026): superada.** La accesibilidad se ha comprobado leyendo lo que la app ofrece a VoiceOver y ejecutando sus acciones; falta escucharla con VoiceOver activado. Los avisos se han probado con PDF generados, no con un escaneo ni una firma reales.
+
+### Fase 8. Organizar páginas
+- [x] Reordenar arrastrando las miniaturas, con el teclado y desde el menú.
+- [x] Girar una página sin cambiar las demás.
+- [x] Deshacer, rehacer y guardar la copia con el orden y el giro nuevos.
+
+**Resultado (28-12-2026): superada.** Se invirtió el orden de cinco libros reales y se giraron varias páginas de cada uno: todas las páginas comparadas salieron idénticas. Guardar el libro invertido tardó 0,7 s como máximo y cada giro, 0,6 s.
 
 ## 7. PDF de prueba
 

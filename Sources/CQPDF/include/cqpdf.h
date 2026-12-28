@@ -49,10 +49,13 @@ typedef struct {
 /// Cambia una imagen solo donde se usa aquí. `matrix` lleva el cuadrado unidad a su sitio en la página.
 int cq_replace_image(const uint8_t *pdf, size_t size, const char *password, int page, int index, const double *matrix, const cq_new_image *image,
                      int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
-/// Copia el PDF con solo las páginas indicadas (de menor a mayor). Conserva la protección original.
+/// Copia el PDF con solo las páginas indicadas, en ese orden. Conserva la protección original.
 /// Lo que solo pertenecía a las páginas borradas no queda en el resultado.
 int cq_keep_pages(const uint8_t *pdf, size_t size, const char *password, const int *pages, size_t count,
                   uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Gira una página los grados indicados (múltiplo de 90; positivo, a la derecha) respecto a como está.
+int cq_rotate_page(const uint8_t *pdf, size_t size, const char *password, int page, int degrees,
+                   uint8_t **out, size_t *outSize, char *err, size_t errSize);
 void cq_free(uint8_t *p);
 #ifdef __cplusplus
 }

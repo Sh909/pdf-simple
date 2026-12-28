@@ -77,11 +77,26 @@ public struct RenderedPage: @unchecked Sendable {
             .map { $0 + [0] }
     }
 
-    /// PDF nuevo con solo las páginas indicadas, ya comprobado. No bloquea el dibujo de páginas.
+    /// PDF nuevo con solo las páginas indicadas y en ese orden, ya comprobado. No bloquea el dibujo de páginas.
     public nonisolated func export(pages: [Int]) async throws -> Data {
         let result = try await Task.detached(priority: .userInitiated) { [self] in try makeCopy(pages: pages) }.value
         guard let check = try? await PDFEngine(data: result, password: password), check.pageSizes == pages.map({ pageSizes[$0] })
         else { throw PDFError.export("La copia no ha superado la comprobación.") }
+        return result
+    }
+
+    /// Documento nuevo con la página girada 90 grados.
+    public nonisolated func rotating(page: Int, clockwise: Bool) async throws -> PDFEngine {
+        guard pageSizes.indices.contains(page) else { throw PDFError.page(page) }
+        let data = try await Task.detached(priority: .userInitiated) { [self] in
+            try output { bytes, size, password, out, outSize, error, capacity in
+                cq_rotate_page(bytes, size, password, Int32(page), clockwise ? 90 : -90, out, outSize, error, capacity)
+            }
+        }.value
+        let result = try await PDFEngine(data: data, password: password)
+        var expected = pageSizes
+        expected[page] = CGSize(width: pageSizes[page].height, height: pageSizes[page].width)
+        guard result.pageSizes == expected else { throw PDFError.edit("El giro no ha superado la comprobación.") }
         return result
     }
 

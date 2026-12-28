@@ -32,8 +32,8 @@ import SwiftUI
                 Divider()
                 Button("Borrar selección") { Task { await model.deleteSelection() } }.disabled(!model.canDeleteSelection)
                 Button("Reemplazar imagen…") { Task { await model.chooseImageAndReplace() } }.disabled(!model.canReplaceImage)
-                Button("Borrar página") { model.deleteCurrentPage() }.disabled(!model.canDeletePage)
             }
+            CommandMenu("Página") { PageCommands(model: model, position: model.currentPage, hasShortcuts: true) }
             CommandGroup(before: .toolbar) {
                 Group {
                     Button("Acercar") { model.zoomIn() }.keyboardShortcut("+")

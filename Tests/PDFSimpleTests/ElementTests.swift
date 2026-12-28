@@ -114,11 +114,16 @@ private func pick(_ found: PageElements, _ name: String) throws -> PageElement {
         #expect(Set(lines.map(LineGrouping.text)) == ["Hola mundo", "Celda", "Abajo", "2"])
     }
 
-    @Test func temporaryVersionsLeaveNoFiles() throws {
+    @Test func temporaryVersionsLeaveNoFiles() async throws {
         let storage = DocumentStorage(Data("hola".utf8))
         #expect(Data(bytes: storage.pointer, count: storage.size) == Data("hola".utf8))
-        let files = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())
-        #expect(!files.contains { $0.hasPrefix("pdfsimple.") })
+        func named() throws -> Set<String> {
+            Set(try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("pdfsimple.") })
+        }
+        // Otro test en paralelo puede estar creando el suyo: solo cuentan los que permanecen.
+        let first = try named()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try named().intersection(first).isEmpty)
     }
 }
 
