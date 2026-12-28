@@ -19,6 +19,7 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 cp Vendor/PDFium/libpdfium.dylib "$APP/Contents/Frameworks/"
 cp -R Vendor/PDFium/licenses "$APP/Contents/Resources/Licenses/PDFium"
+cp LICENSE "$APP/Contents/Resources/Licenses/PDF Simple.txt"
 cp Vendor/PDFium/LICENSE "$APP/Contents/Resources/Licenses/pdfium-binaries.txt"
 cp -R Vendor/QPDF/licenses "$APP/Contents/Resources/Licenses/QPDF"
 
@@ -27,6 +28,8 @@ EXE="$APP/Contents/MacOS/PDFSimple"
 otool -l "$EXE" | sed -nE 's/^ +path (.*) \(offset.*/\1/p' | sort -u | while IFS= read -r r; do
   case "$r" in /usr/lib/*|@*) ;; *) install_name_tool -delete_rpath "$r" "$EXE" ;; esac
 done
+# Los datos de depuración llevan las rutas de este Mac.
+strip -S "$EXE"
 install_name_tool -add_rpath @executable_path/../Frameworks "$EXE"
 # Nada debe apuntar fuera del sistema o de la propia app.
 if otool -L "$EXE" "$APP/Contents/Frameworks/libpdfium.dylib" | grep '^	' | grep -vE '^	(/usr/lib/|/System/|@rpath/)'; then
@@ -35,4 +38,5 @@ fi
 codesign --force --sign - "$APP/Contents/Frameworks/libpdfium.dylib"
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
+if grep -qaF "$ROOT" "$EXE"; then echo "El ejecutable contiene rutas de este Mac." >&2; exit 1; fi
 echo "Creada: $ROOT/$APP"

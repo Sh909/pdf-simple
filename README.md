@@ -24,7 +24,15 @@
 
 ## Instalación
 
-Por ahora hay que compilarla. Necesitas macOS 14 o posterior, las Command Line Tools con Swift 6 (`xcode-select --install`) y [CMake](https://cmake.org) (`brew install cmake`). No hace falta Xcode.
+1. Descarga `PDF-Simple-1.0.0.zip` desde [la última versión](https://github.com/Sh909/pdf-simple/releases/latest) y ábrelo.
+2. Arrastra **PDF Simple** a la carpeta Aplicaciones y ábrela.
+3. macOS avisará de que no puede verificarla, porque no está notarizada por Apple. Ve a **Ajustes del Sistema › Privacidad y seguridad** y pulsa **Abrir igualmente**. Solo hace falta la primera vez.
+
+Requiere macOS 14 o posterior.
+
+### Compilarla
+
+Necesitas las Command Line Tools con Swift 6 (`xcode-select --install`) y [CMake](https://cmake.org) (`brew install cmake`). No hace falta Xcode.
 
 ```sh
 git clone https://github.com/Sh909/pdf-simple.git
@@ -53,8 +61,10 @@ El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple
 
 ## English
 
-PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, and reorders, rotates or deletes pages. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface is in Spanish. To build it, install the Command Line Tools and CMake, then run `scripts/make-app.sh`.
+PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, and reorders, rotates or deletes pages. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface is in Spanish. [Download the latest release](https://github.com/Sh909/pdf-simple/releases/latest); it is not notarized, so the first time allow it in System Settings › Privacy & Security. To build it yourself, install the Command Line Tools and CMake, then run `scripts/make-app.sh`.
 
-## Componentes de terceros
+## Licencia
+
+PDF Simple se publica con la [licencia MIT](LICENSE).
 
 PDFium, qpdf, libjpeg-turbo y las fuentes Liberation conservan sus propias licencias, que se incluyen en la app (menú «Acerca de PDF Simple»).
