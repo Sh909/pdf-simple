@@ -1,0 +1,60 @@
+<p align="center"><img src="docs/icono.png" width="128" alt="Icono de PDF Simple"></p>
+
+<h1 align="center">PDF Simple</h1>
+
+<p align="center">Editor de PDF nativo para Mac: cambia el texto y las imágenes de verdad, sin subir nada a internet.<br>
+<em>Native macOS PDF editor that really edits text and images, fully offline. <a href="#english">English summary</a></em></p>
+
+![PDF Simple con una línea de texto seleccionada](docs/captura.png)
+
+## Qué hace
+
+- **Texto:** editar, mover, borrar y añadir líneas; cambiar fuente, tamaño, color, negrita y cursiva.
+- **Imágenes:** añadir, mover, cambiar de tamaño, reemplazar y borrar (PNG y JPEG).
+- **Páginas:** reordenar, girar y borrar.
+- **Deshacer y rehacer** todos los cambios, y uso con teclado.
+- PDF con contraseña, y avisos para los firmados y los escaneados.
+
+## En qué se diferencia
+
+- **El original nunca se modifica.** Siempre se guarda una copia.
+- **Edita el contenido real del PDF.** No tapa el texto con rectángulos blancos ni convierte la página en una imagen.
+- **Lo borrado desaparece.** El texto eliminado no se puede extraer de la copia.
+- **Todo ocurre en tu Mac.** Sin conexión, cuentas ni telemetría.
+
+## Instalación
+
+Por ahora hay que compilarla. Necesitas macOS 14 o posterior, las Command Line Tools con Swift 6 (`xcode-select --install`) y [CMake](https://cmake.org) (`brew install cmake`). No hace falta Xcode.
+
+```sh
+git clone https://github.com/Sh909/pdf-simple.git
+cd pdf-simple
+scripts/make-app.sh
+open build
+```
+
+El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple Silicon e Intel. Solo se ha probado en Apple Silicon con macOS 27.
+
+## Límites conocidos
+
+- Se edita por líneas: el párrafo no se recoloca al alargar una.
+- El texto de una página escaneada es una imagen y no se puede editar (no hay OCR).
+- El contenido agrupado, como muchas fórmulas, se muestra pero no se edita.
+- Los subrayados y fondos no se mueven con el texto.
+- No rellena formularios ni firma documentos.
+
+## Cómo funciona
+
+[PDFium](https://pdfium.googlesource.com/pdfium/) muestra las páginas y localiza cada elemento; [qpdf](https://qpdf.org) cambia solo la instrucción afectada y deja igual el resto. La interfaz está hecha con SwiftUI y AppKit.
+
+- [GUIA.md](GUIA.md): diseño, decisiones técnicas y resultados de cada fase.
+- [CLAUDE.md](CLAUDE.md): reglas del proyecto. Se ha desarrollado con [Claude Code](https://claude.com/claude-code).
+- `scripts/test-parallel.sh` ejecuta los tests.
+
+## English
+
+PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, and reorders, rotates or deletes pages. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface is in Spanish. To build it, install the Command Line Tools and CMake, then run `scripts/make-app.sh`.
+
+## Componentes de terceros
+
+PDFium, qpdf, libjpeg-turbo y las fuentes Liberation conservan sus propias licencias, que se incluyen en la app (menú «Acerca de PDF Simple»).
