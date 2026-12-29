@@ -94,7 +94,7 @@ extension PDFEngine {
             return !letters.isEmpty && letters.allSatisfy { (0x3041...0x30FF).contains($0.value) }
         }
         func bounds(_ line: [TextFragment]) -> CGRect { line.dropFirst().reduce(line[0].bounds) { $0.union($1.bounds) } }
-        let lines = LineGrouping.lines(try scan(page: page).texts), toView = toPage.inverted()
+        let lines = LineGrouping.lines(try scan(page: page, openingGroups: true).texts), toView = toPage.inverted()
         return lines.filter { isReading(LineGrouping.text(of: $0)) }.filter { small in
             let own = small[0], shown = bounds(small)
             return lines.contains { line in

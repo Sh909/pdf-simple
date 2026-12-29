@@ -125,6 +125,36 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         }
     }
 
+    /// Sin desagrupar, el texto de un grupo se busca, se señala y se censura, también en columnas y con el grupo cambiado de tamaño.
+    @Test(arguments: [0, 90]) func searchesInside(rotate: Int) async throws {
+        func hex(_ s: String) -> String { "<" + s.utf16.map { String(format: "%04x", $0) }.joined() + ">" }
+        let font = "/Font<</F 6 0 R>>"
+        // «ねこ», en pequeño a la derecha de 猫, es su lectura.
+        let inside = "BT /F 32 Tf 400 460 Td \(hex("吾輩は猫である。")) Tj -48 0 Td \(hex("名前はまだ無い。")) Tj ET BT /F 16 Tf 424 364 Td \(hex("ねこ")) Tj ET BT /H 40 Tf 40 60 Td (suelto) Tj ET"
+        let engine = try await PDFEngine(data: rawPDF([
+            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 300 260]>>",
+            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Rotate \(rotate)/Resources<<\(font)/XObject<</G 5 0 R>>>>>>",
+            rawStream("BT /F 16 Tf 250 230 Td \(hex("外の文章")) Tj ET q 0.5 0 0 0.5 0 0 cm /G Do Q"),
+            rawStream(inside, "\(form)/BBox[0 0 600 520]/Resources<</Font<</F 6 0 R/H 9 0 R>>>>"),
+            "<</Type/Font/Subtype/Type0/BaseFont/HiraMinProN-W3/Encoding/UniJIS-UTF16-V/DescendantFonts[7 0 R]>>",
+            "<</Type/Font/Subtype/CIDFontType0/BaseFont/HiraMinProN-W3/CIDSystemInfo<</Registry(Adobe)/Ordering(Japan1)/Supplement 6>>/FontDescriptor 8 0 R/DW 1000>>",
+            "<</Type/FontDescriptor/FontName/HiraMinProN-W3/Flags 6/FontBBox[0 -120 1000 880]/ItalicAngle 0/Ascent 880/Descent -120/CapHeight 700/StemV 80>>",
+            "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+        ]))
+        #expect(try await groups(engine).count == 1)
+        let opened = try await open(engine), text = try await engine.text(page: 0), other = try await opened.text(page: 0)
+        // La frase sigue en la columna de al lado.
+        for (query, count) in [("外の文章", 1), ("猫である。名前は", 2), ("suelto", 1)] {
+            let match = try #require(text.matches(of: query).first, "\(query)"), same = try #require(other.matches(of: query).first)
+            let boxes = try await engine.boxes(of: [match], page: 0)[0], expected = try await opened.boxes(of: [same], page: 0)[0]
+            #expect(boxes.count == count && zip(boxes, expected).allSatisfy { a, b in abs(a.minX - b.minX) < 0.1 && abs(a.minY - b.minY) < 0.1 && abs(a.maxX - b.maxX) < 0.1 && abs(a.maxY - b.maxY) < 0.1 }, "\(query) \(boxes) \(expected)")
+        }
+        let cat = try #require(text.matches(of: "猫").first), span = TextSpan(ranges: [cat], boxes: try await engine.boxes(of: [cat], page: 0)[0])
+        let left = try await engine.redacting(.text(span), page: 0).engine.plainText(page: 0).filter { !$0.isWhitespace }
+        #expect(!left.contains("猫") && !left.contains("ね") && !left.contains("こ"), "\(left)")
+        for kept in ["外の文章", "吾輩は", "である。", "名前はまだ無い。", "suelto"] { #expect(left.contains(kept), "\(kept): \(left)") }
+    }
+
     @Test func drawingsAndPasswords() async throws {
         let drawing = try await PDFEngine(data: onePage("/G Do", more: [rawStream("0 0 50 50 re f", "\(form)/BBox[0 0 300 200]")])), found = try #require(try await groups(drawing).first)
         await #expect(throws: PDFError.onlyDrawings) { try await drawing.ungrouping(found, page: 0) }

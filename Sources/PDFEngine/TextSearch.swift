@@ -100,7 +100,7 @@ extension PDFEngine {
     /// Las letras de una página, en el orden en que se leen si tiene columnas.
     func letters(_ page: FPDF_PAGE, _ text: FPDF_TEXTPAGE, index: Int) throws -> PageLetters {
         var letters = PageLetters(page, text, isRightToLeft: isRightToLeft)
-        if !letters.cells.isEmpty || (isRightToLeft && letters.hasEastAsian) { letters.arrange(try scan(page: index).texts, on: page) }
+        if !letters.cells.isEmpty || (isRightToLeft && letters.hasEastAsian) { letters.arrange(try scan(page: index, openingGroups: true).texts, on: page) }
         return letters
     }
 

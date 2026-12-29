@@ -255,7 +255,8 @@ extension PDFEngine {
         return (Int(texts), Int(images))
     }
 
-    func scan(page index: Int) throws -> (texts: [TextFragment], images: [CGRect], groups: [CGRect], imageOrders: [Int]) {
+    /// `openingGroups`: también los textos que hay dentro de los grupos. Sirve para leer; para editar, sus números no valen.
+    func scan(page index: Int, openingGroups: Bool = false) throws -> (texts: [TextFragment], images: [CGRect], groups: [CGRect], imageOrders: [Int]) {
         try Task.checkCancellation()
         guard pageSizes.indices.contains(index), let page = FPDF_LoadPage(document, Int32(index)) else { throw PDFError.page(index) }
         defer { FPDF_ClosePage(page) }
@@ -271,26 +272,27 @@ extension PDFEngine {
         }
 
         var texts: [TextFragment] = [], images: [CGRect] = [], groups: [CGRect] = [], imageOrders: [Int] = []
-        for i in 0..<max(0, FPDFPage_CountObjects(page)) {
-            guard let object = FPDFPage_GetObject(page, i) else { continue }
+        let drawn = PageLetters.drawn(on: page).filter { openingGroups || !$0.isGrouped }
+        for (i, (object, place, isGrouped)) in drawn.enumerated() {
             switch FPDFPageObj_GetType(object) {
             case FPDF_PAGEOBJ_TEXT:
-                let bounds = box(object)
+                let bounds = box(object).applying(place)
                 var matrix = FS_MATRIX(), fontSize: Float = 0
                 FPDFPageObj_GetMatrix(object, &matrix)
                 FPDFTextObj_GetFontSize(object, &fontSize)
-                let a = CGFloat(matrix.a), b = CGFloat(matrix.b), angle = atan2(b, a)
-                let height = CGFloat(fontSize) * hypot(CGFloat(matrix.c), CGFloat(matrix.d))
+                let full = CGAffineTransform(a: CGFloat(matrix.a), b: CGFloat(matrix.b), c: CGFloat(matrix.c), d: CGFloat(matrix.d), tx: CGFloat(matrix.e), ty: CGFloat(matrix.f)).concatenating(place)
+                let a = full.a, b = full.b, angle = atan2(b, a)
+                let height = CGFloat(fontSize) * hypot(full.c, full.d)
                 let (cosine, sine) = (cos(angle), sin(angle))
                 let along = [(bounds.minX, bounds.minY), (bounds.maxX, bounds.minY), (bounds.minX, bounds.maxY), (bounds.maxX, bounds.maxY)]
                     .map { $0.0 * cosine + $0.1 * sine }
-                let (x, y) = (CGFloat(matrix.e), CGFloat(matrix.f))
+                let (x, y) = (full.tx, full.ty)
                 texts.append(TextFragment(
-                    index: texts.count, order: Int(i), text: letters.objects[object]?.text ?? "", size: max(abs(height), 0.1), angle: angle,
+                    index: texts.count, order: i, text: letters.objects[object]?.text ?? "", size: max(abs(height), 0.1), angle: angle,
                     start: along.min() ?? 0, end: along.max() ?? 0, baseline: y * cosine - x * sine, bounds: toView(bounds),
                     origin: x * cosine + y * sine, scale: hypot(a, b), font: Self.traits(of: object),
                     isInvisible: FPDFTextObj_GetTextRenderMode(object) == FPDF_TEXTRENDERMODE_INVISIBLE,
-                    matrix: CGAffineTransform(a: a, b: b, c: CGFloat(matrix.c), d: CGFloat(matrix.d), tx: x, ty: y), color: Self.color(of: object)))
+                    matrix: full, color: Self.color(of: object)))
                 let deep = [(bounds.minX, bounds.minY), (bounds.maxX, bounds.minY), (bounds.minX, bounds.maxY), (bounds.maxX, bounds.maxY)].map { $0.0 * sine - $0.1 * cosine }
                 texts[texts.count - 1].ink = (deep.min() ?? 0)...(deep.max() ?? 0)
                 if let own = letters.objects[object], own.visible.count == 1, Script.isEastAsian(own.visible[0].scalar) { texts[texts.count - 1].hangs = own.hangs }
@@ -302,10 +304,10 @@ extension PDFEngine {
                                                    height: hypot(final.x - middle.x, final.y - middle.y) + size)
                     texts[texts.count - 1].pitch = own.pitch
                 }
-            case FPDF_PAGEOBJ_IMAGE:
+            case FPDF_PAGEOBJ_IMAGE where !isGrouped:
                 images.append(toView(Self.clipped(box(object), object)))
-                imageOrders.append(Int(i))
-            case FPDF_PAGEOBJ_FORM: groups.append(toView(Self.clipped(box(object), object)))
+                imageOrders.append(i)
+            case FPDF_PAGEOBJ_FORM where !isGrouped: groups.append(toView(Self.clipped(box(object), object)))
             default: break
             }
         }

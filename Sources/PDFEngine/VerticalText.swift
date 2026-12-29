@@ -73,6 +73,21 @@ struct PageLetters {
         var pitch: CGFloat?
     }
     var objects: [FPDF_PAGEOBJECT: Object] = [:]
+    /// Todo lo que dibuja la página y, en su sitio, lo que hay dentro de sus grupos. `matrix` lleva a la página lo que está en un grupo.
+    typealias Drawn = (object: FPDF_PAGEOBJECT, matrix: CGAffineTransform, isGrouped: Bool)
+    static func drawn(on sheet: FPDF_PAGE) -> [Drawn] {
+        var result: [Drawn] = []
+        func add(_ object: FPDF_PAGEOBJECT, _ matrix: CGAffineTransform, _ level: Int) {
+            result.append((object, matrix, level > 0))
+            guard level < 20, FPDFPageObj_GetType(object) == FPDF_PAGEOBJ_FORM else { return }
+            var m = FS_MATRIX()
+            FPDFPageObj_GetMatrix(object, &m)
+            let inside = CGAffineTransform(a: CGFloat(m.a), b: CGFloat(m.b), c: CGFloat(m.c), d: CGFloat(m.d), tx: CGFloat(m.e), ty: CGFloat(m.f)).concatenating(matrix)
+            for k in 0..<UInt(max(0, FPDFFormObj_CountObjects(object))) { if let next = FPDFFormObj_GetObject(object, k) { add(next, inside, level + 1) } }
+        }
+        for k in 0..<max(0, FPDFPage_CountObjects(sheet)) { if let object = FPDFPage_GetObject(sheet, k) { add(object, .identity, 0) } }
+        return result
+    }
     /// Hueco que ocupa cada letra de una columna y dirección de lectura, en coordenadas de la página.
     var cells: [Int32: (box: CGRect, center: CGFloat, down: CGVector)] = [:]
 
@@ -119,6 +134,7 @@ struct PageLetters {
             }
             finish()
         }
+        let drawn = Self.drawn(on: sheet), places = Dictionary(drawn.lazy.filter(\.isGrouped).map { ($0.object, $0.matrix) }, uniquingKeysWith: { first, _ in first })
         var turned: [FPDF_FONT: Bool] = [:]
         var last: (object: FPDF_PAGEOBJECT, scalar: UInt32, origin: CGPoint)?, shapes: [FPDF_PAGEOBJECT: (angle: CGFloat, size: CGFloat, position: CGPoint)] = [:]
         func shape(_ object: FPDF_PAGEOBJECT) -> (angle: CGFloat, size: CGFloat, position: CGPoint) {
@@ -126,7 +142,8 @@ struct PageLetters {
             var m = FS_MATRIX(), size: Float = 0
             FPDFPageObj_GetMatrix(object, &m)
             FPDFTextObj_GetFontSize(object, &size)
-            let new = (angle: atan2(CGFloat(m.b), CGFloat(m.a)), size: abs(CGFloat(size) * hypot(CGFloat(m.c), CGFloat(m.d))), position: CGPoint(x: CGFloat(m.e), y: CGFloat(m.f)))
+            let full = CGAffineTransform(a: CGFloat(m.a), b: CGFloat(m.b), c: CGFloat(m.c), d: CGFloat(m.d), tx: CGFloat(m.e), ty: CGFloat(m.f)).concatenating(places[object] ?? .identity)
+            let new = (angle: atan2(full.b, full.a), size: abs(CGFloat(size) * hypot(full.c, full.d)), position: CGPoint(x: full.tx, y: full.ty))
             shapes[object] = new
             return new
         }
@@ -161,8 +178,8 @@ struct PageLetters {
         }
         // Con esas fuentes, un signo suelto puede ir derecho dentro de la columna.
         var before: FPDF_PAGEOBJECT?
-        for k in 0..<max(0, FPDFPage_CountObjects(sheet)) {
-            guard let object = FPDFPage_GetObject(sheet, k), let one = objects[object], one.isTurned else { continue }
+        for (object, _, _) in drawn {
+            guard let one = objects[object], one.isTurned else { continue }
             defer { before = object }
             guard let last = before, let old = objects[last] else { continue }
             func follows(_ up: FPDF_PAGEOBJECT, _ other: FPDF_PAGEOBJECT) -> Bool {
@@ -175,8 +192,8 @@ struct PageLetters {
             }
         }
         // En el orden del dibujo: el de PDFium cambia si la página está girada.
-        for k in 0..<max(0, FPDFPage_CountObjects(sheet)) {
-            guard let object = FPDFPage_GetObject(sheet, k), let visible = objects[object]?.visible, !visible.isEmpty else { continue }
+        for (object, _, _) in drawn {
+            guard let visible = objects[object]?.visible, !visible.isEmpty else { continue }
             if objects[object]?.isTurned == true { last = nil; continue }
             for letter in visible {
                 defer { last = (object, letter.scalar, letter.origin) }
@@ -217,10 +234,10 @@ struct PageLetters {
     }
 
     /// Pone las letras en el orden en que se leen: PDFium mezcla las de algunas columnas y mete en medio las lecturas pequeñas del margen.
+    /// `texts` incluye los de los grupos (`scan(page:openingGroups:)`).
     mutating func arrange(_ texts: [TextFragment], on sheet: FPDF_PAGE) {
         var own: [[Int32]] = []
-        for k in 0..<max(0, FPDFPage_CountObjects(sheet)) {
-            guard let object = FPDFPage_GetObject(sheet, k), FPDFPageObj_GetType(object) == FPDF_PAGEOBJ_TEXT else { continue }
+        for (object, _, _) in Self.drawn(on: sheet) where FPDFPageObj_GetType(object) == FPDF_PAGEOBJ_TEXT {
             own.append(objects[object]?.letters.map(\.index) ?? [])
         }
         guard own.count == texts.count else { return }
