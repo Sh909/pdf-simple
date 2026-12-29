@@ -323,3 +323,11 @@
 "Idioma" = "언어";
 "El del dispositivo" = "기기와 동일";
 "Los menús del sistema cambian al volver a abrir la app." = "시스템 메뉴는 앱을 다시 열면 변경됩니다.";
+"Imprimir" = "프린트";
+"Imprimir…" = "프린트…";
+"Imprimir página…" = "페이지 프린트…";
+"Imprimir %lld páginas…" = "선택한 페이지 %lld개 프린트…";
+"Imprimir todo el PDF o las páginas que elijas" = "PDF 전체 또는 선택한 페이지 프린트";
+"No se ha podido imprimir" = "프린트할 수 없음";
+"El autor de este PDF no permite imprimirlo." = "이 PDF의 작성자가 프린트를 허용하지 않습니다.";
+"La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "이 PDF의 구조 때문에 프린트를 준비할 수 없습니다. 문서는 변경되지 않았습니다.";

@@ -323,3 +323,11 @@
 "Idioma" = "Jazyk";
 "El del dispositivo" = "Podle zařízení";
 "Los menús del sistema cambian al volver a abrir la app." = "Systémové nabídky se změní po opětovném otevření aplikace.";
+"Imprimir" = "Tisk";
+"Imprimir…" = "Tisk…";
+"Imprimir página…" = "Vytisknout stránku…";
+"Imprimir %lld páginas…" = "Vytisknout stránky (%lld)…";
+"Imprimir todo el PDF o las páginas que elijas" = "Vytisknout celé PDF nebo vybrané stránky";
+"No se ha podido imprimir" = "Tisk se nezdařil";
+"El autor de este PDF no permite imprimirlo." = "Autor tohoto PDF nepovoluje tisk.";
+"La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Struktura tohoto PDF neumožňuje připravit ho k tisku. Dokument se nezměnil.";

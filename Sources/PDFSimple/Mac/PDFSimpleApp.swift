@@ -29,6 +29,9 @@ struct PDFSimpleApp: App {
                     .disabled(model.document == nil || model.isSaving || model.isEditing)
                 Button(L("Dividir en varios PDF…")) { model.isChoosingSplit = true }.disabled(!model.canSplit)
             }
+            CommandGroup(replacing: .printItem) {
+                Button(L("Imprimir…")) { Task { await model.printPages() } }.keyboardShortcut("p").disabled(!model.canPrint)
+            }
             CommandGroup(replacing: .undoRedo) {
                 // Mientras se escribe, deshacer actúa sobre el campo de texto.
                 Button(L("Deshacer")) { if isTyping { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) } else { model.undo() } }

@@ -175,6 +175,7 @@ struct MainView: View {
     @ViewBuilder private var moreMenu: some View {
         Section {
             Button(L("Compartir copia…"), systemImage: "square.and.arrow.up") { Task { await model.shareCopy() } }.disabled(model.isSaving || model.isEditing)
+            Button(L("Imprimir…"), systemImage: "printer") { Task { await model.printPages() } }.disabled(!model.canPrint)
             Button(L("Reducir o proteger la copia…"), systemImage: "lock.doc") { Task { await model.chooseCopyOptions() } }.disabled(model.isSaving || model.isEditing)
             Button(L("Dividir en varios PDF…"), systemImage: "square.split.2x1") { model.isChoosingSplit = true }.disabled(!model.canSplit)
         }

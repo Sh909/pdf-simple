@@ -67,6 +67,24 @@ import UniformTypeIdentifiers
         }
     }
 
+    /// Panel de impresión. Vuelve al cerrarse.
+    static func print(_ data: Data, name: String) async {
+        guard let top = await settledController() else { return }
+        let info = UIPrintInfo.printInfo(), panel = UIPrintInteractionController.shared
+        info.jobName = name
+        info.outputType = .general
+        panel.printInfo = info
+        panel.printingItem = data
+        defer { panel.printingItem = nil }
+        await withCheckedContinuation { done in
+            let finished: UIPrintInteractionController.CompletionHandler = { _, _, _ in done.resume() }
+            let isShown = UIDevice.current.userInterfaceIdiom == .pad
+                ? panel.present(from: CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 60, width: 1, height: 1), in: top.view, animated: true, completionHandler: finished)
+                : panel.present(animated: true, completionHandler: finished)
+            if !isShown { done.resume() }
+        }
+    }
+
     /// Opciones junto a un recuadro de la vista.
     static func menu(_ options: [(title: String, isOn: Bool)], title: String, from view: UIView, at box: CGRect) async -> Int? {
         await ask(nil) { reply in

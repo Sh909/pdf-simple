@@ -6,7 +6,7 @@ import SwiftUI
 /// Idiomas de la interfaz: el elegido en la app; si no, el principal del dispositivo; y si no está, inglés.
 enum Language: String, CaseIterable, Sendable {
     case english = "en", spanish = "es", portuguese = "pt", italian = "it", french = "fr", german = "de",
-         greek = "el", dutch = "nl", danish = "da", norwegian = "nb", polish = "pl", czech = "cs",
+         greek = "el", dutch = "nl", danish = "da", norwegian = "nb", swedish = "sv", finnish = "fi", polish = "pl", czech = "cs",
          romanian = "ro", japanese = "ja", korean = "ko"
 
     /// Solo cuenta el primer idioma de la lista («pt-BR», «zh-Hans-CN»…).
@@ -31,6 +31,8 @@ enum Language: String, CaseIterable, Sendable {
         case .dutch: "Nederlands"
         case .danish: "Dansk"
         case .norwegian: "Norsk"
+        case .swedish: "Svenska"
+        case .finnish: "Suomi"
         case .polish: "Polski"
         case .czech: "Čeština"
         case .romanian: "Română"

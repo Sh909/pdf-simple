@@ -6,6 +6,7 @@
 #include <map>
 #include <qpdf/Pl_Buffer.hh>
 #include <qpdf/Pl_DCT.hh>
+#include <qpdf/QPDFAcroFormDocumentHelper.hh>
 #include <qpdf/QPDFPageDocumentHelper.hh>
 #include <qpdf/QPDFPageObjectHelper.hh>
 #include <set>
@@ -260,4 +261,11 @@ int cq_finish(const uint8_t *p, size_t n, const char *password, int reduceSize, 
         // AES de 256 bits, con todos los permisos para quien sepa la contraseña.
         if (protection == cq_protect) w.setR6EncryptionParameters(newPassword, ownerPassword, true, true, true, true, true, true, qpdf_r3p_full, true);
     });
+}
+
+int cq_flatten(const uint8_t *p, size_t n, const char *password, uint8_t **out, size_t *on, char *err, size_t en) {
+    return rewrite(p, n, password, [](QPDF &pdf) {
+        QPDFAcroFormDocumentHelper(pdf).generateAppearancesIfNeeded();
+        QPDFPageDocumentHelper(pdf).flattenAnnotations(an_print);
+    }, out, on, err, en, [](QPDFWriter &w) { w.setPreserveEncryption(false); });
 }

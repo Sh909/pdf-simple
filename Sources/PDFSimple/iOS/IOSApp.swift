@@ -34,6 +34,9 @@ struct PDFSimpleApp: App {
                 Button(L("Reducir o proteger la copia…")) { Task { await model.chooseCopyOptions() } }.keyboardShortcut("s", modifiers: [.command, .shift])
                     .disabled(model.document == nil || model.isSaving || model.isEditing)
             }
+            CommandGroup(replacing: .printItem) {
+                Button(L("Imprimir…")) { Task { await model.printPages() } }.keyboardShortcut("p").disabled(!model.canPrint)
+            }
             CommandGroup(replacing: .undoRedo) {
                 // Mientras se escribe, deshacer actúa sobre el campo de texto.
                 Button(L("Deshacer")) { if let field = typingField { field.undoManager?.undo() } else { model.undo() } }

@@ -96,6 +96,12 @@ extension EditorModel {
         if let url = await copyToShare(in: folder) { await Chooser.share(url) }
     }
 
+    /// Abre el panel de impresión, que deja elegir las páginas. Con `position`, solo esa página o las seleccionadas con ella.
+    func printPages(at position: Int? = nil) async {
+        guard let name = document?.name, let data = await dataToPrint(at: position) else { return }
+        await Chooser.print(data, name: name)
+    }
+
     func confirmAndClose() async {
         guard await confirmDiscardingChanges() else { return }
         close()

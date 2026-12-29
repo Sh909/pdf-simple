@@ -323,3 +323,11 @@
 "Idioma" = "Lingua";
 "El del dispositivo" = "Quella del dispositivo";
 "Los menús del sistema cambian al volver a abrir la app." = "I menu di sistema cambiano quando riapri l’app.";
+"Imprimir" = "Stampa";
+"Imprimir…" = "Stampa…";
+"Imprimir página…" = "Stampa pagina…";
+"Imprimir %lld páginas…" = "Stampa %lld pagine…";
+"Imprimir todo el PDF o las páginas que elijas" = "Stampa tutto il PDF o le pagine che scegli";
+"No se ha podido imprimir" = "Impossibile stampare";
+"El autor de este PDF no permite imprimirlo." = "L’autore di questo PDF non ne consente la stampa.";
+"La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "La struttura di questo PDF non permette di prepararlo per la stampa. Il documento non è cambiato.";

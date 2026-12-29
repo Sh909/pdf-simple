@@ -323,3 +323,11 @@
 "Idioma" = "言語";
 "El del dispositivo" = "デバイスと同じ";
 "Los menús del sistema cambian al volver a abrir la app." = "システムのメニューは、アプリを開き直すと変わります。";
+"Imprimir" = "プリント";
+"Imprimir…" = "プリント…";
+"Imprimir página…" = "ページをプリント…";
+"Imprimir %lld páginas…" = "選択した%lldページをプリント…";
+"Imprimir todo el PDF o las páginas que elijas" = "PDF全体または選んだページをプリント";
+"No se ha podido imprimir" = "プリントできませんでした";
+"El autor de este PDF no permite imprimirlo." = "このPDFの作成者はプリントを許可していません。";
+"La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "このPDFの構造上、プリントの準備ができません。書類は変更されていません。";

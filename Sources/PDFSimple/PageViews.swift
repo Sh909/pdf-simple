@@ -79,6 +79,7 @@ struct PageCommands: View {
         Button(L("Añadir PDF detrás…")) { model.chooseFilesAndAdd(after: position) }.disabled(!model.canAdd || model.isAddingFiles)
         Button(several ? L("Extraer \(count) páginas…") : L("Extraer página…")) { Task { await model.chooseFolderAndExtract(at: position) } }
             .disabled(count == 0 || model.isSaving || model.isEditing)
+        Button(several ? L("Imprimir \(count) páginas…") : L("Imprimir página…")) { Task { await model.printPages(at: position) } }.disabled(count == 0 || !model.canPrint)
         Divider()
         // Desde las miniaturas la página puede no ser la que se ve: estas órdenes solo están en el menú Página.
         if isCurrentPage {

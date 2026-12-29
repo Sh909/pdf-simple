@@ -1066,6 +1066,26 @@ enum TextEntry {
         }
     }
 
+    var canPrint: Bool { document != nil && !isSaving && !isEditing }
+
+    /// PDF para el panel de impresión: el documento entero o, con `position`, esa página o las seleccionadas con ella.
+    func dataToPrint(at position: Int? = nil) async -> Data? {
+        // Las páginas se eligen antes: lo que se esté escribiendo no cambia cuáles son.
+        let chosen = position.map { targets(at: $0).map { pages[$0] } }, file = document?.fileID
+        await finishTextEditing()
+        guard let revision, canPrint, revision.document.fileID == file, chosen?.isEmpty != true else { return nil }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            return try await revision.document.engine.forPrinting(pages: chosen ?? revision.pages)
+        } catch {
+            errorTitle = L("No se ha podido imprimir")
+            errorMessage = revision.document.engine.allowsPrinting ? L("La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado.")
+                : L("El autor de este PDF no permite imprimirlo.")
+            return nil
+        }
+    }
+
     static func fileSize(_ bytes: Int) -> String { Int64(bytes).formatted(.byteCount(style: .file)) }
 
     private static func note(for options: CopyOptions, before: Int, after: Int) -> String? {

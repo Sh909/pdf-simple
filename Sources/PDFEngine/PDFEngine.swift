@@ -31,6 +31,8 @@ public struct RenderedPage: @unchecked Sendable {
     nonisolated let password: String?
     /// El autor ha restringido la edición (y no se ha abierto con la contraseña de propietario).
     public nonisolated let restrictsEditing: Bool
+    /// El autor permite imprimirlo, o se ha abierto con la contraseña de propietario.
+    public nonisolated let allowsPrinting: Bool
     /// Contiene alguna firma digital: cualquier cambio la invalida.
     public nonisolated let isSigned: Bool
     public nonisolated var byteCount: Int { handle.storage.size }
@@ -69,6 +71,8 @@ public struct RenderedPage: @unchecked Sendable {
         self.password = password
         // Bit 4 de los permisos: modificar el contenido.
         restrictsEditing = FPDF_GetDocPermissions(document) & 8 == 0
+        // Bit 3: imprimir.
+        allowsPrinting = FPDF_GetDocPermissions(document) & 4 != 0
         // También hay campos de firma vacíos, que no cuentan.
         isSigned = (0..<max(0, FPDF_GetSignatureCount(document))).contains {
             FPDFSignatureObj_GetContents(FPDF_GetSignatureObject(document, $0), nil, 0) > 0

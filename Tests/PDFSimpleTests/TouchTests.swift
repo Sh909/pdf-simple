@@ -70,6 +70,18 @@ private extension CGRect { var middle: CGPoint { CGPoint(x: midX, y: midY) } }
 
 /// Lo que se hace con el dedo sobre la página.
 extension TouchInterface { @MainActor @Suite struct TouchTests {
+    /// El panel de impresión del sistema se abre, y cerrarlo devuelve el control a la app.
+    @Test func opensThePrintPanel() async throws {
+        try await onScreen(makePDF(pages: 3)) { screen, _, _ in
+            let root = try #require(screen.window.rootViewController), done = Task { await screen.model.printPages() }
+            try await screen.wait("el panel no aparece") { root.presentedViewController != nil }
+            try await Task.sleep(for: .seconds(1))
+            UIPrintInteractionController.shared.dismiss(animated: false)
+            await done.value
+            #expect(screen.model.pageCount == 3 && screen.model.canPrint && screen.model.errorMessage == nil)
+        }
+    }
+
     /// Un toque selecciona; otro, edita. La copia lleva lo nuevo y no conserva lo anterior.
     @Test func tappingTwiceEditsTheLine() async throws {
         try await onScreen(elementsPDF()) { screen, page, url in

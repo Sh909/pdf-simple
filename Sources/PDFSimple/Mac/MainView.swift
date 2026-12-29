@@ -192,6 +192,9 @@ struct MainView: View {
                 Button(model.targets(at: model.currentPage).count > 1 ? L("Borrar páginas") : L("Borrar página"), systemImage: "trash") { model.deleteCurrentPage() }
                     .disabled(!model.canDeletePage)
                     .help(model.canDeletePage ? L("Borrar las páginas seleccionadas") : L("Tiene que quedar al menos una página"))
+                Button(L("Imprimir"), systemImage: "printer") { Task { await model.printPages() } }
+                    .disabled(!model.canPrint)
+                    .help(L("Imprimir todo el PDF o las páginas que elijas"))
                 Button(L("Guardar copia"), systemImage: "square.and.arrow.down") { Task { await model.chooseFolderAndSave() } }
                     .disabled(model.isSaving || model.isEditing)
             }

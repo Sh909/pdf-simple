@@ -71,6 +71,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Las marcas y notas son anotaciones (`annotations.cpp`), con su propio dibujo y sin autor. PDFium y qpdf las numeran por su puesto en `/Annots`; esa lista puede estar compartida entre páginas.
 - Los campos de formulario (`forms.cpp`) se cambian por nombre: uno puede tener recuadros en varias páginas. Al rellenar, dibuja siempre su aspecto y quita `/XFA`, `/RV` e `/I`.
 - PDFium solo dibuja los formularios con `FPDF_FFLDraw`, no con `FPDF_ANNOT`.
+- Para imprimir, `cq_flatten` dibuja las anotaciones en una copia sin protección que solo recibe el sistema: nunca se guarda. Imprime Core Graphics, que no dibuja anotaciones.
 - La reducción y la contraseña son la última pasada al guardar (`cq_finish`): nunca se aplican al documento abierto.
 - Al proteger, la contraseña va con los acentos unidos (estándar) y separados (PDFKit): sin las dos, algún programa no abre la copia.
 - El texto reconocido (`ocr.cpp`) es invisible y pertenece a su imagen: no se ofrece para editar y se borra con ella.
@@ -106,7 +107,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 
 ## Convenciones
 
-- Todo texto que se ve va en español dentro de `L("…")`; ese texto es la clave. Tradúcelo en los 14 `Resources/Localization/*.lproj/Localizable.strings`: `LanguageTests` falla si falta o sobra alguno. Identificadores del código en inglés.
+- Todo texto que se ve va en español dentro de `L("…")`; ese texto es la clave. Tradúcelo en los 16 `Resources/Localization/*.lproj/Localizable.strings`: `LanguageTests` falla si falta o sobra alguno. Identificadores del código en inglés.
 - No compongas frases uniendo trozos traducidos ni metas nombres con género o caso en un hueco: escribe frases enteras.
 - Traduce según el sitio donde sale el texto y con el término que use Apple en ese idioma (`.loctable` de AppKit, PDFKit y Vista Previa). Ojo con lo ambiguo: «marcar» no es «mostrar», y en japonés y coreano «3 páginas» no puede leerse «página 3».
 - En polaco, checo y rumano, los números van fuera de la frase («Usuń strony (5)») para no depender del plural.

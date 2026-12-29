@@ -323,3 +323,11 @@
 "Idioma" = "Limbă";
 "El del dispositivo" = "Cea a dispozitivului";
 "Los menús del sistema cambian al volver a abrir la app." = "Meniurile sistemului se schimbă când redeschizi aplicația.";
+"Imprimir" = "Tipărire";
+"Imprimir…" = "Tipărire…";
+"Imprimir página…" = "Tipărește pagina…";
+"Imprimir %lld páginas…" = "Tipărește paginile (%lld)…";
+"Imprimir todo el PDF o las páginas que elijas" = "Tipărește tot PDF-ul sau paginile alese";
+"No se ha podido imprimir" = "Tipărirea nu a reușit";
+"El autor de este PDF no permite imprimirlo." = "Autorul acestui PDF nu permite tipărirea.";
+"La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Structura acestui PDF nu permite pregătirea lui pentru tipărire. Documentul nu s-a schimbat.";

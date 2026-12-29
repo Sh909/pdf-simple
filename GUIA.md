@@ -366,6 +366,21 @@ Decisiones:
 - Los menús y paneles de Apple (Copiar, Pegar, elegir archivos) no cambian hasta volver a abrir la app.
 - iOS no deja leer los idiomas del dispositivo mientras la app tiene uno elegido: `choose` quita primero el elegido.
 
+### Fase 19. Imprimir, sueco y finés
+- [x] Imprimir el documento entero (⌘P) o las páginas seleccionadas; el panel del sistema deja elegir un intervalo.
+- [x] Salen las marcas y los campos rellenos, y el texto se imprime como texto, no como imagen.
+- [x] Funciona con PDF protegidos, y respeta los que su autor no permite imprimir.
+- [x] La app está también en sueco y finés: 17 idiomas.
+- [ ] Imprimir en papel, con una impresora de verdad.
+
+Decisiones:
+- PDFium no crea trabajos de impresión y Core Graphics no dibuja anotaciones: qpdf las integra antes en una copia en memoria (`cq_flatten`).
+- La página se centra en la hoja. Se reduce si no cabe en la zona imprimible, pero no se amplía; las apaisadas se giran.
+- En el Mac el papel empieza en la orientación de la primera página. En iPhone y iPad lo decide el sistema.
+
+Límites:
+- No se imprimen las anotaciones de otros programas que no traen su propio dibujo.
+
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.
 

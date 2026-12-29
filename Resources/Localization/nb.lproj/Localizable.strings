@@ -323,3 +323,11 @@
 "Idioma" = "Språk";
 "El del dispositivo" = "Samme som enheten";
 "Los menús del sistema cambian al volver a abrir la app." = "Systemmenyene endres når du åpner appen på nytt.";
+"Imprimir" = "Skriv ut";
+"Imprimir…" = "Skriv ut…";
+"Imprimir página…" = "Skriv ut side…";
+"Imprimir %lld páginas…" = "Skriv ut %lld sider…";
+"Imprimir todo el PDF o las páginas que elijas" = "Skriv ut hele PDF-en eller sidene du velger";
+"No se ha podido imprimir" = "Kunne ikke skrive ut";
+"El autor de este PDF no permite imprimirlo." = "Forfatteren av denne PDF-en tillater ikke utskrift.";
+"La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Strukturen i denne PDF-en gjør at den ikke kan klargjøres for utskrift. Dokumentet er ikke endret.";

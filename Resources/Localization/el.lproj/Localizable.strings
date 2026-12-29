@@ -323,3 +323,11 @@
 "Idioma" = "Γλώσσα";
 "El del dispositivo" = "Της συσκευής";
 "Los menús del sistema cambian al volver a abrir la app." = "Τα μενού του συστήματος αλλάζουν όταν ανοίξετε ξανά την εφαρμογή.";
+"Imprimir" = "Εκτύπωση";
+"Imprimir…" = "Εκτύπωση…";
+"Imprimir página…" = "Εκτύπωση σελίδας…";
+"Imprimir %lld páginas…" = "Εκτύπωση %lld σελίδων…";
+"Imprimir todo el PDF o las páginas que elijas" = "Εκτύπωση όλου του PDF ή των σελίδων που επιλέγετε";
+"No se ha podido imprimir" = "Δεν ήταν δυνατή η εκτύπωση";
+"El autor de este PDF no permite imprimirlo." = "Ο συντάκτης αυτού του PDF δεν επιτρέπει την εκτύπωσή του.";
+"La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Η δομή αυτού του PDF δεν επιτρέπει την προετοιμασία του για εκτύπωση. Το έγγραφο δεν άλλαξε.";

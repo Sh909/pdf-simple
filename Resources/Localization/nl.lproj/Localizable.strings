@@ -323,3 +323,11 @@
 "Idioma" = "Taal";
 "El del dispositivo" = "Die van het apparaat";
 "Los menús del sistema cambian al volver a abrir la app." = "Systeemmenu’s veranderen als je de app opnieuw opent.";
+"Imprimir" = "Druk af";
+"Imprimir…" = "Druk af…";
+"Imprimir página…" = "Druk pagina af…";
+"Imprimir %lld páginas…" = "Druk %lld pagina’s af…";
+"Imprimir todo el PDF o las páginas que elijas" = "Druk de hele pdf of de gekozen pagina’s af";
+"No se ha podido imprimir" = "Afdrukken is niet gelukt";
+"El autor de este PDF no permite imprimirlo." = "De auteur van deze pdf staat afdrukken niet toe.";
+"La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Door de structuur van deze pdf kan deze niet worden voorbereid om af te drukken. Het document is niet gewijzigd.";
