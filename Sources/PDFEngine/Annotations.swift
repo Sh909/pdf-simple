@@ -1,0 +1,224 @@
+import CoreGraphics
+import CPDFium
+import CQPDF
+import Foundation
+
+/// Lo que hay puesto encima de una página: marcas de texto, notas y dibujos, de esta app o de otra.
+public struct Annotation: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable {
+        case mark(Mark)
+        case note
+        /// Dibujo, sello, cuadro de texto… Solo se puede borrar.
+        case other
+    }
+    public let type: Kind
+    /// Texto de la nota, o comentario de la marca.
+    public let text: String
+}
+
+/// Marca sobre el texto, como la de un rotulador.
+public enum Mark: Int32, Sendable, CaseIterable { case highlight, underline, strikeOut }
+
+public enum MarkColor: Sendable, CaseIterable {
+    case yellow, green, blue, pink
+
+    /// Rojo, verde y azul, de 0 a 1. Las líneas necesitan un tono más fuerte que el fondo.
+    public func values(for mark: Mark) -> [Double] {
+        switch (self, mark) {
+        case (.yellow, .highlight): [1, 0.9, 0.35]
+        case (.green, .highlight): [0.66, 0.93, 0.55]
+        case (.blue, .highlight): [0.62, 0.84, 1]
+        case (.pink, .highlight): [1, 0.72, 0.84]
+        case (.yellow, _): [0.93, 0.64, 0]
+        case (.green, _): [0.12, 0.6, 0.2]
+        case (.blue, _): [0.1, 0.4, 0.9]
+        case (.pink, _): [0.88, 0.15, 0.4]
+        }
+    }
+}
+
+/// Letras elegidas en una página y los recuadros que ocupan, en puntos de la vista.
+public struct TextSpan: Sendable, Equatable {
+    public let ranges: [PageText.Match]
+    public let boxes: [CGRect]
+}
+
+extension PDFEngine {
+    /// Lo que se puede seleccionar, y cuántas anotaciones hay en total. Los enlaces y los campos no se ofrecen.
+    func annotations(page index: Int) throws -> (items: [PageElement], count: Int) {
+        guard pageSizes.indices.contains(index), let page = FPDF_LoadPage(document, Int32(index)) else { throw PDFError.page(index) }
+        defer { FPDF_ClosePage(page) }
+        let count = max(0, FPDFPage_GetAnnotCount(page))
+        var items: [PageElement] = []
+        for i in 0..<count {
+            guard let annotation = FPDFPage_GetAnnot(page, i) else { continue }
+            defer { FPDFPage_CloseAnnot(annotation) }
+            // Invisibles: oculta (2) o que solo sale al imprimir (32).
+            guard FPDFAnnot_GetFlags(annotation) & (2 | 32) == 0 else { continue }
+            let type: Annotation.Kind
+            switch FPDFAnnot_GetSubtype(annotation) {
+            case FPDF_ANNOT_HIGHLIGHT: type = .mark(.highlight)
+            case FPDF_ANNOT_UNDERLINE, FPDF_ANNOT_SQUIGGLY: type = .mark(.underline)
+            case FPDF_ANNOT_STRIKEOUT: type = .mark(.strikeOut)
+            case FPDF_ANNOT_TEXT: type = .note
+            case FPDF_ANNOT_FREETEXT, FPDF_ANNOT_LINE, FPDF_ANNOT_SQUARE, FPDF_ANNOT_CIRCLE, FPDF_ANNOT_POLYGON, FPDF_ANNOT_POLYLINE,
+                 FPDF_ANNOT_STAMP, FPDF_ANNOT_CARET, FPDF_ANNOT_INK: type = .other
+            default: continue
+            }
+            var rect = FS_RECTF()
+            guard FPDFAnnot_GetRect(annotation, &rect) != 0 else { continue }
+            func view(_ x: [Float], _ y: [Float]) -> CGRect {
+                let (l, r, b, t) = (x.min() ?? 0, x.max() ?? 0, y.min() ?? 0, y.max() ?? 0)
+                return toView(CGRect(x: CGFloat(l), y: CGFloat(b), width: CGFloat(r - l), height: CGFloat(t - b)), page: page, index: index)
+            }
+            var areas: [CGRect] = []
+            if case .mark = type {
+                for k in 0..<FPDFAnnot_CountAttachmentPoints(annotation) {
+                    var q = FS_QUADPOINTSF()
+                    if FPDFAnnot_GetAttachmentPoints(annotation, k, &q) != 0 { areas.append(view([q.x1, q.x2, q.x3, q.x4], [q.y1, q.y2, q.y3, q.y4])) }
+                }
+            }
+            let length = Int(FPDFAnnot_GetStringValue(annotation, "Contents", nil, 0)) / 2
+            var text = [UInt16](repeating: 0, count: max(1, length))
+            _ = FPDFAnnot_GetStringValue(annotation, "Contents", &text, UInt(text.count * 2))
+            let contents = String(decoding: text.prefix { $0 != 0 }, as: UTF16.self)
+            items.append(PageElement(kind: .annotation(Annotation(type: type, text: contents)), bounds: view([rect.left, rect.right], [rect.bottom, rect.top]),
+                                     objects: [Int(i)], isEditable: true, areas: areas))
+        }
+        return (items, Int(count))
+    }
+
+    // MARK: Elegir texto
+
+    /// Letras entre dos puntos de la vista, en el orden en que se leen. nil si no hay texto cerca del primero.
+    public func span(from start: CGPoint, to end: CGPoint, page index: Int) throws -> TextSpan? {
+        let range = try withText(page: index) { page, text -> PageText.Match? in
+            var best: [(index: Int, distance: CGFloat)] = [(-1, .infinity), (-1, .infinity)]
+            let pageTurns = Int(FPDFPage_GetRotation(page))
+            for i in 0..<max(0, FPDFText_CountChars(text)) {
+                var (l, r, b, t) = (0.0, 0.0, 0.0, 0.0), matrix = FS_MATRIX()
+                guard FPDFText_GetCharBox(text, i, &l, &r, &b, &t) != 0, r > l, t > b else { continue }
+                let box = toView(CGRect(x: l, y: b, width: r - l, height: t - b), page: page, index: index)
+                // En pantalla, la línea puede ir de arriba abajo por el giro de la página o del propio texto.
+                let turns = FPDFText_GetMatrix(text, i, &matrix) != 0 ? Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) : 0
+                let isVertical = (turns + pageTurns) % 2 != 0
+                for (k, point) in [start, end].enumerated() {
+                    let dx = max(box.minX - point.x, 0, point.x - box.maxX), dy = max(box.minY - point.y, 0, point.y - box.maxY)
+                    // Antes una letra de la misma línea, aunque esté más lejos.
+                    let distance = isVertical ? 4 * dx + dy : dx + 4 * dy
+                    if distance < best[k].distance { best[k] = (Int(i), distance) }
+                }
+            }
+            guard best[0].index >= 0, best[1].index >= 0, best[0].distance < 60 else { return nil }
+            return min(best[0].index, best[1].index)..<max(best[0].index, best[1].index) + 1
+        }
+        return try range.map { TextSpan(ranges: [$0], boxes: try boxes(of: [$0], page: index)[0]) }
+    }
+
+    /// Letras de una línea de la página.
+    public func span(of element: PageElement, page index: Int) throws -> TextSpan? {
+        guard case .text = element.kind else { return nil }
+        let wanted = Set(element.objects)
+        let ranges = try withText(page: index) { page, text -> [PageText.Match] in
+            var objects: Set<FPDF_PAGEOBJECT> = [], number = 0
+            for i in 0..<max(0, FPDFPage_CountObjects(page)) {
+                guard let object = FPDFPage_GetObject(page, i), FPDFPageObj_GetType(object) == FPDF_PAGEOBJ_TEXT else { continue }
+                if wanted.contains(number) { objects.insert(object) }
+                number += 1
+            }
+            var ranges: [PageText.Match] = []
+            for i in 0..<Int(max(0, FPDFText_CountChars(text))) {
+                guard let object = FPDFText_GetTextObject(text, Int32(i)), objects.contains(object) else { continue }
+                if let last = ranges.last, last.upperBound == i { ranges[ranges.count - 1] = last.lowerBound..<i + 1 } else { ranges.append(i..<i + 1) }
+            }
+            return ranges
+        }
+        return ranges.isEmpty ? nil : TextSpan(ranges: ranges, boxes: try boxes(of: ranges, page: index).flatMap { $0 })
+    }
+
+    /// Esquinas de cada tramo, en coordenadas del PDF y según se lee el texto: arriba izquierda y derecha, abajo izquierda y derecha.
+    private func quads(of ranges: [PageText.Match], page index: Int) throws -> [Double] {
+        try withText(page: index) { _, text in
+            ranges.flatMap { range -> [Double] in
+                guard range.lowerBound >= 0, range.upperBound <= Int(FPDFText_CountChars(text)) else { return [] }
+                var matrix = FS_MATRIX()
+                let hasMatrix = range.contains { FPDFText_IsGenerated(text, Int32($0)) == 0 && FPDFText_GetMatrix(text, Int32($0), &matrix) != 0 }
+                let turns = hasMatrix ? (Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) + 4) % 4 : 0
+                return (0..<max(0, FPDFText_CountRects(text, Int32(range.lowerBound), Int32(range.count)))).flatMap { i -> [Double] in
+                    var (l, t, r, b) = (0.0, 0.0, 0.0, 0.0)
+                    guard FPDFText_GetRect(text, i, &l, &t, &r, &b) != 0, r > l, t > b else { return [] }
+                    return switch turns {
+                    case 1: [l, b, l, t, r, b, r, t]
+                    case 2: [r, b, l, b, r, t, l, t]
+                    case 3: [r, t, r, b, l, t, l, b]
+                    default: [l, t, r, t, l, b, r, b]
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Cambios
+
+    public nonisolated func marking(_ span: TextSpan, as mark: Mark, color: MarkColor, page: Int) async throws -> PDFEngine {
+        let quads = try await quads(of: span.ranges, page: page), values = color.values(for: mark)
+        guard !quads.isEmpty else { throw PDFError.edit("No hay texto que marcar.") }
+        return try await annotating(page: page, adding: 1) { engine, _ in
+            try engine.output { bytes, size, password, out, outSize, error, capacity in
+                cq_add_mark(bytes, size, password, Int32(page), mark.rawValue, quads, quads.count / 8, values, out, outSize, error, capacity)
+            }
+        }
+    }
+
+    public static nonisolated let noteSize: CGFloat = 20
+
+    /// Añade una nota con su icono centrado en un punto de la vista, siempre dentro de la página.
+    public nonisolated func addingNote(_ text: String, at point: CGPoint, page: Int) async throws -> PDFEngine {
+        guard pageSizes.indices.contains(page) else { throw PDFError.page(page) }
+        let side = Self.noteSize, size = pageSizes[page]
+        let x = min(max(point.x - side / 2, 0), max(0, size.width - side)), y = min(max(point.y - side / 2, 0), max(0, size.height - side))
+        // El icono se ve derecho aunque la página esté girada.
+        let toPage = try await viewToPage(page: page)
+        let values = Self.values(CGAffineTransform(a: side, b: 0, c: 0, d: -side, tx: x, ty: y + side).concatenating(toPage))
+        return try await annotating(page: page, adding: 1) { engine, _ in
+            try engine.output { bytes, size, password, out, outSize, error, capacity in
+                cq_add_note(bytes, size, password, Int32(page), values, text, out, outSize, error, capacity)
+            }
+        }
+    }
+
+    /// Cambia el texto de una nota o el comentario de una marca.
+    public nonisolated func changingText(of element: PageElement, page: Int, to text: String) async throws -> PDFEngine {
+        guard case .annotation(let annotation) = element.kind, annotation.type != .other else { throw PDFError.edit("No es una nota.") }
+        let index = try await position(of: element, page: page)
+        return try await annotating(page: page, adding: 0) { engine, count in
+            try engine.output { bytes, size, password, out, outSize, error, capacity in
+                cq_set_annotation_text(bytes, size, password, Int32(page), index, count, text, out, outSize, error, capacity)
+            }
+        }
+    }
+
+    nonisolated func deletingAnnotation(_ element: PageElement, page: Int) async throws -> PDFEngine {
+        let index = try await position(of: element, page: page)
+        return try await annotating(page: page, adding: -1) { engine, count in
+            try engine.output { bytes, size, password, out, outSize, error, capacity in
+                cq_delete_annotation(bytes, size, password, Int32(page), index, count, out, outSize, error, capacity)
+            }
+        }
+    }
+
+    private nonisolated func position(of element: PageElement, page: Int) async throws -> Int32 {
+        guard try await elements(page: page).items.contains(element), let index = element.objects.first else { throw PDFError.edit("La anotación ya no está en la página.") }
+        return Int32(index)
+    }
+
+    private nonisolated func annotating(page: Int, adding: Int, _ change: @escaping @Sendable (PDFEngine, Int32) throws -> Data) async throws -> PDFEngine {
+        let before = try await annotations(page: page).count
+        let data = try await Task.detached(priority: .userInitiated) { [self] in try change(self, Int32(before)) }.value
+        let result = try await PDFEngine(data: data, password: password), after = try await result.annotations(page: page).count
+        // Al borrar pueden irse también las respuestas.
+        guard result.pageSizes == pageSizes, adding < 0 ? after < before : after == before + adding
+        else { throw PDFError.edit("El resultado no ha superado la comprobación.") }
+        return result
+    }
+}

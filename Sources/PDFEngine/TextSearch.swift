@@ -94,7 +94,7 @@ extension PDFEngine {
         }
     }
 
-    private func withText<T>(page index: Int, _ body: (FPDF_PAGE, FPDF_TEXTPAGE) throws -> T) throws -> T {
+    func withText<T>(page index: Int, _ body: (FPDF_PAGE, FPDF_TEXTPAGE) throws -> T) throws -> T {
         try Task.checkCancellation()
         guard pageSizes.indices.contains(index), let page = FPDF_LoadPage(document, Int32(index)) else { throw PDFError.page(index) }
         defer { FPDF_ClosePage(page) }

@@ -182,7 +182,7 @@ private func difference(_ a: CGImage, _ b: CGImage, area: CGRect, scale: CGFloat
         try await wait { canvas(window.contentView)?.elements != nil }
         let page = try #require(canvas(window.contentView))
         await model.startPlacingText()
-        try await wait { page.isPlacingText }
+        try await wait { page.tool == .text }
         let spot = page.convert(CGPoint(x: 70, y: 90), to: nil)
         let click = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: spot, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
                                                     context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
@@ -209,9 +209,9 @@ private func difference(_ a: CGImage, _ b: CGImage, area: CGRect, scale: CGFloat
         // Cancelar o no escribir nada no deja rastro.
         let changes = model.pages, before = document
         await model.startPlacingText()
-        model.cancelPlacingText()
+        model.cancelTool()
         await model.startPlacingText()
-        try await wait { page.isPlacingText && page.elements != nil }
+        try await wait { page.tool == .text && page.elements != nil }
         page.mouseDown(with: click)
         #expect(page.editor != nil)
         await model.finishTextEditing()

@@ -72,6 +72,19 @@ int cq_rotate_pages(const uint8_t *pdf, size_t size, const char *password, const
 /// No copia la estructura de accesibilidad ni los adjuntos del otro.
 int cq_append_pages(const uint8_t *pdf, size_t size, const char *password, const uint8_t *other, size_t otherSize, const char *otherPassword,
                     uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Marcas sobre el texto. `quads`: ocho números por tramo (arriba izquierda y derecha, abajo izquierda y derecha, según se lee el texto).
+enum { cq_highlight = 0, cq_underline = 1, cq_strikeout = 2 };
+int cq_add_mark(const uint8_t *pdf, size_t size, const char *password, int page, int kind, const double *quads, size_t count, const double *color,
+                uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Añade una nota. `matrix` lleva el cuadrado unidad al sitio del icono en la página; `text`, en UTF-8.
+int cq_add_note(const uint8_t *pdf, size_t size, const char *password, int page, const double *matrix, const char *text,
+                uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Cambia el texto de una anotación, por su posición en la página. `expected`: cuántas tiene la página.
+int cq_set_annotation_text(const uint8_t *pdf, size_t size, const char *password, int page, int index, int expected, const char *text,
+                           uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Borra una anotación con sus respuestas y su ventana de texto. No queda nada de ellas en el resultado.
+int cq_delete_annotation(const uint8_t *pdf, size_t size, const char *password, int page, int index, int expected,
+                         uint8_t **out, size_t *outSize, char *err, size_t errSize);
 void cq_free(uint8_t *p);
 #ifdef __cplusplus
 }

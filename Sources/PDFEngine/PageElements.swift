@@ -11,6 +11,8 @@ public struct PageElement: Sendable, Equatable, Identifiable {
         case image
         /// Contenido anidado que esta versión no sabe editar.
         case group
+        /// Marca, nota o dibujo puesto encima de la página, no parte de su contenido.
+        case annotation(Annotation)
     }
     public let kind: Kind
     /// Posición en puntos, con el origen arriba a la izquierda y la rotación aplicada.
@@ -25,6 +27,10 @@ public struct PageElement: Sendable, Equatable, Identifiable {
     /// Color del texto: rojo, verde y azul, de 0 a 255.
     public internal(set) var color: [Int] = [0, 0, 0]
 
+    /// Zonas que ocupa, si no llena todo su recuadro: un subrayado de varias líneas.
+    public internal(set) var areas: [CGRect] = []
+    public var isNote: Bool { if case .annotation(let found) = kind { found.type == .note } else { false } }
+
     public var id: String { "\(kind.name)-\(objects.first ?? -1)" }
 }
 
@@ -34,6 +40,7 @@ extension PageElement.Kind {
         case .text: "texto"
         case .image: "imagen"
         case .group: "grupo"
+        case .annotation: "anotación"
         }
     }
 }
@@ -47,24 +54,33 @@ public struct PageElements: Sendable {
     /// Falso si no se sabe qué instrucción corresponde a cada elemento: entonces la página no se modifica.
     public let isEditable: Bool
 
-    /// Elemento con el último texto o la última imagen: lo recién añadido.
+    /// Anotaciones de cualquier tipo que tiene la página, también enlaces y campos.
+    let annotationCount: Int
+
     /// La línea que contiene ahora el primer texto de otra: moverla o cambiar su color no altera los números.
     public func line(like old: PageElement) -> PageElement? {
         items.first { item in if case .text = item.kind { old.objects.first.map(item.objects.contains) ?? false } else { false } }
     }
+    /// Elemento con el último texto, la última imagen o la última anotación: lo recién añadido.
     public var lastText: PageElement? { items.first { if case .text = $0.kind { $0.objects.contains(textCount - 1) } else { false } } }
     public var lastImage: PageElement? { items.first { $0.kind == .image && $0.objects == [imageCount - 1] } }
 
-    /// Elemento bajo un punto. El texto va antes que las imágenes, y lo pequeño antes que lo grande.
-    public func element(at point: CGPoint) -> PageElement? {
+    public var lastAnnotation: PageElement? { items.first { if case .annotation = $0.kind { $0.objects == [annotationCount - 1] } else { false } } }
+
+    /// Elemento bajo un punto. Las anotaciones están encima; el texto va antes que las imágenes, y lo pequeño antes que lo grande.
+    public func element(at point: CGPoint, below: Bool = false) -> PageElement? {
         func rank(_ e: PageElement) -> Int {
             switch e.kind {
+            case .annotation: -1
             case .text: 0
             case .image: 1
             case .group: 2
             }
         }
-        return items.filter { $0.bounds.insetBy(dx: -1.5, dy: -1.5).contains(point) }.min {
+        return items.filter { item in
+            if below, case .annotation = item.kind { return false }
+            return (item.areas.isEmpty ? [item.bounds] : item.areas).contains { $0.insetBy(dx: -1.5, dy: -1.5).contains(point) }
+        }.min {
             (rank($0), $0.bounds.width * $0.bounds.height) < (rank($1), $1.bounds.width * $1.bounds.height)
         }
     }
@@ -73,6 +89,8 @@ public struct PageElements: Sendable {
 /// Fragmento de texto con su posición a lo largo de la línea (`start`, `end`) y la altura de su base.
 struct TextFragment {
     let index: Int
+    /// Puesto entre todo lo que dibuja la página.
+    var order = 0
     let text: String
     let size: CGFloat
     let angle: CGFloat
@@ -177,7 +195,8 @@ extension PDFEngine {
     public nonisolated func elements(page: Int) async throws -> PageElements {
         async let seen = scan(page: page)
         let counts = try? await Task.detached(priority: .userInitiated) { [self] in try instructionCounts(page: page) }.value
-        let (fragments, images, groups) = try await seen
+        let (fragments, images, groups, _) = try await seen
+        let notes = try await annotations(page: page)
         try Task.checkCancellation()
         // Si PDFium y qpdf no ven lo mismo, no se sabe qué instrucción tocar.
         let editable = counts.map { $0.texts == fragments.count && $0.images == images.count } ?? false
@@ -199,13 +218,14 @@ extension PDFEngine {
         let items = lines
             + images.enumerated().map { PageElement(kind: .image, bounds: $1, objects: [$0], isEditable: editable) }
             + groups.enumerated().map { PageElement(kind: .group, bounds: $1, objects: [$0], isEditable: false) }
+            + notes.items
         return PageElements(
             items: items.filter { !$0.bounds.isEmpty && $0.bounds.intersects(frame) }.map {
                 var item = $0
                 item.bounds = $0.bounds.intersection(frame)
                 return item
             },
-            textCount: fragments.count, imageCount: images.count, isPicture: isPicture, isEditable: editable)
+            textCount: fragments.count, imageCount: images.count, isPicture: isPicture, isEditable: editable, annotationCount: notes.count)
     }
 
     /// Cuántas instrucciones de texto e imagen encuentra qpdf en la página.
@@ -217,7 +237,7 @@ extension PDFEngine {
         return (Int(texts), Int(images))
     }
 
-    func scan(page index: Int) throws -> (texts: [TextFragment], images: [CGRect], groups: [CGRect]) {
+    func scan(page index: Int) throws -> (texts: [TextFragment], images: [CGRect], groups: [CGRect], imageOrders: [Int]) {
         try Task.checkCancellation()
         guard pageSizes.indices.contains(index), let page = FPDF_LoadPage(document, Int32(index)) else { throw PDFError.page(index) }
         defer { FPDF_ClosePage(page) }
@@ -232,7 +252,7 @@ extension PDFEngine {
             return CGRect(x: CGFloat(l), y: CGFloat(b), width: CGFloat(r - l), height: CGFloat(t - b))
         }
 
-        var texts: [TextFragment] = [], images: [CGRect] = [], groups: [CGRect] = []
+        var texts: [TextFragment] = [], images: [CGRect] = [], groups: [CGRect] = [], imageOrders: [Int] = []
         for i in 0..<max(0, FPDFPage_CountObjects(page)) {
             guard let object = FPDFPage_GetObject(page, i) else { continue }
             switch FPDFPageObj_GetType(object) {
@@ -248,17 +268,19 @@ extension PDFEngine {
                     .map { $0.0 * cosine + $0.1 * sine }
                 let (x, y) = (CGFloat(matrix.e), CGFloat(matrix.f))
                 texts.append(TextFragment(
-                    index: texts.count, text: strings[object] ?? "", size: max(abs(height), 0.1), angle: angle,
+                    index: texts.count, order: Int(i), text: strings[object] ?? "", size: max(abs(height), 0.1), angle: angle,
                     start: along.min() ?? 0, end: along.max() ?? 0, baseline: y * cosine - x * sine, bounds: toView(bounds),
                     origin: x * cosine + y * sine, scale: hypot(a, b), font: Self.traits(of: object),
                     isInvisible: FPDFTextObj_GetTextRenderMode(object) == FPDF_TEXTRENDERMODE_INVISIBLE,
                     matrix: CGAffineTransform(a: a, b: b, c: CGFloat(matrix.c), d: CGFloat(matrix.d), tx: x, ty: y), color: Self.color(of: object)))
-            case FPDF_PAGEOBJ_IMAGE: images.append(toView(Self.clipped(box(object), object)))
+            case FPDF_PAGEOBJ_IMAGE:
+                images.append(toView(Self.clipped(box(object), object)))
+                imageOrders.append(Int(i))
             case FPDF_PAGEOBJ_FORM: groups.append(toView(Self.clipped(box(object), object)))
             default: break
             }
         }
-        return (texts, images, groups)
+        return (texts, images, groups, imageOrders)
     }
 
     /// Texto de cada objeto, sin los espacios que PDFium añade por su cuenta.
@@ -305,10 +327,17 @@ extension PDFEngine {
         return result.isNull ? .zero : result
     }
 
-    /// Documento nuevo sin ese elemento, ya comprobado.
-    /// Textos invisibles que acompañan a una imagen.
+    /// Textos invisibles que acompañan a una imagen. Si la imagen se añadió después sobre otra mucho mayor, como una firma
+    /// sobre un escaneado, el texto describe la de debajo y no es suyo.
     private nonisolated func hiddenTexts(over element: PageElement, page: Int) async throws -> [Int32] {
-        try await scan(page: page).texts.filter { $0.isHidden(over: element.bounds) }.map { Int32($0.index) }
+        let seen = try await scan(page: page)
+        guard let index = element.objects.first, seen.images.indices.contains(index) else { return [] }
+        let order = seen.imageOrders[index], area = element.bounds.width * element.bounds.height
+        return seen.texts.filter { text in
+            text.isHidden(over: element.bounds) && !(text.order < order && seen.images.indices.contains { i in
+                seen.imageOrders[i] < order && seen.images[i].width * seen.images[i].height > 4 * area && text.isHidden(over: seen.images[i])
+            })
+        }.map { Int32($0.index) }
     }
 
     /// Borra el texto invisible de una imagen, que describe lo que se veía en ella.
@@ -319,6 +348,7 @@ extension PDFEngine {
         return try await deleting(texts: texts, images: [], before: before, page: page)
     }
 
+    /// Documento nuevo sin ese elemento, ya comprobado.
     public nonisolated func deleting(_ element: PageElement, page: Int) async throws -> PDFEngine {
         let before = try await elements(page: page)
         guard element.isEditable, before.items.contains(element) else { throw PDFError.edit("El elemento ya no está en la página.") }
@@ -328,6 +358,7 @@ extension PDFEngine {
         case .image:
             images = element.objects.map(Int32.init)
             texts = try await hiddenTexts(over: element, page: page)
+        case .annotation: return try await deletingAnnotation(element, page: page)
         case .group: throw PDFError.edit("El contenido agrupado no se puede editar.")
         }
         return try await deleting(texts: texts, images: images, before: before, page: page)

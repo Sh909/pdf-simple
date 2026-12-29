@@ -262,10 +262,25 @@ Límites:
 
 Límite: si una palabra compuesta se parte justo por su guion al final de la línea, se encuentra escrita sin él.
 
+### Fase 13. Anotar y firmar
+- [x] Resaltar, subrayar y tachar texto pasando el ratón o con una línea seleccionada, en cuatro colores.
+- [x] Poner, leer, cambiar y quitar notas, también las hechas con otros programas.
+- [x] Firmar con un dibujo o una foto de la firma, que se puede mover y cambiar de tamaño.
+- [x] Lo que se quita no queda en la copia.
+
+**Resultado (28-12-2026): superada.** En 33 páginas de cinco libros reales se marcó una línea y se puso una nota: la marca no alteró nada fuera de su línea y, al quitar las dos, la página volvió a ser idéntica. Cada marca tardó 2,5 s como máximo con todos los tests a la vez. Las copias se comprobaron con PDFKit.
+
+Decisiones:
+- La firma se guarda, si el usuario quiere, en `~/Library/Application Support/PDF Simple/firma.png`, legible solo por él, y se puede olvidar desde el menú.
+- Las anotaciones no llevan el nombre del usuario.
+
+Límites:
+- Las marcas no siguen al texto si después se edita, se mueve o se borra.
+- Las notas no se pueden mover: hay que quitarlas y ponerlas de nuevo.
+
 ### Siguientes fases
 Funciones habituales en los editores más conocidos (Acrobat, PDF Expert, Vista Previa, Stirling PDF) que encajan con las reglas del proyecto, por orden propuesto:
 
-- **13. Anotar y firmar:** resaltar, subrayar, notas y firma manuscrita.
 - **14. Rellenar formularios.**
 - **15. Comprimir y proteger** la copia con contraseña.
 - **16. OCR local** para los escaneados, con Vision.

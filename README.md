@@ -13,6 +13,8 @@
 - **Imágenes:** añadir, mover, cambiar de tamaño, reemplazar y borrar (PNG y JPEG).
 - **Páginas:** reordenar, girar y borrar, una o varias a la vez.
 - **Archivos:** unir varios PDF, extraer páginas y dividir un PDF en varios.
+- **Anotar:** resaltar, subrayar y tachar texto, y poner notas que otros programas también leen.
+- **Firmar** con tu firma manuscrita, dibujada o sacada de una foto.
 - **Buscar** texto en todo el documento, sin distinguir mayúsculas ni acentos.
 - **Deshacer y rehacer** todos los cambios, y uso con teclado.
 - PDF con contraseña, y avisos para los firmados y los escaneados.
@@ -51,7 +53,9 @@ El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple
 - El texto de una página escaneada es una imagen y no se puede editar (no hay OCR).
 - El contenido agrupado, como muchas fórmulas, se muestra pero no se edita.
 - Los subrayados y fondos no se mueven con el texto.
-- No rellena formularios ni firma documentos.
+- La firma es una imagen: no es una firma digital con certificado.
+- Las marcas no se mueven con el texto si después lo editas o lo mueves.
+- No rellena formularios.
 
 ## Cómo funciona
 
@@ -63,7 +67,7 @@ El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple
 
 ## English
 
-PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, reorders, rotates or deletes pages, merges, splits or extracts PDFs, and searches text. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface is in Spanish. [Download the latest release](https://github.com/Sh909/pdf-simple/releases/latest); it is not notarized, so the first time allow it in System Settings › Privacy & Security. To build it yourself, install the Command Line Tools and CMake, then run `scripts/make-app.sh`.
+PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, reorders, rotates or deletes pages, merges, splits or extracts PDFs, searches text, highlights, adds notes and places your handwritten signature. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface is in Spanish. [Download the latest release](https://github.com/Sh909/pdf-simple/releases/latest); it is not notarized, so the first time allow it in System Settings › Privacy & Security. To build it yourself, install the Command Line Tools and CMake, then run `scripts/make-app.sh`.
 
 ## Licencia
 

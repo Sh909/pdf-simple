@@ -20,18 +20,27 @@ final class ElementAccessibility: NSAccessibilityElement {
         case .text: .staticText
         case .image: .image
         case .group: .group
+        case .annotation: .staticText
         }
     }
-    override func accessibilityValue() -> Any? { if case .text(let text) = element.kind { text } else { nil } }
+    override func accessibilityValue() -> Any? { 
+        switch element.kind {
+        case .text(let text): text
+        case .annotation(let annotation): annotation.text.isEmpty ? nil : annotation.text
+        case .image, .group: nil
+        }
+    }
     override func accessibilityLabel() -> String? {
         switch element.kind {
         case .text: nil
         case .image: "Imagen"
         case .group: "Contenido agrupado"
+        case .annotation(let annotation): annotation.name
         }
     }
     override func accessibilityHelp() -> String? {
         if !element.isEditable { return "No se puede editar" }
+        if case .annotation = element.kind { return "Pulsa para seleccionarla. Suprimir la quita." }
         return element.kind == .image ? "Pulsa para seleccionarla. Las flechas la mueven." : "Pulsa para seleccionarlo. Intro lo edita y las flechas lo mueven."
     }
     override func isAccessibilitySelected() -> Bool { view?.selected == element }
@@ -59,6 +68,9 @@ final class ElementAccessibility: NSAccessibilityElement {
             return [action("Reemplazar") { view, _ in view.replaceImage() },
                     action("Ampliar") { $0.resize($1, by: 1.1) }, action("Reducir") { $0.resize($1, by: 0.9) },
                     action("Borrar") { view, _ in view.deleteSelection() }]
+        case .annotation(let annotation):
+            let remove = action("Quitar") { view, _ in view.deleteSelection() }
+            return annotation.type == .other ? [remove] : [action(annotation.type == .note ? "Editar" : "Comentar") { view, _ in view.editNote() }, remove]
         case .group: return nil
         }
     }

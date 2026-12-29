@@ -11,7 +11,9 @@ struct PageCanvas: NSViewRepresentable {
     let label: String
     let zoom: EditorModel.Zoom
     let selection: EditorModel.Selection?
-    let isPlacingText: Bool
+    let tool: EditorModel.Tool
+    let mark: Mark
+    let markColor: MarkColor
     let newTextStyle: NewText.Style
     let matches: [PageText.Match]
     let currentMatch: SearchModel.Result?
@@ -20,7 +22,8 @@ struct PageCanvas: NSViewRepresentable {
     func updateNSView(_ view: PageScrollView, context: Context) {
         view.show(document, page: page, label: label, zoom: zoom)
         view.pageView.selected = selection?.page == page ? selection?.element : nil
-        view.pageView.isPlacingText = isPlacingText
+        view.pageView.tool = tool
+        view.pageView.markStyle = (mark, markColor)
         view.pageView.editor?.apply(newTextStyle)
         view.showMatches(matches, current: currentMatch.flatMap { $0.page == page ? $0.match : nil })
     }
@@ -65,6 +68,11 @@ final class PageScrollView: NSScrollView, PageArea {
         self.zoom = zoom
         pageView.setAccessibilityLabel(label)
         self.document = document
+        pageView.findSpan = { [weak self] start, end in
+            guard let self, let document = self.document else { return nil }
+            let page = self.page
+            return try? await document.engine.span(from: start, to: end, page: page).map { ($0, page) }
+        }
         if edited { renderedScale = 0 }
         if changed || edited {
             if pageView.editor != nil { Task { await model.finishTextEditing() } }
@@ -74,6 +82,7 @@ final class PageScrollView: NSScrollView, PageArea {
             self.page = page
             renderedScale = 0
             // La miniatura sirve de vista previa mientras se dibuja la página.
+            pageView.cancelMark()
             pageView.content = document.cachedThumbnail(page).map { .image($0) } ?? .loading
             pageView.setFrameSize(document.pageSizes[page])
         }
@@ -191,15 +200,18 @@ final class PageScrollView: NSScrollView, PageArea {
 final class PageView: NSView {
     enum Content { case loading, image(CGImage), failed }
 
-    var content = Content.loading { didSet { if case .loading = content { isSharp = false }; if drag?.isApplying == true { drag = nil }; needsDisplay = true } }
+    var content = Content.loading { didSet { if case .loading = content { isSharp = false }; if drag?.isApplying == true { drag = nil }; if marking?.isApplying == true { marking = nil }; needsDisplay = true } }
     var isSharp = false
-    var isPlacingText = false {
+    var tool = EditorModel.Tool.none {
         didSet {
-            guard isPlacingText != oldValue else { return }
+            guard tool != oldValue else { return }
             hovered = nil
-            if isPlacingText { window?.makeFirstResponder(self) }
+            if tool != .none { window?.makeFirstResponder(self) }
         }
     }
+    var markStyle: (mark: Mark, color: MarkColor) = (.highlight, .yellow)
+    /// Texto entre dos puntos de la página, y la página a la que pertenece.
+    var findSpan: (CGPoint, CGPoint) async -> (TextSpan, Int)? = { _, _ in nil }
     var elements: PageElements? { didSet { hovered = nil; updateHover(); updateAccessibility() } }
     /// Resultados de la búsqueda: los recuadros de cada uno y cuál es el actual.
     var matchBoxes: [[CGRect]] = [] { didSet { if matchBoxes != oldValue { needsDisplay = true } } }
@@ -244,6 +256,7 @@ final class PageView: NSView {
             text.draw(at: NSPoint(x: (bounds.width - text.size().width) / 2, y: bounds.midY))
         }
         drawMatches()
+        drawMarking()
         if let drag, drag.hasMoved { draw(drag); return }
         if let hovered, hovered != selected { outline(hovered, isSelected: false) }
         if let selected {
@@ -266,7 +279,8 @@ final class PageView: NSView {
 
     private func outline(_ element: PageElement, isSelected: Bool) {
         let width = (isSelected ? 2 : 1) / (enclosingScrollView?.magnification ?? 1)
-        let path = NSBezierPath(rect: element.bounds.insetBy(dx: -1.5, dy: -1.5))
+        let path = NSBezierPath()
+        for area in element.areas.isEmpty ? [element.bounds] : element.areas { path.appendRect(area.insetBy(dx: -1.5, dy: -1.5)) }
         path.lineWidth = width
         let color = element.isEditable ? NSColor.controlAccentColor : .systemGray
         color.withAlphaComponent(isSelected ? 0.18 : 0.08).setFill()
@@ -274,6 +288,66 @@ final class PageView: NSView {
         if !element.isEditable { path.setLineDash([4 * width, 3 * width], count: 2, phase: 0) }
         color.setStroke()
         path.stroke()
+    }
+
+    // MARK: Marcar texto
+
+    /// Marca que se está haciendo con el ratón.
+    private struct Marking {
+        let start: CGPoint
+        var end: CGPoint
+        var boxes: [CGRect] = []
+        var isApplying = false
+    }
+    private var marking: Marking? { didSet { needsDisplay = true } }
+    private var spanTask: Task<Void, Never>?
+
+    func cancelMark() {
+        spanTask?.cancel()
+        spanTask = nil
+        marking = nil
+    }
+
+    /// Busca el texto bajo el ratón, de uno en uno: si llegan varios movimientos, solo cuenta el último.
+    private func updateMarking() {
+        guard spanTask == nil else { return }
+        spanTask = Task { [weak self] in
+            while let self, let marking = self.marking, !marking.isApplying {
+                let found = await findSpan(marking.start, marking.end)
+                guard !Task.isCancelled else { return }
+                guard self.marking?.isApplying == false else { break }
+                self.marking?.boxes = found?.0.boxes ?? []
+                if self.marking?.end == marking.end { break }
+            }
+            self?.spanTask = nil
+        }
+    }
+
+    private func finishMarking() {
+        guard var marking, !marking.isApplying else { return }
+        guard hypot(marking.end.x - marking.start.x, marking.end.y - marking.start.y) * magnification > 3 else { cancelMark(); return }
+        marking.isApplying = true
+        self.marking = marking
+        Task {
+            guard let (span, page) = await findSpan(marking.start, marking.end) else { cancelMark(); model.explainNothingToMark(); return }
+            if self.marking?.isApplying == true { self.marking?.boxes = span.boxes }
+            if await !model.addMark(span, page: page) { cancelMark() }
+        }
+    }
+
+    private func drawMarking() {
+        guard let marking, let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        context.setBlendMode(.multiply)
+        context.setFillColor(markStyle.color.cgColor(for: markStyle.mark))
+        for box in marking.boxes {
+            switch markStyle.mark {
+            case .highlight: context.fill(box)
+            case .underline: context.fill(CGRect(x: box.minX, y: box.maxY, width: box.width, height: 1))
+            case .strikeOut: context.fill(CGRect(x: box.minX, y: box.midY, width: box.width, height: 1))
+            }
+        }
+        context.restoreGState()
     }
 
     // MARK: Ratón y teclado
@@ -287,7 +361,7 @@ final class PageView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        if isPlacingText { NSCursor.iBeam.set(); return }
+        if tool != .none { (tool == .note ? NSCursor.crosshair : .iBeam).set(); return }
         let point = convert(event.locationInWindow, from: nil)
         hovered = elements?.element(at: point)
         if let selected, selected.isResizable, !model.isEditingText, let corner = corner(of: selected.bounds, at: point) { corner.cursor.set() }
@@ -297,19 +371,28 @@ final class PageView: NSView {
     override func mouseExited(with event: NSEvent) { hovered = nil; NSCursor.arrow.set() }
 
     private func updateHover() {
-        guard let window, window.isKeyWindow, !isPlacingText else { return }
+        guard let window, window.isKeyWindow, tool == .none else { return }
         let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
         if visibleRect.contains(point) { hovered = elements?.element(at: point) }
     }
 
     override func mouseDown(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil), element = elements?.element(at: point)
+        let point = convert(event.locationInWindow, from: nil)
         window?.makeFirstResponder(self)
         if model.isEditingText {
             Task { await model.finishTextEditing() }
             return
         }
-        if isPlacingText { addText(at: point); return }
+        switch tool {
+        case .text: addText(at: point); return
+        case .note: model.placeNote(at: point); return
+        case .mark:
+            // La marca anterior puede seguir aplicándose: no hay que esperarla.
+            if marking?.isApplying != false { cancelMark(); marking = Marking(start: point, end: point) }
+            return
+        case .none: break
+        }
+        let element = target(at: point, clicks: event.clickCount)
         if !model.isEditing, drag == nil {
             if let selected, selected.isResizable, let corner = corner(of: selected.bounds, at: point) {
                 drag = Drag(element: selected, corner: corner, start: point, target: selected.bounds)
@@ -323,7 +406,15 @@ final class PageView: NSView {
         model.select(element)
         if event.clickCount == 2, let element, element.isEditable, case .text = element.kind {
             beginEditing(element, at: event.locationInWindow)
+        } else if event.clickCount == 2, element?.isNote == true { model.editNote()
         } else if event.clickCount == 2, elements?.isPicture == true { model.explainPicture(asked: true) }
+    }
+
+    /// Un clic elige la marca y otro, el texto que tiene debajo. El doble clic va directo al texto.
+    private func target(at point: CGPoint, clicks: Int) -> PageElement? {
+        guard let top = elements?.element(at: point), case .annotation = top.kind, !top.isNote,
+              let below = elements?.element(at: point, below: true) else { return elements?.element(at: point) }
+        return selected == top || selected == below || clicks > 1 ? below : top
     }
 
     // MARK: Mover imágenes
@@ -331,6 +422,12 @@ final class PageView: NSView {
     private var drag: Drag? { didSet { needsDisplay = true } }
 
     override func mouseDragged(with event: NSEvent) {
+        if tool == .mark, marking?.isApplying == false {
+            marking?.end = convert(event.locationInWindow, from: nil)
+            updateMarking()
+            autoscroll(with: event)
+            return
+        }
         guard var drag, !drag.isApplying else { return }
         let point = convert(event.locationInWindow, from: nil)
         // Un temblor al hacer clic no mueve la imagen.
@@ -343,6 +440,7 @@ final class PageView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if marking?.isApplying == false { finishMarking(); return }
         guard let drag, !drag.isApplying else { return }
         apply(drag)
     }
@@ -388,6 +486,7 @@ final class PageView: NSView {
         scrollToVisible(element.bounds.insetBy(dx: -20, dy: -20))
     }
     func deleteSelection() { Task { await model.deleteSelection() } }
+    func editNote() { model.editNote() }
     func replaceImage() { Task { await model.chooseImageAndReplace() } }
     func resize(_ element: PageElement, by factor: CGFloat) {
         guard let selection = model.selection else { return }
@@ -488,11 +587,13 @@ final class PageView: NSView {
     }
 
     override func keyDown(with event: NSEvent) {
-        if isPlacingText {
-            // Con el teclado, el texto nuevo va al centro de lo que se ve.
+        if tool != .none {
+            // Con el teclado, lo nuevo va al centro de lo que se ve.
+            let center = CGPoint(x: visibleRect.midX, y: visibleRect.midY)
             switch event.keyCode {
-            case 36: addText(at: CGPoint(x: visibleRect.midX, y: visibleRect.midY))
-            case 53: model.cancelPlacingText()
+            case 36 where tool == .text: addText(at: center)
+            case 36 where tool == .note: model.placeNote(at: center)
+            case 53: cancelMark(); model.cancelTool()
             default: super.keyDown(with: event)
             }
             return
@@ -509,6 +610,7 @@ final class PageView: NSView {
         case .delete?, .deleteForward?, .backspace?: Task { await model.deleteSelection() }
         default:
             if event.keyCode == 36, let selected, selected.isEditable, case .text = selected.kind { beginEditing(selected) }
+            else if event.keyCode == 36, selected?.isNote == true { model.editNote() }
             else if event.keyCode == 53 { if let drag { if !drag.isApplying { nudgeTask?.cancel(); self.drag = nil } } else { model.select(nil) } } else { super.keyDown(with: event) }
         }
     }
@@ -526,7 +628,12 @@ private final class CenteringClipView: NSClipView {
 }
 
 private extension PageElement {
-    var isMovable: Bool { kind != .group && isEditable }
+    var isMovable: Bool {
+        switch kind {
+        case .text, .image: isEditable
+        case .group, .annotation: false
+        }
+    }
     var isResizable: Bool { kind == .image && isEditable }
 }
 private extension CGRect {

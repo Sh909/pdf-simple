@@ -16,6 +16,8 @@ struct MainView: View {
                     RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: 4).allowsHitTesting(false)
                 }
             }
+            .sheet(item: $model.noteRequest) { NoteSheet(model: model, request: $0) }
+            .sheet(isPresented: $model.isCreatingSignature) { SignatureSheet(model: model) }
             .dropDestination(for: URL.self) { urls, _ in
                 guard let url = urls.first else { return false }
                 // Varios PDF a la vez se unen.
@@ -73,7 +75,7 @@ struct MainView: View {
             } detail: {
                 PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
                            label: "Página \(model.currentPage + 1) de \(model.pageCount)", zoom: model.zoom, selection: model.selection,
-                           isPlacingText: model.isPlacingText, newTextStyle: model.newTextStyle,
+                           tool: model.tool, mark: model.mark, markColor: model.markColor, newTextStyle: model.newTextStyle,
                            matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
                     .overlay(alignment: .bottom) {
                         VStack(spacing: 0) {
@@ -109,14 +111,21 @@ struct MainView: View {
     }
 
     @ViewBuilder private var formatBar: some View {
-        if let format = model.textFormat { TextStyleBar(model: model, format: format) }
+        if model.tool == .mark { MarkBar(model: model) }
+        else if let format = model.textFormat { TextStyleBar(model: model, format: format) }
     }
 
     private var noticeText: String? {
-        model.isPlacingText ? "Haz clic donde quieras escribir. Esc para cancelar." : model.selectionNotice ?? model.hint
+        switch model.tool {
+        case .text: "Haz clic donde quieras escribir. Esc para cancelar."
+        case .note: "Haz clic donde quieras poner la nota. Esc para cancelar."
+        case .mark: model.hint ?? "Pasa el ratón por el texto manteniendo pulsado. Esc para terminar."
+        case .none: model.selectionNotice ?? model.hint
+        }
     }
 
     @ViewBuilder private var notice: some View {
+        if let element = model.selection?.element, case .annotation(let annotation) = element.kind { AnnotationBar(model: model, annotation: annotation) }
         if let text = noticeText {
             Label(text, systemImage: model.selectionNotice == nil ? "info.circle" : "lock").padding(.horizontal, 14).padding(.vertical, 8)
                 .background(.regularMaterial, in: Capsule()).padding(.bottom, 16)
@@ -150,9 +159,11 @@ struct MainView: View {
                 Button("Añadir imagen", systemImage: "photo.badge.plus") { Task { await model.chooseImageAndAdd() } }
                     .disabled(!model.canAdd)
                     .help("Añadir una imagen PNG o JPEG a la página")
+                Menu("Anotar y firmar", systemImage: "highlighter") { AnnotationCommands(model: model) }
+                    .help("Resaltar, subrayar, poner notas y firmar")
                 Button("Borrar selección", systemImage: "eraser") { Task { await model.deleteSelection() } }
                     .disabled(!model.canDeleteSelection)
-                    .help("Borrar el texto o la imagen seleccionados")
+                    .help("Borrar lo seleccionado")
                 Button("Reemplazar imagen", systemImage: "photo.badge.arrow.down") { Task { await model.chooseImageAndReplace() } }
                     .disabled(!model.canReplaceImage)
                     .help("Cambiar la imagen seleccionada por un PNG o un JPEG")

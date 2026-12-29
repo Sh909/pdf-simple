@@ -108,6 +108,13 @@ public struct NewImage: Sendable {
         return CGRect(x: min(max(center.x - w / 2, 0), max(0, page.width - w)), y: min(max(center.y - h / 2, 0), max(0, page.height - h)), width: w, height: h)
     }
 
+    /// Sitio para una firma: 150 puntos de ancho como mucho, centrada en un punto.
+    public func signatureBox(around center: CGPoint, page: CGSize) -> CGRect {
+        let scale = min(150, page.width / 2) / size.width, low = min(scale, 90 / size.height)
+        let w = max(8, size.width * low), h = max(8, size.height * low)
+        return CGRect(x: min(max(center.x - w / 2, 0), max(0, page.width - w)), y: min(max(center.y - h / 2, 0), max(0, page.height - h)), width: w, height: h)
+    }
+
     /// Mayor rectángulo con la proporción de la imagen que cabe centrado en otro.
     func fitted(in box: CGRect) -> CGRect {
         let scale = min(box.width / size.width, box.height / size.height), fit = CGSize(width: size.width * scale, height: size.height * scale)

@@ -58,7 +58,7 @@ extension PDFEngine {
         return try await rewriting(line, copies, change, before: before, page: page, fonts: fonts)
     }
 
-    typealias Scan = (texts: [TextFragment], images: [CGRect], groups: [CGRect])
+    typealias Scan = (texts: [TextFragment], images: [CGRect], groups: [CGRect], imageOrders: [Int])
 
     /// Reescribe parte de una línea. Con `forced`, siempre en esa fuente; si no, en la original siempre que se pueda.
     nonisolated func rewriting(_ line: [TextFragment], _ copies: [(fragment: TextFragment, of: Int)], _ change: LineChange, before: Scan, page: Int,

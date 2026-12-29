@@ -130,7 +130,25 @@ enum TextEntry {
     /// Lo que se escribe es un texto nuevo.
     private(set) var isAddingText = false
     /// El próximo clic en la página coloca un texto nuevo.
-    private(set) var isPlacingText = false
+    var isPlacingText: Bool { tool == .text }
+    /// Qué hace el ratón sobre la página, además de seleccionar.
+    enum Tool { case none, text, mark, note }
+    private(set) var tool = Tool.none
+    /// Marca y color que se usan al resaltar.
+    var mark = Mark.highlight
+    var markColor = MarkColor.yellow
+    /// Nota que se está escribiendo.
+    struct NoteRequest: Identifiable {
+        enum Target { case new(CGPoint), existing(PageElement) }
+        let id = UUID()
+        let page: Int
+        let target: Target
+        let text: String
+    }
+    var noteRequest: NoteRequest?
+    var isCreatingSignature = false
+    private(set) var hasSignature: Bool
+    @ObservationIgnored private let signatures: SignatureStore
     /// Letra del texto nuevo. Sigue a la línea más cercana hasta que el usuario elige otra.
     private(set) var newTextStyle = NewText.Style()
     @ObservationIgnored private var hasChosenStyle = false
@@ -185,8 +203,10 @@ enum TextEntry {
     var canGoBack: Bool { currentPage > 0 }
     var canGoForward: Bool { currentPage + 1 < pageCount }
 
-    init(fonts: FontLibrary = .bundled) {
+    init(fonts: FontLibrary = .bundled, signatures: SignatureStore = .standard) {
         self.fonts = fonts
+        self.signatures = signatures
+        hasSignature = signatures.exists
         search.showPage = { [weak self] in self?.goToPage($0) }
         search.visiblePage = { [weak self] in self?.currentPage ?? 0 }
     }
@@ -194,7 +214,7 @@ enum TextEntry {
     func startSearch() async {
         await finishTextEditing()
         guard document != nil else { return }
-        isPlacingText = false
+        tool = .none
         search.open()
     }
 
@@ -248,7 +268,7 @@ enum TextEntry {
             selectedPages = Set(opened.pages.prefix(1))
             openNotice = Self.notice(for: engine)
             hasExplainedPictures = false
-            isPlacingText = false
+            tool = .none
             hasChosenStyle = false
             newTextStyle = NewText.Style()
             hint = nil
@@ -304,7 +324,7 @@ enum TextEntry {
         redoStack = []
         savedID = 0
         currentPage = 0
-        isPlacingText = false
+        tool = .none
         isLoading = false
     }
 
@@ -488,7 +508,7 @@ enum TextEntry {
 
     /// Espera a que el usuario elija dónde escribir. Repetirlo lo cancela.
     func startPlacingText() async {
-        if isPlacingText { isPlacingText = false; return }
+        if isPlacingText { tool = .none; return }
         await finishTextEditing()
         guard canAdd, let document, pages.indices.contains(currentPage) else { return }
         let page = pages[currentPage], found = try? await document.elements(page)
@@ -499,15 +519,15 @@ enum TextEntry {
             return
         }
         select(nil)
-        isPlacingText = true
+        tool = .text
     }
 
-    func cancelPlacingText() { isPlacingText = false }
+    func cancelTool() { tool = .none }
 
     /// El usuario ha elegido el sitio. Devuelve la página, o nil si no se puede escribir ahora.
     func placeText(at point: CGPoint, in elements: PageElements?) -> Int? {
         guard isPlacingText, canAdd, pages.indices.contains(currentPage) else { return nil }
-        isPlacingText = false
+        tool = .none
         updateBarPlace(point.y)
         if !hasChosenStyle {
             let lines = (elements?.items ?? []).filter { if case .text = $0.kind { $0.bounds.width > $0.bounds.height } else { false } }
@@ -537,15 +557,19 @@ enum TextEntry {
 
     /// Añade un PNG o un JPEG en el centro de lo que se ve y lo deja seleccionado para ajustarlo.
     @discardableResult func addImage(from url: URL) async -> Bool {
+        await addImage({ try await Self.readImage(url) }) { $0.initialBox(around: $1, page: $2) }
+    }
+
+    private func addImage(_ read: @escaping () async throws -> NewImage, box: @escaping (NewImage, CGPoint, CGSize) -> CGRect) async -> Bool {
         await finishTextEditing()
         guard canAdd, let document, pages.indices.contains(currentPage) else { return false }
-        isPlacingText = false
+        tool = .none
         let page = pages[currentPage], size = document.pageSizes[page]
         let visible = (pageArea?.visiblePage ?? .null).intersection(CGRect(origin: .zero, size: size))
         let center = visible.isEmpty ? CGPoint(x: size.width / 2, y: size.height / 2) : CGPoint(x: visible.midX, y: visible.midY)
         return await editAndSelect(page: page, failure: "No se ha podido añadir la imagen", reason: Self.cannotAdd, { engine in
-            let image = try await Self.readImage(url)
-            return (try await engine.addingImage(image, page: page, in: image.initialBox(around: center, page: size)), nil)
+            let image = try await read()
+            return (try await engine.addingImage(image, page: page, in: box(image, center, size)), nil)
         }) { $0.lastImage }
     }
 
@@ -554,6 +578,97 @@ enum TextEntry {
             guard let data = try? Data(contentsOf: url) else { throw PDFError.unreadableImage }
             return try NewImage(data: data)
         }.value
+    }
+
+    // MARK: Anotar
+
+    private static let cannotAnnotate = "Este PDF no permite añadir anotaciones con seguridad. El documento no ha cambiado."
+
+    /// Marca la línea seleccionada o, si no hay ninguna, espera a que el usuario pase el ratón por el texto.
+    func startMarking(_ mark: Mark? = nil) async {
+        await finishTextEditing()
+        guard canAdd, let document else { return }
+        if let mark { self.mark = mark }
+        if let selection, case .text = selection.element.kind {
+            guard let span = try? await document.engine.span(of: selection.element, page: selection.page), document === self.document else { return }
+            await addMark(span, page: selection.page)
+            return
+        }
+        select(nil)
+        tool = .mark
+    }
+
+    /// Devuelve si se ha podido. Se puede marcar otro texto antes de que termine la marca anterior.
+    @discardableResult func addMark(_ span: TextSpan, page: Int) async -> Bool {
+        let file = document?.fileID, mark = mark, color = markColor
+        while isEditing { try? await Task.sleep(for: .milliseconds(20)) }
+        guard let file, document?.fileID == file, pages.contains(page) else { return false }
+        let before = revision?.id
+        await edit(page: page, failure: "No se ha podido marcar el texto", reason: Self.cannotAnnotate) { engine in
+            (try await engine.marking(span, as: mark, color: color, page: page), nil)
+        }
+        return revision?.id != before
+    }
+
+    func explainNothingToMark() { showHint("Aquí no hay texto que marcar.") }
+
+    func startPlacingNote() async {
+        await finishTextEditing()
+        guard canAdd else { return }
+        select(nil)
+        tool = tool == .note ? .none : .note
+    }
+
+    func placeNote(at point: CGPoint) {
+        guard tool == .note, canAdd, pages.indices.contains(currentPage) else { return }
+        tool = .none
+        noteRequest = NoteRequest(page: pages[currentPage], target: .new(point), text: "")
+    }
+
+    /// Abre la nota seleccionada, o el comentario de la marca.
+    func editNote() {
+        guard canDeleteSelection, let selection, case .annotation(let annotation) = selection.element.kind, annotation.type != .other else { return }
+        noteRequest = NoteRequest(page: selection.page, target: .existing(selection.element), text: annotation.text)
+    }
+
+    /// Recibe la petición porque la hoja la borra al cerrarse.
+    func saveNote(_ text: String, for request: NoteRequest) async {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text != request.text, !isEditing, pages.contains(request.page) else { return }
+        switch request.target {
+        case .new(let point):
+            _ = await editAndSelect(page: request.page, failure: "No se ha podido añadir la nota", reason: Self.cannotAnnotate, {
+                (try await $0.addingNote(text, at: point, page: request.page), nil)
+            }) { $0.lastAnnotation }
+        case .existing(let element):
+            _ = await editAndSelect(page: request.page, failure: "No se ha podido cambiar la nota", reason: Self.cannotAnnotate, {
+                (try await $0.changingText(of: element, page: request.page, to: text), nil)
+            }) { found in found.items.first { $0.id == element.id } }
+        }
+    }
+
+    // MARK: Firmar
+
+    /// Pone la firma guardada en la página; si no hay, abre la ventana para crearla.
+    func sign() async {
+        await finishTextEditing()
+        guard canAdd else { return }
+        tool = .none
+        guard let saved = signatures.load() else { hasSignature = false; isCreatingSignature = true; return }
+        await addSignature(saved)
+    }
+
+    /// `png`: la firma sobre fondo transparente.
+    @discardableResult func addSignature(_ png: Data, saving: Bool = false) async -> Bool {
+        if saving {
+            do { try signatures.save(png); hasSignature = true } catch { showHint("No se ha podido guardar la firma para la próxima vez.") }
+        }
+        return await addImage({ try NewImage(data: png) }) { $0.signatureBox(around: $1, page: $2) }
+    }
+
+    func forgetSignature() {
+        signatures.delete()
+        hasSignature = signatures.exists
     }
 
     // MARK: Escribir texto
