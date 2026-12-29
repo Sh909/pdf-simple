@@ -60,7 +60,7 @@ extension PDFEngine {
                 return letters.boxes(of: range, in: text).map { part in
                     // Una columna de letras derechas va en perpendicular a ellas.
                     let box = toView(part.box, page: loaded, index: page), isVertical = part.down.map { PageLetters.isTall($0, pageTurns: pageTurns) } ?? ((turns + pageTurns) % 2 != 0)
-                    if part.down != nil {
+                    if let down = part.down {
                         // En una columna justificada los huecos de las letras se solapan: cuenta el centro de cada una.
                         let size = isVertical ? box.width : box.height
                         var core = isVertical ? box.insetBy(dx: 0.25 * size, dy: 0.4 * size) : box.insetBy(dx: 0.4 * size, dy: 0.25 * size)
@@ -71,7 +71,13 @@ extension PDFEngine {
                             guard box.contains(middle) else { continue }
                             core = core.union(isVertical ? CGRect(x: core.minX, y: middle.y, width: core.width, height: 0) : CGRect(x: middle.x, y: core.minY, width: 0, height: core.height))
                         }
-                        return (box.insetBy(dx: -0.3, dy: -0.3), core)
+                        var cover = box.insetBy(dx: -0.3, dy: -0.3)
+                        // En un escaneado, la lectura pequeña (furigana) es parte de la imagen: el recuadro cubre también su sitio, a la derecha.
+                        if range.map(letters.source).contains(where: { $0 >= 0 && FPDFText_GetTextObject(text, $0).map { FPDFTextObj_GetTextRenderMode($0) == FPDF_TEXTRENDERMODE_INVISIBLE } == true }) {
+                            let width = 0.5 * min(part.box.width, part.box.height), length = hypot(down.dx, down.dy)
+                            if length > 0 { cover = cover.union(toView(part.box.offsetBy(dx: -down.dy / length * width, dy: down.dx / length * width), page: loaded, index: page)) }
+                        }
+                        return (cover, core)
                     }
                     let core = isVertical ? box.insetBy(dx: 0.25 * box.width, dy: 0) : box.insetBy(dx: 0, dy: 0.25 * box.height)
                     // Un guion es muy bajo: el recuadro tiene al menos un par de puntos.

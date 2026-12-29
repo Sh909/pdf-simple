@@ -507,7 +507,8 @@ Límites:
 - [x] Buscar una frase aunque siga en otra columna, y marcar o censurar por columnas.
 - [x] Probarlo con documentos de verdad: un libro de Sōseki de Aozora Bunko (19 páginas) y una muestra de LaTeX (14). Corregido lo que enseñaron.
 - [x] Al censurar una palabra, quitar también su lectura pequeña (furigana).
-- [ ] Probarlo con un documento de InDesign y con una página escaneada en vertical.
+- [x] Probarlo con documentos de InDesign (tres boletines municipales) y con páginas escaneadas en vertical. Corregido lo que enseñaron.
+- [x] Reconocer el texto vertical de los escaneados, desde macOS 26 e iOS 26.
 
 Decisiones:
 - Una letra es de una columna si su fuente escribe hacia abajo o si está justo debajo de la anterior en el orden del dibujo (`PageLetters`). Una tabla, con más separación, no cuenta.
@@ -518,13 +519,20 @@ Decisiones:
 - Una fuente con «@» en el nombre trae las letras ya giradas: su línea, aunque esté tumbada, es una columna.
 - En una página con columnas, el orden de lectura es el de `PageLetters.order`, no el de PDFium: sirve para buscar, copiar, marcar y censurar. Las lecturas pequeñas van al final.
 - Si el documento se lee de derecha a izquierda, PDFium invierte los trozos de cada línea y cambia algunos corchetes por su pareja. `PageLetters` lo deshace.
+- Un título puede estar dibujado dos veces, contorno y relleno, y PDFium da la segunda copia sin letras. `completeColumns` la une a su columna para que se cambie o se borre con ella.
+- Al comprobar una edición, los demás textos pueden variar 0,05 puntos: los programas redondean sus medidas.
+- El lector de texto de siempre no ve las columnas. Las lee `RecognizeDocumentsRequest`, cuya confianza va en otra escala: una línea perfecta puede quedarse en 0,13.
+- Al censurar una columna de un escaneado, el recuadro cubre media letra más a la derecha, porque ahí está la lectura pequeña y es parte de la imagen.
 
 Límites:
 - Al editar una columna se escribe en un campo horizontal.
 - Una frase larga no pasa a la columna siguiente: la columna crece hacia abajo.
 - Las lecturas pequeñas al lado (furigana) son columnas aparte y no se mueven con su texto.
 - Si una columna crece hasta tocar la de debajo, en una página a dos alturas, el cambio se rechaza.
-- El texto de imágenes escaneadas en vertical no se ha probado.
+- Antes de macOS 26 e iOS 26, las columnas de un escaneado no se reconocen.
+- En libros antiguos (probado con uno de 1893) el reconocimiento se equivoca mucho.
+- En un escaneado en horizontal, la lectura pequeña que va encima no se censura con su palabra: hay que censurar la zona.
+- Si toda la página está metida en un grupo (formulario XObject), su texto no se puede editar. Pasa en algún documento de InDesign.
 
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.

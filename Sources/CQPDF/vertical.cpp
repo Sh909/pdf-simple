@@ -149,7 +149,11 @@ struct Writer {
         for (size_t i = 0; i < count;) {
             size_t end = i; while (end < count && kinds[end] == kinds[i]) ++end;
             std::vector<uint32_t> part(text + i, text + end), codes; int kind = kinds[i]; i = end;
-            if (kind == cq_gap) { length += 0.33 * place.em * double(part.size()); continue; }
+            if (kind == cq_gap) {
+                // Entre dos letras japonesas, un hueco más pequeño no se vería como un espacio.
+                size_t start = end - part.size(); bool isWide = start > 0 && end < count && kinds[start - 1] == cq_upright && kinds[end] == cq_upright;
+                length += (isWide ? 0.7 : 0.33) * place.em * double(part.size()); continue;
+            }
             Content::Metrics const *m = nullptr; bool own = find(part, kind == cq_upright, codes, m), cid = true; std::string key = original;
             std::vector<double> widths;
             if (own) { cid = m->cid; for (auto k : codes) widths.push_back((m->vertical ? 1000 : m->width(k)) / 1000); }

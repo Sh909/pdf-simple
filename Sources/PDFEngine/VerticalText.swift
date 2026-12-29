@@ -314,6 +314,12 @@ struct PageLetters {
 }
 
 extension TextFragment {
+    /// El mismo texto en el mismo sitio. PDFium redondea, y puede variar una centésima de punto.
+    func isSame(as other: TextFragment) -> Bool {
+        text == other.text && abs(bounds.minX - other.bounds.minX) < 0.05 && abs(bounds.minY - other.bounds.minY) < 0.05
+            && abs(bounds.maxX - other.bounds.maxX) < 0.05 && abs(bounds.maxY - other.bounds.maxY) < 0.05
+    }
+
     /// Lo coloca en una columna: se lee hacia abajo y `baseline` es su centro.
     mutating func standUp(top: CGPoint, height: CGFloat) {
         angle = atan2(sin(angle - .pi / 2), cos(angle - .pi / 2))
@@ -364,6 +370,17 @@ extension TextFragment {
         // Hay programas que dibujan los números aparte, después de todo lo demás.
         for k in all.indices where !all[k].isVertical && all[k].hangs == nil && !all[k].text.isEmpty && all[k].text.count <= 3 && all[k].text.allSatisfy(\.isNumber) {
             if let j = all.indices.first(where: { all[$0].isVertical && isNear(all[k].angle - .pi / 2, all[$0].angle) && isInside(k, $0) }) { _ = join(k, j, isAfter: all[j].start < -(all[k].baseline + 0.88 * all[k].size)) }
+        }
+        // La copia de un texto dibujado dos veces, como contorno y relleno, llega sin letras: va en la misma columna.
+        for k in all.indices where all[k].text.isEmpty && !all[k].isVertical && !all[k].bounds.isEmpty {
+            func isCopy(of f: TextFragment) -> Bool {
+                let margin = 0.25 * f.size, a = all[k].bounds, b = f.bounds
+                return f.isVertical && !f.text.isEmpty && abs(all[k].size - f.size) < 0.05 * f.size && abs(a.minX - b.minX) < margin && abs(a.minY - b.minY) < margin
+                    && abs(a.maxX - b.maxX) < margin && abs(a.maxY - b.maxY) < margin
+            }
+            guard let one = all.first(where: { isCopy(of: $0) }) else { continue }
+            (all[k].angle, all[k].start, all[k].end, all[k].baseline) = (one.angle, one.start, one.end, one.baseline)
+            (all[k].lastStart, all[k].pitch, all[k].isVertical) = (one.lastStart, one.pitch, true)
         }
         // Algunas fuentes traen las letras latinas ya tumbadas. Se nota en que van más juntas que las derechas.
         func isLatin(_ f: TextFragment) -> Bool { f.isVertical && f.hangs == nil && f.text.count == 1 }
@@ -432,7 +449,7 @@ extension PDFEngine {
             guard result.pageSizes == pageSizes, after.images == before.images,
                   // Lo demás sigue igual y en el mismo orden.
                   others.allSatisfy({ old in
-                      guard let i = next.firstIndex(where: { $0.text == old.text && $0.bounds == old.bounds }) else { return false }
+                      guard let i = next.firstIndex(where: { $0.isSame(as: old) }) else { return false }
                       next = next[(i + 1)...]
                       return true
                   }),
@@ -468,12 +485,12 @@ extension PDFEngine {
         // Lo que va a ocupar, para que no se salga por abajo.
         let widths = Dictionary(uniqueKeysWithValues: zip(font.unicodes, font.widths))
         var length: CGFloat = 0, previous: UInt8?
-        for (unicode, kind) in zip(unicodes, kinds) {
+        for (i, (unicode, kind)) in zip(unicodes, kinds).enumerated() {
             switch Int(kind) {
             case cq_upright, cq_stacked: length += 1
             case cq_sideways: length += CGFloat(widths[unicode] ?? 0) / 1000
             case cq_combined: length += previous == kind ? 0 : 1
-            default: length += 0.33
+            default: length += i > 0 && i + 1 < kinds.count && kinds[i - 1] == UInt8(cq_upright) && kinds[i + 1] == UInt8(cq_upright) ? 0.7 : 0.33
             }
             previous = kind
         }
@@ -492,7 +509,7 @@ extension PDFEngine {
         let result = try await PDFEngine(data: data, password: password), after = try await result.scan(page: page), added = after.texts.dropFirst(before.texts.count)
         let area = CGRect(x: top.x - half, y: top.y, width: style.size, height: length).insetBy(dx: -half, dy: -half)
         guard result.pageSizes == pageSizes, after.images == before.images, !added.isEmpty,
-              zip(after.texts, before.texts).allSatisfy({ $0.text == $1.text && $0.bounds == $1.bounds }), added.allSatisfy({ area.contains($0.bounds) }),
+              zip(after.texts, before.texts).allSatisfy({ $0.isSame(as: $1) }), added.allSatisfy({ area.contains($0.bounds) }),
               added.map(\.text).joined().filter({ !$0.isWhitespace }) == text.filter({ !$0.isWhitespace })
         else { throw PDFError.edit("El resultado no ha superado la comprobación.") }
         return (result, length <= frame.height)

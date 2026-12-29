@@ -124,6 +124,42 @@ private func recognize(_ engine: PDFEngine, _ pages: [Int]? = nil) async throws 
         #expect(text == "漢字😀ж" && PDFDocument(data: out)?.string?.contains("漢字") == true)
     }
 
+    /// Las columnas de un escaneado, que el lector de siempre no ve. Se escriben como columnas: se buscan, se marcan y se censuran como las demás.
+    @Test(arguments: [0, 1]) func placesColumns(turns: Int) async throws {
+        func column(_ text: String, _ x: CGFloat) -> RecognizedWord {
+            RecognizedWord(text: text, start: CGPoint(x: x, y: 30), end: CGPoint(x: x, y: 30 + 20 * CGFloat(text.count)), height: 20, isFollowed: false, isVertical: true)
+        }
+        var engine = try await PDFEngine(data: scanPDF([scanned([])]))
+        if turns == 1 { engine = try await engine.rotating(pages: [0], clockwise: true) }
+        let across = RecognizedWord(text: "título", start: CGPoint(x: 20, y: 20), end: CGPoint(x: 80, y: 20), height: 12, isFollowed: false)
+        let done = try await engine.addingHidden([0: [across, column("吾輩は猫である", 180), column("名前はまだ無い", 150)]], fonts: testFonts), looks = try await same(engine, 0, done, 0)
+        let plain = try await done.plainText(page: 0)
+        #expect(looks && plain == "título\n吾輩は猫である\n名前はまだ無い", "\(plain)")
+        let text = try await done.text(page: 0), match = try #require(text.matches(of: "である名前").first), boxes = try await done.boxes(of: [match], page: 0)[0]
+        #expect(boxes.count == 2 && boxes[0].insetBy(dx: -1, dy: -1).contains(CGRect(x: 181, y: 111, width: 18, height: 58)) && boxes[1].insetBy(dx: -1, dy: -1).contains(CGRect(x: 151, y: 31, width: 18, height: 38)), "\(boxes)")
+        let redacted = try await done.redacting(.text(TextSpan(ranges: [match], boxes: boxes)), page: 0).engine
+        let left = try await redacted.plainText(page: 0).filter { !$0.isWhitespace }, kinds = try await done.elements(page: 0).items.map(\.kind)
+        // La lectura pequeña que hubiera junto a las letras, a su derecha, tampoco se ve; la columna de al lado, sí.
+        let image = try await redacted.render(page: 0, scale: 1).image
+        #expect(pixel(image, 208, 140)[0] < 10 && pixel(image, 178, 50)[0] < 10 && pixel(image, 216, 140)[0] > 200 && pixel(image, 208, 60)[0] > 200)
+        #expect(left == "título吾輩は猫はまだ無い" && kinds == [.image], "\(left) \(kinds)")
+    }
+
+    @Test func readsScannedColumns() async throws {
+        guard #available(macOS 26, iOS 26, *) else { return }
+        let size = CGSize(width: 1240, height: 1240), context = CGContext(data: nil, width: 1240, height: 1240, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.setFillColor(.white)
+        context.fill(CGRect(origin: .zero, size: size))
+        let text = NSAttributedString(string: "今日は朝から雨が降っていた。\n明日は友だちと東京へ行く。\n新しい本を三冊買いました。", attributes: [
+            .init(kCTFontAttributeName as String): CTFontCreateWithName("HiraMinProN-W3" as CFString, 60, nil), .init(kCTVerticalFormsAttributeName as String): true])
+        let path = CGPath(rect: CGRect(x: 300, y: 120, width: 640, height: 1000), transform: nil), attributes = [kCTFrameProgressionAttributeName: CTFrameProgression.rightToLeft.rawValue] as CFDictionary
+        CTFrameDraw(CTFramesetterCreateFrame(CTFramesetterCreateWithAttributedString(text), CFRange(), path, attributes), context)
+        let engine = try await PDFEngine(data: scanPDF([context.makeImage()!])), done = try await recognize(engine), read = try await done.engine.plainText(page: 0), looks = try await same(engine, 0, done.engine, 0)
+        #expect(looks && read.contains("友だちと東京へ行く"), "\(read)")
+        let found = try await done.engine.text(page: 0), box = try #require(try await done.engine.boxes(of: found.matches(of: "東京へ"), page: 0).first?.first)
+        #expect(box.height > 2 * box.width, "\(box)")
+    }
+
     @Test func canBeCancelled() async throws {
         let engine = try await PDFEngine(data: scanPDF(Array(repeating: scanned(sentences), count: 12)))
         let task = Task { try await recognize(engine) }

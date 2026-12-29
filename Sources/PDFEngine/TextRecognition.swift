@@ -12,11 +12,17 @@ struct RecognizedWord: Sendable, Equatable {
     let height: CGFloat
     /// Detrás viene otra palabra de la misma línea.
     let isFollowed: Bool
+    /// Una columna japonesa o china: va de `start` a `end`, hacia abajo, con las letras derechas.
+    var isVertical = false
 
     var width: CGFloat { hypot(end.x - start.x, end.y - start.y) }
     var center: CGPoint {
         let k = height / 2 / max(width, 0.01)
         return CGPoint(x: (start.x + end.x) / 2 + (end.y - start.y) * k, y: (start.y + end.y) / 2 - (end.x - start.x) * k)
+    }
+    func covers(_ point: CGPoint) -> Bool {
+        let x = CGVector(dx: (end.x - start.x) / max(width, 0.01), dy: (end.y - start.y) / max(width, 0.01)), dx = point.x - start.x, dy = point.y - start.y
+        return (0...width).contains(dx * x.dx + dy * x.dy) && (0...height).contains(dx * x.dy - dy * x.dx)
     }
 }
 
@@ -63,6 +69,28 @@ enum TextRecognizer {
                 return reply
             }
             waiting?.resume(with: new)
+        }
+    }
+
+    /// Columnas de texto japonés o chino. El lector de siempre no ve el texto vertical; el de documentos, sí, desde macOS 26 e iOS 26.
+    @available(macOS 26, iOS 26, *)
+    static func columns(in image: RenderedPage, size: CGSize) async throws -> [RecognizedWord] {
+        var request = RecognizeDocumentsRequest(), languages: [Locale.Language] = []
+        for name in Locale.preferredLanguages + ["ja-JP"] where ["ja", "zh"].contains(name.prefix(2)) { languages.append(Locale.Language(identifier: name)) }
+        request.textRecognitionOptions.recognitionLanguages = languages
+        return try await request.perform(on: image.image).flatMap(\.document.text.lines).compactMap { line in
+            let text = line.transcript.filter { !$0.isWhitespace }.precomposedStringWithCanonicalMapping
+            // Su confianza va en otra escala: una columna sin errores ronda 0,2.
+            guard line.textDirection == .topToBottom, line.confidence >= 0.05, !text.isEmpty, text.contains(where: { Script.isIdeographic($0) }) else { return nil }
+            let corners = [line.topLeft, line.topRight, line.bottomLeft, line.bottomRight].map { CGPoint(x: $0.x * size.width, y: (1 - $0.y) * size.height) }.sorted { $0.y < $1.y }
+            func middle(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+            let top = middle(corners[0], corners[1]), bottom = middle(corners[2], corners[3]), length = hypot(bottom.x - top.x, bottom.y - top.y)
+            let width = min(hypot(corners[0].x - corners[1].x, corners[0].y - corners[1].y), 1.2 * length / CGFloat(text.count))
+            guard length > 0.5, width > 0.5 else { return nil }
+            // El borde de la izquierda, que es la base de las letras tumbadas.
+            let left = CGVector(dx: -(bottom.y - top.y) / length * width / 2, dy: (bottom.x - top.x) / length * width / 2)
+            return RecognizedWord(text: text, start: CGPoint(x: top.x + left.dx, y: top.y + left.dy), end: CGPoint(x: bottom.x + left.dx, y: bottom.y + left.dy),
+                                  height: width, isFollowed: false, isVertical: true)
         }
     }
 
@@ -140,7 +168,15 @@ extension PDFEngine {
                     let image = try await render(page: page, scale: 300 / 72)
                     try Task.checkCancellation()
                     let frame = CGRect(origin: .zero, size: pageSizes[page])
-                    let found = try await TextRecognizer.words(in: image, size: pageSizes[page]).filter { word in
+                    var words = try await TextRecognizer.words(in: image, size: pageSizes[page])
+                    // Una página llena de letras latinas no tiene columnas que buscar.
+                    let isLatin = words.reduce(0) { $0 + $1.text.count } > 200 && !words.contains { $0.text.contains { Script.isIdeographic($0) } }
+                    if #available(macOS 26, iOS 26, *), !isLatin {
+                        let columns = (try? await TextRecognizer.columns(in: image, size: pageSizes[page])) ?? []
+                        try Task.checkCancellation()
+                        words = words.filter { word in !columns.contains { $0.covers(word.center) } } + columns
+                    }
+                    let found = words.filter { word in
                         // Solo lo que está en una imagen y no es ya texto.
                         frame.contains(word.center) && areas.contains { $0.contains(word.center) } && !texts.contains { $0.insetBy(dx: -1, dy: -1).contains(word.center) }
                     }
@@ -162,6 +198,12 @@ extension PDFEngine {
     }
 
     nonisolated func addingHidden(_ words: [Int: [RecognizedWord]], fonts: FontLibrary) async throws -> PDFEngine {
+        // Las columnas llevan otra fuente: con «@», que es como se reconocen (`PageLetters`).
+        let isVertical = words.values.contains { $0.contains(where: \.isVertical) }
+        if isVertical, words.values.contains(where: { $0.contains { !$0.isVertical } }) {
+            let across = words.mapValues { $0.filter { !$0.isVertical } }.filter { !$0.value.isEmpty }, down = words.mapValues { $0.filter(\.isVertical) }.filter { !$0.value.isEmpty }
+            return try await addingHidden(across, fonts: fonts).addingHidden(down, fonts: fonts)
+        }
         // Los códigos son números correlativos, no letras de la fuente.
         var codes: [UInt32: UInt16] = [:], unicodes: [UInt32] = [], widths: [Int32] = []
         let ruler = CTFontCreateWithName("Helvetica" as CFString, 1000, nil)
@@ -186,14 +228,14 @@ extension PDFEngine {
                 guard !own.isEmpty, natural > 0 else { continue }
                 // Eje de la escritura y, hacia arriba, su perpendicular. La base queda un poco por encima del borde del recuadro.
                 let x = (word.end.x - word.start.x) / word.width, y = (word.end.y - word.start.y) / word.width
-                let up = CGPoint(x: y, y: -x), base = CGPoint(x: word.start.x + up.x * word.height * 0.2, y: word.start.y + up.y * word.height * 0.2)
+                let up = CGPoint(x: y, y: -x), rise = word.height * (word.isVertical ? 0.12 : 0.2), base = CGPoint(x: word.start.x + up.x * rise, y: word.start.y + up.y * rise)
                 let view = CGAffineTransform(a: x, b: y, c: up.x, d: up.y, tx: base.x, ty: base.y)
                 placed.append(Placed(page: page, matrix: view.concatenating(toPage), size: word.height, stretch: 100 * word.width / natural,
                                      codes: own + (word.isFollowed ? [code(32)].compactMap { $0 } : [])))
             }
         }
         guard !placed.isEmpty, let shape = fonts.subset(for: FontTraits(), text: [72]) else { throw PDFError.edit("Falta la fuente.") }
-        let font = FontSubset(displayName: "", postScriptName: "TextoReconocido", data: shape.data, unicodes: unicodes, glyphs: (1...unicodes.count).map(UInt16.init), widths: widths,
+        let font = FontSubset(displayName: "", postScriptName: isVertical ? "@TextoReconocido" : "TextoReconocido", data: shape.data, unicodes: unicodes, glyphs: (1...unicodes.count).map(UInt16.init), widths: widths,
                               ascent: shape.ascent, descent: shape.descent, capHeight: shape.capHeight, italicAngle: 0, box: shape.box)
         let glyph = shape.glyphs[0], list = placed
         let data = try await Task.detached(priority: .userInitiated) { [self] in

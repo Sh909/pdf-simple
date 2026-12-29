@@ -67,6 +67,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Al mover una imagen, mueve también los marcos que la recortan (`Place` y `redraw` en `images.cpp`).
 - Para duplicar (`copy.cpp`), `Place` repite el estado gráfico del original. La copia de un texto no puede quedar en la misma línea que otro: se unirían.
 - Texto vertical (`VerticalText.swift`, `vertical.cpp`): en una columna, `baseline` es el centro y `start`, la parte de arriba. Con una fuente vertical, los avances son negativos y `TJ` mueve en vertical.
+- En una columna, un texto dibujado dos veces (contorno y relleno) llega de PDFium con la segunda copia sin letras: `completeColumns` la une. Sin eso, al borrar quedaría la de debajo.
 - El orden de las letras de PDFium cambia si la página está girada: para saber qué sigue a qué, usa el orden de los objetos.
 - Los tramos de texto (`Match`, `TextSpan`) son puestos en el orden de lectura, no números de letra de PDFium: tradúcelos con `PageLetters.source`.
 - En un documento de derecha a izquierda, PDFium desordena las líneas y cambia corchetes: lee las letras con `PageLetters`, no con `FPDFText_GetUnicode`.
@@ -86,6 +87,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - La reducción y la contraseña son la última pasada al guardar (`cq_finish`): nunca se aplican al documento abierto.
 - Al proteger, la contraseña va con los acentos unidos (estándar) y separados (PDFKit): sin las dos, algún programa no abre la copia.
 - El texto reconocido (`ocr.cpp`) es invisible y pertenece a su imagen: no se ofrece para editar y se borra con ella.
+- Las columnas de un escaneado solo las lee `RecognizeDocumentsRequest` (macOS 26 e iOS 26). Su confianza va en otra escala: no uses el mínimo del lector de siempre. Al censurarlas, el recuadro cubre también el sitio de la furigana.
 - Vision bloquea su hilo: se llama solo desde la cola de `TextRecognizer`, nunca directamente desde una tarea de Swift.
 - Las anotaciones no sirven para tapar ni sustituir contenido.
 - Un PDF hecho con fotos (`cq_book_…`, `PhotoBook`) es un documento nuevo (`isNew`): no tiene original, y los avisos no deben hablar de él.

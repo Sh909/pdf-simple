@@ -246,6 +246,34 @@ private func turned(rotate: Int = 0, isWhole: Bool = false) -> Data {
         }
     }
 
+    /// InDesign: el título se dibuja dos veces, contorno y relleno, y PDFium da la segunda copia sin letras. Al borrarlo o cambiarlo no debe quedar ninguna.
+    @Test func changesBothCopies() async throws {
+        let title = "<7D9A3051305F652F63F4> Tj"
+        let engine = try await PDFEngine(data: downward("BT /F 20 Tf 2 Tr 1 0 0 1 100 230 Tm \(title) 0 Tr 1 0 0 1 100 230 Tm \(title) ET BT /F 16 Tf 1 0 0 1 200 230 Tm <732B> Tj ET"))
+        let old = try await find(engine, "続けた支援"), a = try await engine.render(page: 0, scale: 1).image
+        #expect(try await lines(engine).map(\.text).sorted() == ["猫", "続けた支援"].sorted() && old.objects.count == 2)
+        let deleted = try await engine.deleting(old, page: 0), empty = try await deleted.render(page: 0, scale: 1).image
+        let left = try await lines(deleted).map(\.text), saved = letters(try await deleted.export(pages: [0]))
+        #expect(left == ["猫"] && !saved.contains("支"))
+        let area = old.bounds.insetBy(dx: 2, dy: 2)
+        for x in stride(from: area.minX, to: area.maxX, by: 2) { for y in stride(from: area.minY, to: area.maxY, by: 2) { #expect(pixel(empty, Int(x), Int(y))[0] > 250) } }
+        #expect(pixelsChanged(a, empty, outside: old.bounds.insetBy(dx: -2, dy: -2), scale: 1) == 0)
+        let edited = try await engine.replacingText(of: old, page: 0, with: "続けた犬援", fonts: testFonts).engine
+        #expect(try await lines(edited).map(\.text).sorted() == ["猫", "続けた犬援"].sorted())
+    }
+
+    /// Una página a dos alturas: el punto que cuelga no une una columna con la de debajo, y el hueco entre dos nombres se conserva.
+    @Test func keepsTiersAndGapsApart() async throws {
+        func one(_ code: String, _ x: Int, _ y: Int) -> String { "1 0 0 1 \(x) \(y) Tm <\(code)> Tj " }
+        let engine = try await PDFEngine(data: downward("BT /F 16 Tf " + one("732B304C5C45308B3002", 200, 240) + one("72AC3082", 200, 144) + one("9234672851A8", 100, 240) + one("6A4B672C", 100, 176) + "ET"))
+        let read = try await lines(engine).map(\.text)
+        #expect(Set(read) == ["猫が居る。", "犬も", "鈴木冨 橋本"], "\(read)")
+        let names = try await find(engine, "鈴木冨")
+        var format = TextFormat(of: names)
+        format.isBold = true
+        #expect(try await engine.formatting(names, page: 0, as: format, fonts: testFonts).element.kind == .text("鈴木冨 橋本"))
+    }
+
     /// LaTeX usa los signos que Unicode reserva para el texto vertical.
     @Test func readsVerticalForms() async throws {
         func one(_ code: String, _ y: Int) -> String { "1 0 0 1 100 \(y) Tm <\(code)> Tj " }

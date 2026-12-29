@@ -22,7 +22,7 @@
 - **Rellenar formularios:** escribir en los campos, marcar casillas y elegir opciones.
 - **Reducir** el tamaño de la copia y **protegerla** con contraseña (AES de 256 bits).
 - **Firmar** con tu firma manuscrita, dibujada o sacada de una foto.
-- **Reconocer el texto** de los escaneados (OCR) para buscarlo, copiarlo y resaltarlo, sin conexión.
+- **Reconocer el texto** de los escaneados (OCR) para buscarlo, copiarlo y resaltarlo, sin conexión. El texto vertical necesita macOS 26 o iOS 26.
 - **Leer** sin editar: una o dos páginas, también de derecha a izquierda, con índice y enlaces.
 - **Imprimir** el PDF entero o las páginas que elijas, con sus marcas y campos rellenos.
 - **Buscar** texto en todo el documento, sin distinguir mayúsculas ni acentos.

@@ -139,7 +139,9 @@ enum LineGrouping {
                 for fragment in row.sorted(by: { ($0.start, $0.index) < ($1.start, $1.index) }) {
                     if let last = line.last {
                         let size = max(last.size, fragment.size), ratio = min(last.size, fragment.size) / size
-                        if fragment.start - end > 1.5 * size || ratio < 0.6 {
+                        // Una coma o un punto pueden colgar debajo de la columna, y acercarla a la de la altura siguiente.
+                        let hangs = last.isVertical && last.text.last.map { "、。，．".contains($0) } == true
+                        if fragment.start - end > (hangs ? 0.8 : 1.5) * size || ratio < 0.6 {
                             result.append(line)
                             line = []
                         }
