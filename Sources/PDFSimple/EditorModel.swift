@@ -249,8 +249,8 @@ enum TextEntry {
         guard id == openID else { return }
         guard let data else {
             isLoading = false
-            errorTitle = "No se ha podido abrir el PDF"
-            errorMessage = "No se puede leer «\(url.lastPathComponent)». Comprueba que existe y que tienes permiso para abrirlo."
+            errorTitle = L("No se ha podido abrir el PDF")
+            errorMessage = L("No se puede leer «\(url.lastPathComponent)». Comprueba que existe y que tienes permiso para abrirlo.")
             return
         }
         await load(data, url: url, password: nil, id: id)
@@ -308,7 +308,7 @@ enum TextEntry {
             savedID = isRecovering ? 0 : opened.id
             currentPage = 0
             selectedPages = Set(opened.pages.prefix(1))
-            openNotice = isRecovering ? OpenNotice(title: "Cambios recuperados", message: "PDF Simple se cerró antes de que guardaras una copia de «\(url.lastPathComponent)». Aquí están tus cambios.")
+            openNotice = isRecovering ? OpenNotice(title: L("Cambios recuperados"), message: L("PDF Simple se cerró antes de que guardaras una copia de «\(url.lastPathComponent)». Aquí están tus cambios."))
                 : Self.notice(for: engine)
             isRecovering = false
             hasExplainedPictures = false
@@ -326,18 +326,18 @@ enum TextEntry {
         case .failure(PDFError.wrongPassword):
             passwordRequest = PasswordRequest(data: data, url: url, wasWrong: true)
         case .failure(let error):
-            errorTitle = "No se ha podido abrir el PDF"
+            errorTitle = L("No se ha podido abrir el PDF")
             errorMessage = Self.message(for: error, name: url.lastPathComponent)
         }
     }
 
     private static func notice(for engine: PDFEngine) -> OpenNotice? {
-        let restricted = "El autor de este PDF ha restringido su edición. Puedes continuar si tienes permiso para modificarlo. La copia mantendrá la restricción."
-        let signed = "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica."
+        let restricted = L("El autor de este PDF ha restringido su edición. Puedes continuar si tienes permiso para modificarlo. La copia mantendrá la restricción.")
+        let signed = L("Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica.")
         return switch (engine.restrictsEditing, engine.isSigned) {
-        case (true, true): OpenNotice(title: "Edición restringida y PDF firmado", message: restricted + "\n\n" + signed)
-        case (true, false): OpenNotice(title: "Edición restringida", message: restricted)
-        case (false, true): OpenNotice(title: "PDF firmado", message: signed)
+        case (true, true): OpenNotice(title: L("Edición restringida y PDF firmado"), message: restricted + "\n\n" + signed)
+        case (true, false): OpenNotice(title: L("Edición restringida"), message: restricted)
+        case (false, true): OpenNotice(title: L("PDF firmado"), message: signed)
         case (false, false): nil
         }
     }
@@ -346,14 +346,14 @@ enum TextEntry {
     func explainPicture(asked: Bool = false) {
         guard asked || !hasExplainedPictures else { return }
         hasExplainedPictures = true
-        showHint("Esta página es una imagen, quizá escaneada: su texto no se puede editar. \(Platform.recognizeHint)")
+        showHint(L("Esta página es una imagen, quizá escaneada: su texto no se puede editar.") + " " + Platform.recognizeHint)
     }
 
     private static func message(for error: Error, name: String) -> String {
         switch error as? PDFError {
-        case .unsupportedSecurity: "«\(name)» usa un tipo de protección que PDF Simple no admite."
-        case .noPages: "«\(name)» no contiene ninguna página."
-        default: "«\(name)» no es un PDF o está dañado."
+        case .unsupportedSecurity: L("«\(name)» usa un tipo de protección que PDF Simple no admite.")
+        case .noPages: L("«\(name)» no contiene ninguna página.")
+        default: L("«\(name)» no es un PDF o está dañado.")
         }
     }
 
@@ -418,13 +418,13 @@ enum TextEntry {
     var selectionNotice: String? {
         guard let element = selection?.element, !element.isEditable else { return nil }
         return element.kind == .group
-            ? "Este contenido está agrupado dentro del PDF y esta versión no puede editarlo."
-            : "La estructura de esta página no permite editarla con seguridad."
+            ? L("Este contenido está agrupado dentro del PDF y esta versión no puede editarlo.")
+            : L("La estructura de esta página no permite editarla con seguridad.")
     }
 
     func deleteSelection() async {
         guard canDeleteSelection, let selection else { return }
-        await edit(page: selection.page, failure: "No se ha podido borrar") { engine in
+        await edit(page: selection.page, failure: L("No se ha podido borrar")) { engine in
             (try await engine.deleting(selection.element, page: selection.page), nil)
         }
     }
@@ -432,9 +432,9 @@ enum TextEntry {
     func replaceText(_ selection: Selection, with text: String) async {
         guard selection.element.isEditable, !isEditing else { return }
         let fonts = fonts
-        await edit(page: selection.page, failure: "No se ha podido cambiar el texto") { engine in
+        await edit(page: selection.page, failure: L("No se ha podido cambiar el texto")) { engine in
             let edit = try await engine.replacingText(of: selection.element, page: selection.page, with: text, fonts: fonts)
-            return (edit.engine, edit.substituteFont.map { "La fuente original no incluye alguna letra. En esas palabras se ha usado \($0)." })
+            return (edit.engine, edit.substituteFont.map { L("La fuente original no incluye alguna letra. En esas palabras se ha usado \($0).") })
         }
     }
 
@@ -453,10 +453,10 @@ enum TextEntry {
         defer { pendingFormat = nil }
         let fonts = fonts, wantsSameFont = format.family == nil
         var changed: PageElement?
-        _ = await editAndSelect(page: selection.page, failure: "No se ha podido cambiar el formato", { engine in
+        _ = await editAndSelect(page: selection.page, failure: L("No se ha podido cambiar el formato"), { engine in
             let result = try await engine.formatting(selection.element, page: selection.page, as: format, fonts: fonts)
             changed = result.element
-            return (result.engine, wantsSameFont ? result.font.map { "Se ha usado \($0), la fuente disponible más parecida." } : nil)
+            return (result.engine, wantsSameFont ? result.font.map { L("Se ha usado \($0), la fuente disponible más parecida.") } : nil)
         }) { found in changed.flatMap { new in found.items.first { $0.id == new.id } } }
     }
 
@@ -464,7 +464,7 @@ enum TextEntry {
     func move(_ selection: Selection, to target: CGRect) async -> Bool {
         guard case .text = selection.element.kind else { return await moveImage(selection, to: target) }
         guard selection.element.isEditable, !isEditing, !isEditingText else { return false }
-        return await editAndSelect(page: selection.page, failure: "No se ha podido mover el texto", {
+        return await editAndSelect(page: selection.page, failure: L("No se ha podido mover el texto"), {
             (try await $0.movingText(selection.element, page: selection.page, to: target.origin), nil)
         }) { $0.line(like: selection.element) }
     }
@@ -472,7 +472,7 @@ enum TextEntry {
     /// Devuelve si se ha podido. La imagen queda seleccionada para seguir ajustándola.
     @discardableResult func moveImage(_ selection: Selection, to target: CGRect) async -> Bool {
         guard selection.element.kind == .image, selection.element.isEditable, !isEditing, !isEditingText else { return false }
-        return await editImage(selection, failure: "No se ha podido mover la imagen") { engine in
+        return await editImage(selection, failure: L("No se ha podido mover la imagen")) { engine in
             try await engine.moving(selection.element, page: selection.page, to: target)
         }
     }
@@ -482,7 +482,7 @@ enum TextEntry {
 
     private func replaceImage(_ read: () async throws -> NewImage) async -> Bool {
         guard canReplaceImage, let selection else { return false }
-        return await editImage(selection, failure: "No se ha podido reemplazar la imagen") { engine in
+        return await editImage(selection, failure: L("No se ha podido reemplazar la imagen")) { engine in
             try await engine.replacingImage(selection.element, page: selection.page, with: read())
         }
     }
@@ -538,9 +538,9 @@ enum TextEntry {
             guard self.revision?.id == revision.id else { return }
             errorTitle = failure
             errorMessage = switch error as? PDFError {
-            case .missingGlyphs: "Ninguna fuente disponible tiene todas esas letras o símbolos. El documento no ha cambiado."
-            case .unreadableImage: "No se puede leer esa imagen. Elige un archivo PNG o JPEG. El documento no ha cambiado."
-            default: reason ?? "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado."
+            case .missingGlyphs: L("Ninguna fuente disponible tiene todas esas letras o símbolos. El documento no ha cambiado.")
+            case .unreadableImage: L("No se puede leer esa imagen. Elige un archivo PNG o JPEG. El documento no ha cambiado.")
+            default: reason ?? L("Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado.")
             }
         }
     }
@@ -555,7 +555,7 @@ enum TextEntry {
 
     // MARK: Añadir
 
-    private static let cannotAdd = "La estructura de esta página no permite añadir nada con seguridad. El documento no ha cambiado."
+    private static let cannotAdd = L("La estructura de esta página no permite añadir nada con seguridad. El documento no ha cambiado.")
 
     /// Espera a que el usuario elija dónde escribir. Repetirlo lo cancela.
     func startPlacingText() async {
@@ -565,7 +565,7 @@ enum TextEntry {
         let page = pages[currentPage], found = try? await document.elements(page)
         guard canAdd, document === self.document, pages.indices.contains(currentPage), pages[currentPage] == page else { return }
         guard found?.isEditable != false else {
-            errorTitle = "No se ha podido añadir texto"
+            errorTitle = L("No se ha podido añadir texto")
             errorMessage = Self.cannotAdd
             return
         }
@@ -600,9 +600,9 @@ enum TextEntry {
     func addText(_ text: NewText, page: Int) async {
         guard !isEditing else { return }
         let fonts = fonts
-        _ = await editAndSelect(page: page, failure: "No se ha podido añadir el texto", reason: Self.cannotAdd, { engine in
+        _ = await editAndSelect(page: page, failure: L("No se ha podido añadir el texto"), reason: Self.cannotAdd, { engine in
             let result = try await engine.addingText(text, page: page, fonts: fonts)
-            return (result.engine, result.fits ? nil : "El texto es más ancho que la página: una parte no se ve.")
+            return (result.engine, result.fits ? nil : L("El texto es más ancho que la página: una parte no se ve."))
         }) { $0.lastText }
     }
 
@@ -622,7 +622,7 @@ enum TextEntry {
         let page = pages[currentPage], size = document.pageSizes[page]
         let visible = (pageArea?.visiblePage ?? .null).intersection(CGRect(origin: .zero, size: size))
         let center = visible.isEmpty ? CGPoint(x: size.width / 2, y: size.height / 2) : CGPoint(x: visible.midX, y: visible.midY)
-        return await editAndSelect(page: page, failure: "No se ha podido añadir la imagen", reason: Self.cannotAdd, { engine in
+        return await editAndSelect(page: page, failure: L("No se ha podido añadir la imagen"), reason: Self.cannotAdd, { engine in
             let image = try await read()
             return (try await engine.addingImage(image, page: page, in: box(image, center, size)), nil)
         }) { $0.lastImage }
@@ -637,7 +637,7 @@ enum TextEntry {
 
     // MARK: Anotar
 
-    private static let cannotAnnotate = "Este PDF no permite añadir anotaciones con seguridad. El documento no ha cambiado."
+    private static let cannotAnnotate = L("Este PDF no permite añadir anotaciones con seguridad. El documento no ha cambiado.")
 
     /// Marca la línea seleccionada o, si no hay ninguna, espera a que el usuario pase el ratón por el texto.
     func startMarking(_ mark: Mark? = nil) async {
@@ -659,13 +659,13 @@ enum TextEntry {
         while isEditing { try? await Task.sleep(for: .milliseconds(20)) }
         guard let file, document?.fileID == file, pages.contains(page) else { return false }
         let before = revision?.id
-        await edit(page: page, failure: "No se ha podido marcar el texto", reason: Self.cannotAnnotate) { engine in
+        await edit(page: page, failure: L("No se ha podido marcar el texto"), reason: Self.cannotAnnotate) { engine in
             (try await engine.marking(span, as: mark, color: color, page: page), nil)
         }
         return revision?.id != before
     }
 
-    func explainNothingToMark() { showHint("Aquí no hay texto que marcar.") }
+    func explainNothingToMark() { showHint(L("Aquí no hay texto que marcar.")) }
 
     func startPlacingNote() async {
         await finishTextEditing()
@@ -692,11 +692,11 @@ enum TextEntry {
         guard text != request.text, !isEditing, pages.contains(request.page) else { return }
         switch request.target {
         case .new(let point):
-            _ = await editAndSelect(page: request.page, failure: "No se ha podido añadir la nota", reason: Self.cannotAnnotate, {
+            _ = await editAndSelect(page: request.page, failure: L("No se ha podido añadir la nota"), reason: Self.cannotAnnotate, {
                 (try await $0.addingNote(text, at: point, page: request.page), nil)
             }) { $0.lastAnnotation }
         case .existing(let element):
-            _ = await editAndSelect(page: request.page, failure: "No se ha podido cambiar la nota", reason: Self.cannotAnnotate, {
+            _ = await editAndSelect(page: request.page, failure: L("No se ha podido cambiar la nota"), reason: Self.cannotAnnotate, {
                 (try await $0.changingText(of: element, page: request.page, to: text), nil)
             }) { found in found.items.first { $0.id == element.id } }
         }
@@ -716,7 +716,7 @@ enum TextEntry {
     /// `png`: la firma sobre fondo transparente.
     @discardableResult func addSignature(_ png: Data, saving: Bool = false) async -> Bool {
         if saving {
-            do { try signatures.save(png); hasSignature = true } catch { showHint("No se ha podido guardar la firma para la próxima vez.") }
+            do { try signatures.save(png); hasSignature = true } catch { showHint(L("No se ha podido guardar la firma para la próxima vez.")) }
         }
         return await addImage({ try NewImage(data: png) }) { $0.signatureBox(around: $1, page: $2) }
     }
@@ -761,8 +761,8 @@ enum TextEntry {
         tool = .none
         recognition = (0, 0)
         defer { recognition = nil; recognitionTask = nil }
-        await edit(pages: chosen, staying: true, failure: "No se ha podido reconocer el texto",
-                   reason: "Este PDF no permite añadir el texto reconocido con seguridad. El documento no ha cambiado.") { engine in
+        await edit(pages: chosen, staying: true, failure: L("No se ha podido reconocer el texto"),
+                   reason: L("Este PDF no permite añadir el texto reconocido con seguridad. El documento no ha cambiado.")) { engine in
             let task = Task {
                 try await engine.recognizingText(pages: chosen, fonts: fonts) { done, total in
                     await MainActor.run { [weak self] in if self?.recognition != nil { self?.recognition = (done, total) } }
@@ -770,10 +770,10 @@ enum TextEntry {
             }
             recognitionTask = task
             let result = try await task.value
-            if result.read == 0 { showHint(chosen.count == 1 ? "Esta página no es un escaneado o ya tiene su texto." : "No hay páginas escaneadas sin su texto.") }
-            else if result.found.isEmpty { showHint("No se ha encontrado texto que reconocer.") }
+            if result.read == 0 { showHint(chosen.count == 1 ? L("Esta página no es un escaneado o ya tiene su texto.") : L("No hay páginas escaneadas sin su texto.")) }
+            else if result.found.isEmpty { showHint(L("No se ha encontrado texto que reconocer.")) }
             let count = result.found.count
-            return (result.engine, "Texto reconocido en \(count) \(count == 1 ? "página" : "páginas"). Ya se puede buscar y copiar.")
+            return (result.engine, count == 1 ? L("Texto reconocido en 1 página. Ya se puede buscar y copiar.") : L("Texto reconocido en \(count) páginas. Ya se puede buscar y copiar."))
         }
     }
 
@@ -792,9 +792,9 @@ enum TextEntry {
     func copyText(at position: Int) async {
         await finishTextEditing()
         let text = await textOfPages(at: position)
-        guard !text.isEmpty else { showHint("Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto."); return }
+        guard !text.isEmpty else { showHint(L("Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto.")); return }
         Platform.copy(text)
-        showHint("Texto copiado.")
+        showHint(L("Texto copiado."))
     }
 
     // MARK: Formularios
@@ -830,14 +830,14 @@ enum TextEntry {
         guard let document, document.fileID == file, pages.contains(field.page) else { return }
         let found = try? await document.engine.current(field), fonts = fonts, before = revision?.id
         guard revision?.id == before, document === self.document, !isEditing else { return await apply(field, file: file, values) }
-        await edit(pages: found?.pages ?? [field.page], staying: true, failure: "No se ha podido rellenar el campo",
-                   reason: "Este campo no se puede rellenar con seguridad. El documento no ha cambiado.") { engine in
+        await edit(pages: found?.pages ?? [field.page], staying: true, failure: L("No se ha podido rellenar el campo"),
+                   reason: L("Este campo no se puede rellenar con seguridad. El documento no ha cambiado.")) { engine in
             guard let field = found?.field else { throw PDFError.edit("El campo ya no está.") }
             return (try await engine.filling(field, with: values(field), fonts: fonts), nil)
         }
         guard revision?.id != before, !hasExplainedCalculations, await document.engine.calculatesFields, self.document?.fileID == file else { return }
         hasExplainedCalculations = true
-        showHint("Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales.")
+        showHint(L("Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales."))
     }
 
     // MARK: Páginas
@@ -913,8 +913,8 @@ enum TextEntry {
         let chosen = targets(at: position).map { pages[$0] }, file = document?.fileID
         await finishTextEditing()
         guard canRotatePage, document?.fileID == file, chosen.allSatisfy(pages.contains) else { return }
-        await edit(pages: chosen, failure: chosen.count > 1 ? "No se han podido girar las páginas" : "No se ha podido girar la página",
-                   reason: "Este PDF no permite girar la página con seguridad. El documento no ha cambiado.") { engine in
+        await edit(pages: chosen, failure: chosen.count > 1 ? L("No se han podido girar las páginas") : L("No se ha podido girar la página"),
+                   reason: L("Este PDF no permite girar la página con seguridad. El documento no ha cambiado.")) { engine in
             (try await engine.rotating(pages: chosen, clockwise: clockwise), nil)
         }
     }
@@ -941,7 +941,7 @@ enum TextEntry {
             case .success(let other):
                 guard document?.fileID == file else { return false }
                 guard !other.restrictsEditing else {
-                    return cannotAddFile("El autor de «\(url.lastPathComponent)» ha restringido su edición, así que no se puede unir a otro. El documento no ha cambiado.")
+                    return cannotAddFile(L("El autor de «\(url.lastPathComponent)» ha restringido su edición, así que no se puede unir a otro. El documento no ha cambiado."))
                 }
                 hasSignature = hasSignature || other.isSigned
                 hasPassword = hasPassword || other.isProtected
@@ -949,17 +949,17 @@ enum TextEntry {
             case .failure(is CancellationError): return false
             case .failure(let error):
                 guard document?.fileID == file else { return false }
-                return cannotAddFile(Self.message(for: error, name: url.lastPathComponent) + " El documento no ha cambiado.")
+                return cannotAddFile(Self.message(for: error, name: url.lastPathComponent) + " " + L("El documento no ha cambiado."))
             }
         }
         guard document?.fileID == file, canAdd else { return false }
         var notes: [String] = []
-        if hasSignature { notes.append("Las firmas digitales de lo añadido no serán válidas en la copia.") }
-        if hasPassword, document?.engine.isProtected == false { notes.append("La copia no tendrá contraseña.") }
+        if hasSignature { notes.append(L("Las firmas digitales de lo añadido no serán válidas en la copia.")) }
+        if hasPassword, document?.engine.isProtected == false { notes.append(L("La copia no tendrá contraseña.")) }
         let note = notes.isEmpty ? nil : notes.joined(separator: " "), before = revision?.id
         let place = previous.map { (pages.firstIndex(of: $0) ?? pageCount - 1) + 1 } ?? 0
-        await edit(pages: [], insertingAt: place, failure: "No se ha podido añadir el PDF",
-                   reason: "Alguno de los archivos tiene una estructura que no se puede unir con seguridad. El documento no ha cambiado.") { engine in
+        await edit(pages: [], insertingAt: place, failure: L("No se ha podido añadir el PDF"),
+                   reason: L("Alguno de los archivos tiene una estructura que no se puede unir con seguridad. El documento no ha cambiado.")) { engine in
             var result = engine
             for other in others { result = try await result.appending(other) }
             return (result, note)
@@ -968,7 +968,7 @@ enum TextEntry {
     }
 
     private func cannotAddFile(_ message: String) -> Bool {
-        errorTitle = "No se ha podido añadir el PDF"
+        errorTitle = L("No se ha podido añadir el PDF")
         errorMessage = message
         return false
     }
@@ -1038,13 +1038,13 @@ enum TextEntry {
         let document = revision.document, name = document.name
         do {
             let data = try await document.engine.export(pages: revision.pages, options: options)
-            let url = try await Task.detached { try CopyWriter.write(data, copyOf: name, in: folder) }.value
+            let url = try await Task.detached { try CopyWriter.write(data, copyOf: name, mark: L("editado"), in: folder) }.value
             if document.fileID == self.document?.fileID { savedID = revision.id }
             savedNote = Self.note(for: options, before: document.engine.byteCount, after: data.count)
             savedCopy = url
             return true
         } catch {
-            errorTitle = "No se ha podido guardar"
+            errorTitle = L("No se ha podido guardar")
             errorMessage = Self.saveMessage(for: error, folder: folder)
             return false
         }
@@ -1058,9 +1058,9 @@ enum TextEntry {
         defer { isSaving = false }
         do {
             let data = try await revision.document.engine.export(pages: revision.pages), name = revision.document.name
-            return try await Task.detached { try CopyWriter.write(data, copyOf: name, in: folder) }.value
+            return try await Task.detached { try CopyWriter.write(data, copyOf: name, mark: L("editado"), in: folder) }.value
         } catch {
-            errorTitle = "No se ha podido preparar la copia"
+            errorTitle = L("No se ha podido preparar la copia")
             errorMessage = Self.saveMessage(for: error, folder: folder)
             return nil
         }
@@ -1071,12 +1071,12 @@ enum TextEntry {
     private static func note(for options: CopyOptions, before: Int, after: Int) -> String? {
         var parts: [String] = []
         if options.size != .same {
-            parts.append(after < before ? "Ocupa \(fileSize(after)); antes, \(fileSize(before))." : "No se ha podido reducir más: ya estaba bien comprimido.")
+            parts.append(after < before ? L("Ocupa \(fileSize(after)); antes, \(fileSize(before)).") : L("No se ha podido reducir más: ya estaba bien comprimido."))
         }
         switch options.protection {
         case .keep: break
-        case .password: parts.append("Se abre con la contraseña que has elegido.")
-        case .none: parts.append("Se abre sin contraseña.")
+        case .password: parts.append(L("Se abre con la contraseña que has elegido."))
+        case .none: parts.append(L("Se abre sin contraseña."))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
@@ -1087,14 +1087,14 @@ enum TextEntry {
         guard let revision, !positions.isEmpty, !isSaving, !isEditing else { return false }
         isSaving = true
         defer { isSaving = false }
-        let document = revision.document, name = CopyWriter.baseName(of: document.name) + " - " + Self.describe(positions)
+        let document = revision.document, name = CopyWriter.baseName(of: document.name, mark: L("editado")) + " - " + Self.describe(positions)
         do {
             let data = try await document.engine.export(pages: positions.map { revision.pages[$0] })
             savedNote = nil
             savedCopy = try await Task.detached { try CopyWriter.write(data, named: name, in: folder) }.value
             return true
         } catch {
-            errorTitle = "No se han podido extraer las páginas"
+            errorTitle = L("No se han podido extraer las páginas")
             errorMessage = Self.saveMessage(for: error, folder: folder)
             return false
         }
@@ -1106,9 +1106,10 @@ enum TextEntry {
         for p in positions.sorted() {
             if let last = runs.last, last.upperBound + 1 == p { runs[runs.count - 1] = last.lowerBound...p } else { runs.append(p...p) }
         }
-        if runs.count > 4 { return "\(positions.count) páginas" }
+        if runs.count > 4 { return L("\(positions.count) páginas") }
         let text = runs.map { $0.count == 1 ? "\($0.lowerBound + 1)" : "\($0.lowerBound + 1)-\($0.upperBound + 1)" }
-        return (positions.count == 1 ? "página " : "páginas ") + text.joined(separator: ", ")
+        let list = text.joined(separator: ", ")
+        return positions.count == 1 ? L("página \(list)") : L("páginas \(list)")
     }
 
     var canSplit: Bool { pageCount > 1 && !isSaving && !isEditing }
@@ -1118,12 +1119,12 @@ enum TextEntry {
         guard canSplit, let revision, (1..<pageCount).contains(size) else { return false }
         isSaving = true
         defer { isSaving = false; splitProgress = nil; splitTask = nil }
-        let base = CopyWriter.baseName(of: revision.document.name), engine = revision.document.engine
+        let base = CopyWriter.baseName(of: revision.document.name, mark: L("editado")), engine = revision.document.engine
         let parts = stride(from: 0, to: revision.pages.count, by: size).map { Array(revision.pages[$0..<min($0 + size, revision.pages.count)]) }
         let digits = String(parts.count).count
         splitProgress = (0, parts.count)
         let task = Task {
-            let target = try CopyWriter.makeFolder(named: base + " - dividido", in: folder)
+            let target = try CopyWriter.makeFolder(named: L("\(base) - dividido"), in: folder)
             var written: [URL] = []
             do {
                 // Varias a la vez, pero pocas: cada una necesita memoria para el documento entero.
@@ -1131,7 +1132,8 @@ enum TextEntry {
                     var pending = parts.enumerated().makeIterator()
                     func startNext() {
                         guard let (index, pages) = pending.next() else { return }
-                        let number = String(index + 1), name = "\(base) - parte " + String(repeating: "0", count: digits - number.count) + number
+                        let number = String(index + 1), padded = String(repeating: "0", count: digits - number.count) + number
+                        let name = L("\(base) - parte \(padded)")
                         group.addTask {
                             try Task.checkCancellation()
                             return try CopyWriter.write(try await engine.export(pages: pages), named: name, in: target)
@@ -1169,7 +1171,7 @@ enum TextEntry {
         } catch is CancellationError {
             return false
         } catch {
-            errorTitle = "No se ha podido dividir el PDF"
+            errorTitle = L("No se ha podido dividir el PDF")
             errorMessage = Self.saveMessage(for: error, folder: folder)
             return false
         }
@@ -1180,9 +1182,9 @@ enum TextEntry {
     private static func saveMessage(for error: Error, folder: URL) -> String {
         let folder = folder.lastPathComponent
         return switch (error as? POSIXError)?.code ?? (error as NSError).underlyingErrors.lazy.compactMap({ ($0 as? POSIXError)?.code }).first {
-        case .EACCES?, .EPERM?, .EROFS?: "No tienes permiso para guardar en «\(folder)». Elige otra carpeta."
-        case .ENOSPC?: "No hay espacio suficiente en el disco de «\(folder)»."
-        default: "No se ha podido guardar la copia en «\(folder)». El original sigue intacto."
+        case .EACCES?, .EPERM?, .EROFS?: L("No tienes permiso para guardar en «\(folder)». Elige otra carpeta.")
+        case .ENOSPC?: L("No hay espacio suficiente en el disco de «\(folder)».")
+        default: L("No se ha podido guardar la copia en «\(folder)». El original sigue intacto.")
         }
     }
 

@@ -30,7 +30,7 @@ Sources/PDFSimple/    App: modelo y vistas comunes
   Mac/  iOS/          Interfaz de cada plataforma, dentro de #if os(…)
 Sources/Phase0/       Prueba técnica; su código pasará a PDFEngine
 Tests/
-Resources/            Info.plist, icono y fuentes
+Resources/            Info.plist, icono, fuentes y traducciones (Localization)
 Vendor/               PDFium y qpdf; lo generan los scripts, no se edita
 scripts/              Descarga, compilación, tests y empaquetado
 ```
@@ -90,6 +90,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Pasa a cada vista el documento y sus páginas juntos. Si una vista lee uno del modelo y recibe el otro, puede mezclar dos PDF y cerrar la app.
 - `onMove` puede avisar solo de la página arrastrada aunque haya varias seleccionadas: usa `targets(at:)`.
 - El campo de búsqueda convive con los menús: ⌘Z actúa sobre él si tiene el cursor (`isTyping`).
+- El idioma se decide en `Language`, antes de cargar la interfaz (`Launch.main`): el principal del dispositivo o inglés. Usa `L`, no `Text("…")` a secas.
 - Un diálogo borra su petición al cerrarse, antes de ejecutar tareas del botón: pasa los datos al botón.
 
 ## Particularidades de iPhone y iPad
@@ -104,7 +105,9 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 
 ## Convenciones
 
-- Interfaz y mensajes de error en español. Identificadores del código en inglés.
+- Todo texto que se ve va en español dentro de `L("…")`; ese texto es la clave. Tradúcelo en los 14 `Resources/Localization/*.lproj/Localizable.strings`: `LanguageTests` falla si falta o sobra alguno. Identificadores del código en inglés.
+- No compongas frases uniendo trozos traducidos ni metas nombres con género o caso en un hueco: escribe frases enteras.
+- En polaco, checo y rumano, los números van fuera de la frase («Usuń strony (5)») para no depender del plural.
 - Sin `try!` ni desempaquetados forzados fuera de los tests.
 - Cada operación de edición tiene un test que guarda, vuelve a abrir la copia y comprueba el resultado.
 - Una fase está terminada cuando se cumplen sus criterios de `GUIA.md`, no cuando compila.

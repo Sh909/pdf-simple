@@ -2,23 +2,23 @@ import Foundation
 
 /// Escribe copias en disco sin sustituir nunca un archivo existente.
 public enum CopyWriter {
-    /// «libro.pdf» → «libro - editado.pdf», «libro - editado 2.pdf»…
-    public static func fileName(for original: String, attempt: Int) -> String {
+    /// «libro.pdf» → «libro - editado.pdf», «libro - editado 2.pdf»… `mark` es esa palabra en el idioma de la app.
+    public static func fileName(for original: String, mark: String = "editado", attempt: Int) -> String {
         var base = original
         if base.lowercased().hasSuffix(".pdf") { base.removeLast(4) }
         // Al editar una copia anterior no se repite el añadido.
-        if let range = base.range(of: #" - editado( \d+)?$"#, options: .regularExpression), range.lowerBound > base.startIndex {
+        if let range = base.range(of: " - \(NSRegularExpression.escapedPattern(for: mark))( \\d+)?$", options: .regularExpression), range.lowerBound > base.startIndex {
             base.removeSubrange(range)
         }
-        return base + " - editado" + (attempt > 1 ? " \(attempt)" : "") + ".pdf"
+        return base + " - \(mark)" + (attempt > 1 ? " \(attempt)" : "") + ".pdf"
     }
 
-    public static func write(_ data: Data, copyOf original: String, in folder: URL) throws -> URL {
-        try write(data, in: folder) { fileName(for: original, attempt: $0) }
+    public static func write(_ data: Data, copyOf original: String, mark: String = "editado", in folder: URL) throws -> URL {
+        try write(data, in: folder) { fileName(for: original, mark: mark, attempt: $0) }
     }
 
-    /// Nombre del original sin la extensión ni el añadido « - editado».
-    public static func baseName(of original: String) -> String { String(fileName(for: original, attempt: 1).dropLast(" - editado.pdf".count)) }
+    /// Nombre del original sin la extensión ni el añadido.
+    public static func baseName(of original: String, mark: String = "editado") -> String { String(fileName(for: original, mark: mark, attempt: 1).dropLast(" - \(mark).pdf".count)) }
 
     /// «nombre.pdf», «nombre 2.pdf»…
     public static func write(_ data: Data, named name: String, in folder: URL) throws -> URL {

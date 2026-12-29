@@ -24,14 +24,14 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
         let width = (stringValue as NSString).size(withAttributes: [.font: base]).width, box = selection.element.bounds
         let ratio = width > 0 && box.width > box.height ? min(max(box.width / width, 0.75), 1.25) : 1
         font = NSFont(descriptor: base.fontDescriptor, size: size * ratio) ?? base
-        setAccessibilityLabel("Editar texto")
+        setAccessibilityLabel(L("Editar texto"))
         fit()
     }
 
     /// Texto nuevo: el clic queda a media altura de las letras.
     convenience init(at point: CGPoint, page index: Int, style: NewText.Style, in page: CGRect, finish: @escaping (_ cancel: Bool) -> Void) {
         self.init(.new(baseline: CGPoint(x: point.x, y: point.y + style.size * 0.35), page: index), in: page, finish: finish)
-        setAccessibilityLabel("Texto nuevo")
+        setAccessibilityLabel(L("Texto nuevo"))
         apply(style)
     }
 

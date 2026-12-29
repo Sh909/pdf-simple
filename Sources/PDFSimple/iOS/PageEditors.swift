@@ -19,12 +19,12 @@ private extension UIToolbar {
         let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
         var items: [UIBarButtonItem] = []
         if let step {
-            items.append(UIBarButtonItem(title: "Campo anterior", image: UIImage(systemName: "chevron.up"), primaryAction: UIAction(title: "Campo anterior", image: UIImage(systemName: "chevron.up")) { _ in step(-1) }))
-            items.append(UIBarButtonItem(title: "Campo siguiente", image: UIImage(systemName: "chevron.down"), primaryAction: UIAction(title: "Campo siguiente", image: UIImage(systemName: "chevron.down")) { _ in step(1) }))
+            items.append(UIBarButtonItem(title: L("Campo anterior"), image: UIImage(systemName: "chevron.up"), primaryAction: UIAction(title: L("Campo anterior"), image: UIImage(systemName: "chevron.up")) { _ in step(-1) }))
+            items.append(UIBarButtonItem(title: L("Campo siguiente"), image: UIImage(systemName: "chevron.down"), primaryAction: UIAction(title: L("Campo siguiente"), image: UIImage(systemName: "chevron.down")) { _ in step(1) }))
         }
-        items.append(UIBarButtonItem(primaryAction: UIAction(title: "Cancelar") { _ in cancel() }))
+        items.append(UIBarButtonItem(primaryAction: UIAction(title: L("Cancelar")) { _ in cancel() }))
         items.append(.flexibleSpace())
-        items.append(UIBarButtonItem(primaryAction: UIAction(title: "Listo") { _ in done() }))
+        items.append(UIBarButtonItem(primaryAction: UIAction(title: L("Listo")) { _ in done() }))
         bar.items = items
         bar.sizeToFit()
         return bar
@@ -62,13 +62,13 @@ final class LineEditor: UITextField, UITextFieldDelegate, PageEditor {
         let width = ((text ?? "") as NSString).size(withAttributes: [.font: base]).width, box = selection.element.bounds
         let ratio = width > 0 && box.width > box.height ? min(max(box.width / width, 0.75), 1.25) : 1
         pageFont = base.withSize(size * ratio)
-        accessibilityLabel = "Editar texto"
+        accessibilityLabel = L("Editar texto")
     }
 
     /// Texto nuevo: el toque queda a media altura de las letras.
     convenience init(at point: CGPoint, page: Int, style: NewText.Style, finish: @escaping (_ cancel: Bool) -> Void) {
         self.init(.new(baseline: CGPoint(x: point.x, y: point.y + style.size * 0.35), page: page), finish: finish)
-        accessibilityLabel = "Texto nuevo"
+        accessibilityLabel = L("Texto nuevo")
         apply(style)
     }
 

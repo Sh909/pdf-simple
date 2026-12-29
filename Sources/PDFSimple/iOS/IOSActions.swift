@@ -109,9 +109,9 @@ extension EditorModel {
         guard !isConfirming else { return false }
         isConfirming = true
         defer { isConfirming = false }
-        let answer = await Chooser.ask("¿Quieres guardar una copia de «\(document.name)» con los cambios?",
-                                       message: "Si no la guardas, los cambios se perderán. El original no se modifica.",
-                                       options: [("Guardar copia…", .default), ("No guardar", .destructive), ("Cancelar", .cancel)])
+        let answer = await Chooser.ask(L("¿Quieres guardar una copia de «\(document.name)» con los cambios?"),
+                                       message: L("Si no la guardas, los cambios se perderán. El original no se modifica."),
+                                       options: [(L("Guardar copia…"), .default), (L("No guardar"), .destructive), (L("Cancelar"), .cancel)])
         switch answer {
         case 0:
             guard await chooseFolderAndSave() else { return false }
@@ -125,7 +125,7 @@ extension EditorModel {
     /// Nombre de una carpeta como lo enseña la app Archivos.
     static func shownName(of folder: URL) -> String {
         if folder.standardizedFileURL == URL.documentsDirectory.standardizedFileURL { return "PDF Simple" }
-        if folder.lastPathComponent == "File Provider Storage" { return UIDevice.current.userInterfaceIdiom == .pad ? "En mi iPad" : "En mi iPhone" }
+        if folder.lastPathComponent == "File Provider Storage" { return UIDevice.current.userInterfaceIdiom == .pad ? L("En mi iPad") : L("En mi iPhone") }
         return (try? folder.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? folder.lastPathComponent
     }
 }

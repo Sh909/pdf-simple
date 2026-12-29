@@ -120,8 +120,9 @@ enum SignatureImage {
 
 /// Hoja para dibujar la firma o sacarla de una foto.
 struct SignatureSheet: View {
-    enum Ink: String, CaseIterable {
-        case black = "Negro", blue = "Azul"
+    enum Ink: CaseIterable {
+        case black, blue
+        var name: String { self == .black ? L("Negro") : L("Azul") }
         var color: CGColor { self == .black ? CGColor(srgbRed: 0.05, green: 0.05, blue: 0.08, alpha: 1) : CGColor(srgbRed: 0.07, green: 0.2, blue: 0.6, alpha: 1) }
     }
     let model: EditorModel
@@ -136,20 +137,20 @@ struct SignatureSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Tu firma").font(.headline)
+            Text(L("Tu firma")).font(.headline)
             pad
             HStack {
-                Picker("Tinta", selection: $ink) { ForEach(Ink.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).fixedSize()
+                Picker(L("Tinta"), selection: $ink) { ForEach(Ink.allCases, id: \.self) { Text($0.name).tag($0) } }.pickerStyle(.segmented).fixedSize()
                 Spacer()
-                Button("Usar una foto…") { Task { await choosePhoto() } }
-                Button("Borrar") { strokes = []; photo = nil; problem = nil }.disabled(isEmpty)
+                Button(L("Usar una foto…")) { Task { await choosePhoto() } }
+                Button(L("Borrar")) { strokes = []; photo = nil; problem = nil }.disabled(isEmpty)
             }
-            Toggle("Guardarla en \(Platform.device) para la próxima vez", isOn: $saves)
-            Text(problem ?? "Es la imagen de tu firma, no una firma digital con certificado.").font(.callout).foregroundStyle(problem == nil ? .secondary : Color.red)
+            Toggle(Platform.keepSignature, isOn: $saves)
+            Text(problem ?? L("Es la imagen de tu firma, no una firma digital con certificado.")).font(.callout).foregroundStyle(problem == nil ? .secondary : Color.red)
             HStack {
                 Spacer()
-                Button("Cancelar", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Añadir firma") { [saves] in
+                Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("Añadir firma")) { [saves] in
                     guard let png else { return }
                     dismiss()
                     Task { await model.addSignature(png, saving: saves) }
@@ -190,13 +191,13 @@ struct SignatureSheet: View {
             if isDrawing { strokes[strokes.count - 1].append(point) } else { strokes.append([point]); isDrawing = true }
         }.onEnded { _ in isDrawing = false })
         .accessibilityElement()
-        .accessibilityLabel("Zona para dibujar la firma")
+        .accessibilityLabel(L("Zona para dibujar la firma"))
     }
 
     private func choosePhoto() async {
         guard let data = await Platform.chooseSignaturePhoto() else { return }
         guard SignatureImage.png(photo: data, color: ink.color) != nil else {
-            problem = "No se distingue ninguna firma en esa imagen."
+            problem = L("No se distingue ninguna firma en esa imagen.")
             return
         }
         problem = nil

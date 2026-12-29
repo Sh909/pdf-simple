@@ -16,14 +16,14 @@ struct License: Identifiable, Hashable {
             let name = file.deletingPathExtension().lastPathComponent
             return (names[name] ?? name, file)
         }
-        found.append(("Fuentes Liberation", resources.appendingPathComponent("Fonts/LICENSE")))
+        found.append((L("Fuentes Liberation"), resources.appendingPathComponent("Fonts/LICENSE")))
         return found.compactMap { name, file in
             guard let data = try? Data(contentsOf: file) else { return nil }
             return License(name: name, text: String(decoding: data, as: UTF8.self))
         }.sorted { ($0.rank, $0.name.lowercased()) < ($1.rank, $1.name.lowercased()) }
     }
 
-    private static let names = ["pdfium": "PDFium", "qpdf-NOTICE": "qpdf (avisos)", "pdfium-binaries": "PDFium (binarios)"]
+    private static let names = ["pdfium": "PDFium", "qpdf-NOTICE": L("qpdf (avisos)"), "pdfium-binaries": "PDFium (binarios)"]
     /// Primero la app y lo principal; después, lo que va dentro de PDFium.
-    private var rank: Int { ["PDF Simple", "PDFium", "PDFium (binarios)", "qpdf", "qpdf (avisos)", "Fuentes Liberation"].firstIndex(of: name) ?? 99 }
+    private var rank: Int { ["PDF Simple", "PDFium", "PDFium (binarios)", "qpdf", L("qpdf (avisos)"), L("Fuentes Liberation")].firstIndex(of: name) ?? 99 }
 }

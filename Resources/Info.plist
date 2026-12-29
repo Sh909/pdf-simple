@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDevelopmentRegion</key><string>es</string>
-	<key>CFBundleLocalizations</key><array><string>es</string></array>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>es</string><string>pt</string><string>it</string><string>fr</string><string>de</string><string>el</string><string>nl</string><string>da</string><string>nb</string><string>pl</string><string>cs</string><string>ro</string><string>ja</string><string>ko</string></array>
 	<key>CFBundleExecutable</key><string>PDFSimple</string>
 	<key>CFBundleIdentifier</key><string>local.pdfsimple.app</string>
 	<key>CFBundleName</key><string>PDF Simple</string>
@@ -16,7 +16,7 @@
 	<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 	<key>CFBundleDocumentTypes</key>
 	<array><dict>
-		<key>CFBundleTypeName</key><string>Documento PDF</string>
+		<key>CFBundleTypeName</key><string>PDF Document</string>
 		<key>CFBundleTypeRole</key><string>Editor</string>
 		<key>LSHandlerRank</key><string>Alternate</string>
 		<key>LSItemContentTypes</key><array><string>com.adobe.pdf</string></array>

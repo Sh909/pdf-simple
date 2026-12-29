@@ -10,20 +10,20 @@ struct TextStyleBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Picker("Fuente", selection: style.family) {
-                if format.family == nil { Text("Del documento").tag(NewText.Family?.none) }
+            Picker(L("Fuente"), selection: style.family) {
+                if format.family == nil { Text(L("Del documento")).tag(NewText.Family?.none) }
                 ForEach(NewText.Family.allCases, id: \.self) { Text($0.rawValue).tag(NewText.Family?.some($0)) }
             }
             .pickerWidth(150)
-            Picker("Tamaño", selection: style.size) {
+            Picker(L("Tamaño"), selection: style.size) {
                 // El tamaño puede venir de una línea del documento y no estar en la lista.
                 ForEach(Set(Self.sizes + [format.size]).sorted(), id: \.self) { Text(Double($0), format: .number).tag($0) }
             }
             .pickerWidth(70)
-            Toggle("Negrita", systemImage: "bold", isOn: style.isBold).keyboardShortcut("b").help("Negrita (⌘B)")
-            Toggle("Cursiva", systemImage: "italic", isOn: style.isItalic).keyboardShortcut("i").help("Cursiva (⌘I)")
-            Picker("Color", selection: style.color) {
-                if format.color == nil { Text("Original").tag(NewText.Color?.none) }
+            Toggle(L("Negrita"), systemImage: "bold", isOn: style.isBold).keyboardShortcut("b").help(L("Negrita (⌘B)"))
+            Toggle(L("Cursiva"), systemImage: "italic", isOn: style.isItalic).keyboardShortcut("i").help(L("Cursiva (⌘I)"))
+            Picker(L("Color"), selection: style.color) {
+                if format.color == nil { Text(L("Original")).tag(NewText.Color?.none) }
                 ForEach(NewText.Color.allCases, id: \.self) { Text($0.name).tag(NewText.Color?.some($0)) }
             }
             .pickerWidth(90)
@@ -36,7 +36,7 @@ struct TextStyleBar: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
         .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Formato del texto")
+        .accessibilityLabel(L("Formato del texto"))
     }
 
     private var style: Binding<TextFormat> { Binding { format } set: { new in Task { await model.setTextFormat(new) } } }
@@ -45,11 +45,11 @@ struct TextStyleBar: View {
 extension NewText.Color {
     var name: String {
         switch self {
-        case .black: "Negro"
-        case .gray: "Gris"
-        case .red: "Rojo"
-        case .blue: "Azul"
-        case .green: "Verde"
+        case .black: L("Negro")
+        case .gray: L("Gris")
+        case .red: L("Rojo")
+        case .blue: L("Azul")
+        case .green: L("Verde")
         }
     }
 }
@@ -64,30 +64,30 @@ struct PageCommands: View {
 
     var body: some View {
         let count = model.targets(at: position).count, several = count > 1
-        Button("Girar a la izquierda") { rotate(clockwise: false) }
+        Button(L("Girar a la izquierda")) { rotate(clockwise: false) }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("l") : nil).disabled(!model.canRotatePage)
-        Button("Girar a la derecha") { rotate(clockwise: true) }
+        Button(L("Girar a la derecha")) { rotate(clockwise: true) }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("r") : nil).disabled(!model.canRotatePage)
         Divider()
-        Button("Mover hacia arriba") { model.movePage(from: position, by: -1) }
+        Button(L("Mover hacia arriba")) { model.movePage(from: position, by: -1) }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut(.upArrow, modifiers: [.command, .option]) : nil)
             .disabled(!model.canMovePage(from: position, by: -1))
-        Button("Mover hacia abajo") { model.movePage(from: position, by: 1) }
+        Button(L("Mover hacia abajo")) { model.movePage(from: position, by: 1) }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut(.downArrow, modifiers: [.command, .option]) : nil)
             .disabled(!model.canMovePage(from: position, by: 1))
         Divider()
-        Button("Añadir PDF detrás…") { model.chooseFilesAndAdd(after: position) }.disabled(!model.canAdd || model.isAddingFiles)
-        Button(several ? "Extraer \(count) páginas…" : "Extraer página…") { Task { await model.chooseFolderAndExtract(at: position) } }
+        Button(L("Añadir PDF detrás…")) { model.chooseFilesAndAdd(after: position) }.disabled(!model.canAdd || model.isAddingFiles)
+        Button(several ? L("Extraer \(count) páginas…") : L("Extraer página…")) { Task { await model.chooseFolderAndExtract(at: position) } }
             .disabled(count == 0 || model.isSaving || model.isEditing)
         Divider()
         // Desde las miniaturas la página puede no ser la que se ve: estas órdenes solo están en el menú Página.
         if isCurrentPage {
-            Button(several ? "Reconocer texto en \(count) páginas" : "Reconocer texto en la página") { Task { await model.recognizeText() } }.disabled(!model.canAdd)
-            Button("Reconocer texto en todo el documento") { Task { await model.recognizeText(inWholeDocument: true) } }.disabled(!model.canAdd)
+            Button(several ? L("Reconocer texto en \(count) páginas") : L("Reconocer texto en la página")) { Task { await model.recognizeText() } }.disabled(!model.canAdd)
+            Button(L("Reconocer texto en todo el documento")) { Task { await model.recognizeText(inWholeDocument: true) } }.disabled(!model.canAdd)
         }
-        Button(several ? "Copiar el texto de \(count) páginas" : "Copiar el texto de la página") { Task { await model.copyText(at: position) } }.disabled(count == 0)
+        Button(several ? L("Copiar el texto de \(count) páginas") : L("Copiar el texto de la página")) { Task { await model.copyText(at: position) } }.disabled(count == 0)
         Divider()
-        Button(several ? "Borrar \(count) páginas" : "Borrar página") { model.deletePage(at: position) }.disabled(!model.canDeletePages(at: position))
+        Button(several ? L("Borrar \(count) páginas") : L("Borrar página")) { model.deletePage(at: position) }.disabled(!model.canDeletePages(at: position))
     }
 
     private func rotate(clockwise: Bool) { Task { await model.rotatePage(at: position, clockwise: clockwise) } }
@@ -102,17 +102,17 @@ struct SplitSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Dividir en varios PDF").font(.headline)
+            Text(L("Dividir en varios PDF")).font(.headline)
             HStack {
-                TextField("Páginas por archivo", value: $size, format: .number).frame(width: 60).multilineTextAlignment(.trailing)
-                Stepper("páginas por archivo", value: $size, in: 1...max(1, pageCount - 1))
+                TextField(L("Páginas por archivo"), value: $size, format: .number).frame(width: 60).multilineTextAlignment(.trailing)
+                Stepper(L("páginas por archivo"), value: $size, in: 1...max(1, pageCount - 1))
             }
-            Text(isValid ? "Se crearán \((pageCount + size - 1) / size) archivos en una carpeta nueva. El original no cambia."
-                         : "Escribe un número entre 1 y \(pageCount - 1).").foregroundStyle(.secondary)
+            Text(isValid ? L("Se crearán \((pageCount + size - 1) / size) archivos en una carpeta nueva. El original no cambia.")
+                         : L("Escribe un número entre 1 y \(pageCount - 1).")).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("Cancelar", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Elegir carpeta…") { [size] in
+                Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("Elegir carpeta…")) { [size] in
                     dismiss()
                     Task { await model.chooseFolderAndSplit(every: size) }
                 }
@@ -147,7 +147,7 @@ struct Thumbnail: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Página \(number)")
+        .accessibilityLabel(L("Página \(number)"))
         // Se dibuja al aparecer y se cancela si se pasa de largo.
         .task(id: document.thumbnailKey(page), priority: .utility) {
             // Mientras se dibuja la versión nueva sigue a la vista la anterior.

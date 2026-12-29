@@ -7,9 +7,12 @@ import UniformTypeIdentifiers
 /// Lo que cambia entre el Mac y el iPhone o el iPad para las vistas y el modelo que comparten.
 @MainActor enum Platform {
     private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
-    static var device: String { isPad ? "este iPad" : "este iPhone" }
-    static var drawingHint: String { isPad ? "Dibuja aquí con el dedo o el Apple Pencil" : "Dibuja aquí con el dedo" }
-    static let recognizeHint = "Para buscar en él, usa Reconocer texto, en el menú Página."
+    static var privacy: String {
+        isPad ? L("Todo se hace en tu iPad. El PDF original nunca se modifica.") : L("Todo se hace en tu iPhone. El PDF original nunca se modifica.")
+    }
+    static var keepSignature: String { isPad ? L("Guardarla en este iPad para la próxima vez") : L("Guardarla en este iPhone para la próxima vez") }
+    static var drawingHint: String { isPad ? L("Dibuja aquí con el dedo o el Apple Pencil") : L("Dibuja aquí con el dedo") }
+    static let recognizeHint = L("Para buscar en él, usa Reconocer texto, en el menú Página.")
 
     static func copy(_ text: String) { UIPasteboard.general.string = text }
     static func selectAll() { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }

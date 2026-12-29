@@ -34,15 +34,15 @@ final class ElementAccessibility: NSAccessibilityElement {
     override func accessibilityLabel() -> String? {
         switch element.kind {
         case .text: nil
-        case .image: "Imagen"
-        case .group: "Contenido agrupado"
+        case .image: L("Imagen")
+        case .group: L("Contenido agrupado")
         case .annotation(let annotation): annotation.name
         }
     }
     override func accessibilityHelp() -> String? {
-        if !element.isEditable { return "No se puede editar" }
-        if case .annotation = element.kind { return "Pulsa para seleccionarla. Suprimir la quita." }
-        return element.kind == .image ? "Pulsa para seleccionarla. Las flechas la mueven." : "Pulsa para seleccionarlo. Intro lo edita y las flechas lo mueven."
+        if !element.isEditable { return L("No se puede editar") }
+        if case .annotation = element.kind { return L("Pulsa para seleccionarla. Suprimir la quita.") }
+        return element.kind == .image ? L("Pulsa para seleccionarla. Las flechas la mueven.") : L("Pulsa para seleccionarlo. Intro lo edita y las flechas lo mueven.")
     }
     override func isAccessibilitySelected() -> Bool { view?.selected == element }
     override func accessibilityFrame() -> NSRect {
@@ -64,14 +64,14 @@ final class ElementAccessibility: NSAccessibilityElement {
             }
         }
         switch element.kind {
-        case .text: return [action("Editar") { $0.beginEditing($1) }, action("Borrar") { view, _ in view.deleteSelection() }]
+        case .text: return [action(L("Editar")) { $0.beginEditing($1) }, action(L("Borrar")) { view, _ in view.deleteSelection() }]
         case .image:
-            return [action("Reemplazar") { view, _ in view.replaceImage() },
-                    action("Ampliar") { $0.resize($1, by: 1.1) }, action("Reducir") { $0.resize($1, by: 0.9) },
-                    action("Borrar") { view, _ in view.deleteSelection() }]
+            return [action(L("Reemplazar")) { view, _ in view.replaceImage() },
+                    action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) },
+                    action(L("Borrar")) { view, _ in view.deleteSelection() }]
         case .annotation(let annotation):
-            let remove = action("Quitar") { view, _ in view.deleteSelection() }
-            return annotation.type == .other ? [remove] : [action(annotation.type == .note ? "Editar" : "Comentar") { view, _ in view.editNote() }, remove]
+            let remove = action(L("Quitar")) { view, _ in view.deleteSelection() }
+            return annotation.type == .other ? [remove] : [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }, remove]
         case .group: return nil
         }
     }
@@ -107,7 +107,7 @@ final class FieldAccessibility: NSAccessibilityElement {
         }
     }
     override func accessibilityHelp() -> String? {
-        field.isReadOnly ? "Solo lectura" : field.isRequired ? "Obligatorio" : nil
+        field.isReadOnly ? L("Solo lectura") : field.isRequired ? L("Obligatorio") : nil
     }
     override func isAccessibilityEnabled() -> Bool { !field.isReadOnly }
     override func accessibilityFrame() -> NSRect {

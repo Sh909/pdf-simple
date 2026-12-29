@@ -49,7 +49,7 @@ struct MainView: View {
                     Divider()
                 }
                 PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
-                           label: "Página \(model.currentPage + 1) de \(model.pageCount)", zoom: model.zoom, selection: model.selection,
+                           label: L("Página \(model.currentPage + 1) de \(model.pageCount)"), zoom: model.zoom, selection: model.selection,
                            tool: model.tool, mark: model.mark, markColor: model.markColor, newTextStyle: model.newTextStyle,
                            matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
                     // El lienzo se aparta él mismo del teclado.
@@ -68,12 +68,12 @@ struct MainView: View {
             Color.clear
         } else {
             ContentUnavailableView {
-                Label("Ningún PDF abierto", systemImage: "doc.richtext")
+                Label(L("Ningún PDF abierto"), systemImage: "doc.richtext")
             } description: {
-                Text("Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia.")
+                Text(L("Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia."))
             } actions: {
-                Button("Abrir PDF…") { model.chooseFile() }.buttonStyle(.borderedProminent)
-                Button("Unir varios PDF…") { model.chooseFilesAndMerge() }
+                Button(L("Abrir PDF…")) { model.chooseFile() }.buttonStyle(.borderedProminent)
+                Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }
             }
         }
     }
@@ -81,9 +81,9 @@ struct MainView: View {
     private func sidebar(_ document: OpenDocument) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text(isSelecting ? "\(model.selectedPages.count) de \(model.pageCount)" : "Páginas").font(.headline).monospacedDigit()
+                Text(isSelecting ? L("\(model.selectedPages.count) de \(model.pageCount)") : L("Páginas")).font(.headline).monospacedDigit()
                 Spacer()
-                Button(isSelecting ? "Hecho" : "Elegir") { isSelecting.toggle() }.font(.subheadline).accessibilityLabel(isSelecting ? "Hecho" : "Elegir varias páginas")
+                Button(isSelecting ? L("Hecho") : L("Elegir")) { isSelecting.toggle() }.font(.subheadline).accessibilityLabel(isSelecting ? L("Hecho") : L("Elegir varias páginas"))
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             PageGrid(model: model, document: document, pages: model.pages, isSelecting: isSelecting, isSidebar: true)
@@ -106,9 +106,9 @@ struct MainView: View {
 
     private var noticeText: String? {
         switch model.tool {
-        case .text: "Toca donde quieras escribir."
-        case .note: "Toca donde quieras poner la nota."
-        case .mark: model.hint ?? "Pasa el dedo por el texto. Con dos dedos se desplaza la página."
+        case .text: L("Toca donde quieras escribir.")
+        case .note: L("Toca donde quieras poner la nota.")
+        case .mark: model.hint ?? L("Pasa el dedo por el texto. Con dos dedos se desplaza la página.")
         case .none: model.selectionNotice ?? model.hint
         }
     }
@@ -122,7 +122,7 @@ struct MainView: View {
             if let text = noticeText {
                 HStack(spacing: 12) {
                     Label(text, systemImage: model.selectionNotice == nil ? "info.circle" : "lock").font(.callout)
-                    if model.tool == .text || model.tool == .note { Button("Cancelar") { model.cancelTool() }.font(.callout.bold()) }
+                    if model.tool == .text || model.tool == .note { Button(L("Cancelar")) { model.cancelTool() }.font(.callout.bold()) }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18)).padding(.bottom, 10)
@@ -135,9 +135,9 @@ struct MainView: View {
 
     private var pageIndicator: some View {
         HStack(spacing: 4) {
-            Button("Página anterior", systemImage: "chevron.left") { model.goToPage(model.currentPage - 1) }.disabled(!model.canGoBack).padding(8)
-            Text("\(model.currentPage + 1) de \(model.pageCount)").monospacedDigit().accessibilityLabel("Página \(model.currentPage + 1) de \(model.pageCount)")
-            Button("Página siguiente", systemImage: "chevron.right") { model.goToPage(model.currentPage + 1) }.disabled(!model.canGoForward).padding(8)
+            Button(L("Página anterior"), systemImage: "chevron.left") { model.goToPage(model.currentPage - 1) }.disabled(!model.canGoBack).padding(8)
+            Text(L("\(model.currentPage + 1) de \(model.pageCount)")).monospacedDigit().accessibilityLabel(L("Página \(model.currentPage + 1) de \(model.pageCount)"))
+            Button(L("Página siguiente"), systemImage: "chevron.right") { model.goToPage(model.currentPage + 1) }.disabled(!model.canGoForward).padding(8)
         }
         .font(.callout).labelStyle(.iconOnly).padding(.horizontal, 6)
         .background(.regularMaterial, in: Capsule()).padding(.bottom, 10)
@@ -146,44 +146,44 @@ struct MainView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if model.document != nil {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Páginas", systemImage: isWide ? "sidebar.left" : "square.grid.2x2") {
+                Button(L("Páginas"), systemImage: isWide ? "sidebar.left" : "square.grid.2x2") {
                     if isWide { showsSidebar.toggle() } else { Task { await model.finishTextEditing(); showsPages = true } }
                 }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Buscar", systemImage: "magnifyingglass") { Task { await model.startSearch() } }
-                Button("Guardar copia", systemImage: "square.and.arrow.down") { Task { await model.chooseFolderAndSave() } }
+                Button(L("Buscar"), systemImage: "magnifyingglass") { Task { await model.startSearch() } }
+                Button(L("Guardar copia"), systemImage: "square.and.arrow.down") { Task { await model.chooseFolderAndSave() } }
                     .disabled(model.isSaving || model.isEditing)
-                Menu("Más", systemImage: "ellipsis.circle") { moreMenu }
+                Menu(L("Más"), systemImage: "ellipsis.circle") { moreMenu }
             }
             ToolbarItemGroup(placement: .bottomBar) {
-                Button("Deshacer", systemImage: "arrow.uturn.backward") { model.undo() }.disabled(!model.canUndo)
-                Button("Rehacer", systemImage: "arrow.uturn.forward") { model.redo() }.disabled(!model.canRedo)
+                Button(L("Deshacer"), systemImage: "arrow.uturn.backward") { model.undo() }.disabled(!model.canUndo)
+                Button(L("Rehacer"), systemImage: "arrow.uturn.forward") { model.redo() }.disabled(!model.canRedo)
                 Spacer()
-                Button("Añadir texto", systemImage: "character.textbox") { Task { await model.startPlacingText() } }.disabled(!model.canAdd)
-                Menu("Añadir imagen", systemImage: "photo.badge.plus") { ImageSources { source in await model.chooseImageAndAdd(from: source) } }.disabled(!model.canAdd)
-                Menu("Anotar y firmar", systemImage: "highlighter") { AnnotationCommands(model: model) }
+                Button(L("Añadir texto"), systemImage: "character.textbox") { Task { await model.startPlacingText() } }.disabled(!model.canAdd)
+                Menu(L("Añadir imagen"), systemImage: "photo.badge.plus") { ImageSources { source in await model.chooseImageAndAdd(from: source) } }.disabled(!model.canAdd)
+                Menu(L("Anotar y firmar"), systemImage: "highlighter") { AnnotationCommands(model: model) }
             }
         } else {
-            ToolbarItem(placement: .topBarTrailing) { Button("Acerca de", systemImage: "info.circle") { showsAbout = true } }
+            ToolbarItem(placement: .topBarTrailing) { Button(L("Acerca de"), systemImage: "info.circle") { showsAbout = true } }
         }
     }
 
     @ViewBuilder private var moreMenu: some View {
         Section {
-            Button("Compartir copia…", systemImage: "square.and.arrow.up") { Task { await model.shareCopy() } }.disabled(model.isSaving || model.isEditing)
-            Button("Reducir o proteger la copia…", systemImage: "lock.doc") { Task { await model.chooseCopyOptions() } }.disabled(model.isSaving || model.isEditing)
-            Button("Dividir en varios PDF…", systemImage: "square.split.2x1") { model.isChoosingSplit = true }.disabled(!model.canSplit)
+            Button(L("Compartir copia…"), systemImage: "square.and.arrow.up") { Task { await model.shareCopy() } }.disabled(model.isSaving || model.isEditing)
+            Button(L("Reducir o proteger la copia…"), systemImage: "lock.doc") { Task { await model.chooseCopyOptions() } }.disabled(model.isSaving || model.isEditing)
+            Button(L("Dividir en varios PDF…"), systemImage: "square.split.2x1") { model.isChoosingSplit = true }.disabled(!model.canSplit)
         }
         Section {
-            Menu("Página", systemImage: "doc") { PageCommands(model: model, position: model.currentPage, isCurrentPage: true) }
-            Button("Ajustar a la pantalla", systemImage: "arrow.up.left.and.down.right.magnifyingglass") { model.zoom = .fit }
+            Menu(L("Página"), systemImage: "doc") { PageCommands(model: model, position: model.currentPage, isCurrentPage: true) }
+            Button(L("Ajustar a la pantalla"), systemImage: "arrow.up.left.and.down.right.magnifyingglass") { model.zoom = .fit }
         }
         Section {
-            Button("Abrir otro PDF…", systemImage: "folder") { model.chooseFile() }
-            Button("Unir varios PDF…", systemImage: "doc.on.doc") { model.chooseFilesAndMerge() }
-            Button("Cerrar", systemImage: "xmark") { Task { await model.confirmAndClose() } }
-            Button("Acerca de PDF Simple", systemImage: "info.circle") { showsAbout = true }
+            Button(L("Abrir otro PDF…"), systemImage: "folder") { model.chooseFile() }
+            Button(L("Unir varios PDF…"), systemImage: "doc.on.doc") { model.chooseFilesAndMerge() }
+            Button(L("Cerrar"), systemImage: "xmark") { Task { await model.confirmAndClose() } }
+            Button(L("Acerca de PDF Simple"), systemImage: "info.circle") { showsAbout = true }
         }
     }
 }
@@ -193,8 +193,8 @@ struct ImageSources: View {
     let choose: @MainActor (EditorModel.ImageSource) async -> Void
 
     var body: some View {
-        Button("Fotos", systemImage: "photo.on.rectangle") { Task { await choose(.photos) } }
-        Button("Archivos", systemImage: "folder") { Task { await choose(.files) } }
+        Button(L("Fotos"), systemImage: "photo.on.rectangle") { Task { await choose(.photos) } }
+        Button(L("Archivos"), systemImage: "folder") { Task { await choose(.files) } }
     }
 }
 
@@ -206,20 +206,20 @@ struct SelectionBar: View {
     var body: some View {
         HStack(spacing: 18) {
             if case .text(let text) = element.kind {
-                Button("Editar", systemImage: "pencil") { (model.pageArea as? PageScrollView)?.editSelection() }
-                Button("Copiar", systemImage: "doc.on.doc") { Platform.copy(text) }
+                Button(L("Editar"), systemImage: "pencil") { (model.pageArea as? PageScrollView)?.editSelection() }
+                Button(L("Copiar"), systemImage: "doc.on.doc") { Platform.copy(text) }
             } else {
-                Menu("Reemplazar", systemImage: "photo.badge.arrow.down") { ImageSources { source in await model.chooseImageAndReplace(from: source) } }
+                Menu(L("Reemplazar"), systemImage: "photo.badge.arrow.down") { ImageSources { source in await model.chooseImageAndReplace(from: source) } }
             }
-            Button("Borrar", systemImage: "trash", role: .destructive) { Task { await model.deleteSelection() } }
+            Button(L("Borrar"), systemImage: "trash", role: .destructive) { Task { await model.deleteSelection() } }
         }
         .disabled(model.isEditing)
-        .labelStyle(.titleAndIcon).font(.callout).lineLimit(1)
+        .labelStyle(.titleAndIcon).font(.callout).lineLimit(1).minimumScaleFactor(0.7)
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background(.regularMaterial, in: Capsule())
         .padding(.bottom, 10)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Selección")
+        .accessibilityLabel(L("Selección"))
     }
 }
 
@@ -232,28 +232,28 @@ struct ModelAlerts: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert(model.errorTitle, isPresented: isPresent($model.errorMessage)) {
-                Button("Aceptar") {}
+                Button(L("Aceptar")) {}
             } message: { Text(model.errorMessage ?? "") }
             .alert(model.openNotice?.title ?? "", isPresented: isPresent($model.openNotice), presenting: model.openNotice) { _ in
-                Button("Entendido") {}
+                Button(L("Entendido")) {}
             } message: { Text($0.message) }
-            .alert("Copia guardada", isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { _ in
-                Button("Aceptar") {}
+            .alert(L("Copia guardada"), isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { _ in
+                Button(L("Aceptar")) {}
             } message: { url in
-                Text("Se ha guardado «\(url.lastPathComponent)» en «\(EditorModel.shownName(of: url.deletingLastPathComponent()))». \(model.savedNote.map { $0 + " " } ?? "")El original no ha cambiado.")
+                Text(L("Se ha guardado «\(url.lastPathComponent)» en «\(EditorModel.shownName(of: url.deletingLastPathComponent()))».") + " " + (model.savedNote.map { $0 + " " } ?? "") + L("El original no ha cambiado."))
             }
-            .alert("PDF protegido", isPresented: isPresent($model.passwordRequest), presenting: model.passwordRequest) { request in
-                SecureField("Contraseña", text: $password)
-                Button("Abrir") {
+            .alert(L("PDF protegido"), isPresented: isPresent($model.passwordRequest), presenting: model.passwordRequest) { request in
+                SecureField(L("Contraseña"), text: $password)
+                Button(L("Abrir")) {
                     let entered = password
                     password = ""
                     Task { await model.submitPassword(entered, for: request) }
                 }
-                Button("Cancelar", role: .cancel) { password = ""; model.cancelPassword(request) }
+                Button(L("Cancelar"), role: .cancel) { password = ""; model.cancelPassword(request) }
             } message: { request in
                 Text(request.wasWrong
-                     ? "La contraseña no es correcta. Vuelve a escribir la de «\(request.url.lastPathComponent)»."
-                     : "Escribe la contraseña de «\(request.url.lastPathComponent)».")
+                     ? L("La contraseña no es correcta. Vuelve a escribir la de «\(request.url.lastPathComponent)».")
+                     : L("Escribe la contraseña de «\(request.url.lastPathComponent)»."))
             }
     }
 
@@ -269,15 +269,15 @@ struct ProgressPanel: View {
     var body: some View {
         if let reading = model.recognition {
             panel(cancel: model.cancelRecognition) {
-                if reading.total == 0 { ProgressView("Buscando páginas escaneadas…") } else {
-                    ProgressView("Leídas \(reading.done) de \(reading.total) páginas", value: Double(reading.done), total: Double(reading.total))
+                if reading.total == 0 { ProgressView(L("Buscando páginas escaneadas…")) } else {
+                    ProgressView(L("Leídas \(reading.done) de \(reading.total) páginas"), value: Double(reading.done), total: Double(reading.total))
                 }
                 if reading.total > 0, reading.done == 0 {
-                    Text("La primera vez puede tardar un minuto en empezar.").font(.callout).foregroundStyle(.secondary)
+                    Text(L("La primera vez puede tardar un minuto en empezar.")).font(.callout).foregroundStyle(.secondary)
                 }
             }
         } else if let split = model.splitProgress {
-            panel(cancel: model.cancelSplit) { ProgressView("\(split.done) de \(split.total) archivos", value: Double(split.done), total: Double(split.total)) }
+            panel(cancel: model.cancelSplit) { ProgressView(L("\(split.done) de \(split.total) archivos"), value: Double(split.done), total: Double(split.total)) }
         } else if model.isLoading || model.isSaving || (model.isAddingFiles && model.passwordRequest == nil) {
             ProgressView().controlSize(.large)
         }
@@ -286,7 +286,7 @@ struct ProgressPanel: View {
     private func panel(cancel: @escaping () -> Void, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(spacing: 12) {
             content().frame(width: 220)
-            Button("Cancelar", role: .cancel, action: cancel)
+            Button(L("Cancelar"), role: .cancel, action: cancel)
         }
         .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
@@ -302,11 +302,11 @@ struct AboutView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("PDF Simple").font(.title2.bold())
-                        Text("Versión \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "de desarrollo")").foregroundStyle(.secondary)
-                        Text("Todo se hace en \(Platform.device). El PDF original nunca se modifica.")
+                        Text(L("Versión \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L("de desarrollo"))")).foregroundStyle(.secondary)
+                        Text(Platform.privacy)
                     }
                 }
-                Section("Licencias") {
+                Section(L("Licencias")) {
                     ForEach(licenses) { license in
                         NavigationLink(license.name) {
                             ScrollView { Text(license.text).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding() }
@@ -315,8 +315,8 @@ struct AboutView: View {
                     }
                 }
             }
-            .navigationTitle("Acerca de").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Cerrar", systemImage: "xmark") { dismiss() } }
+            .navigationTitle(L("Acerca de")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button(L("Cerrar"), systemImage: "xmark") { dismiss() } }
         }
     }
 }

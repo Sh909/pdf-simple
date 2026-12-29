@@ -57,7 +57,7 @@ struct PageGrid: View {
         .accessibilityActions { PageCommands(model: model, position: position) }
         .onDrag {
             dragged = page
-            return NSItemProvider(object: "Página \(position + 1)" as NSString)
+            return NSItemProvider(object: L("Página \(position + 1)") as NSString)
         }
         .onDrop(of: [.text], isTargeted: Binding { dropTarget == page } set: { dropTarget = $0 ? page : (dropTarget == page ? nil : dropTarget) }) { _ in
             defer { dragged = nil }
@@ -92,11 +92,11 @@ struct PagesSheet: View {
                     PageGrid(model: model, document: document, pages: model.pages, isSelecting: isSelecting) { dismiss() }
                 }
             }
-            .navigationTitle(isSelecting ? "\(model.selectedPages.count) de \(model.pageCount)" : "Páginas")
+            .navigationTitle(isSelecting ? L("\(model.selectedPages.count) de \(model.pageCount)") : L("Páginas"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button(isSelecting ? "Hecho" : "Seleccionar") { isSelecting.toggle() } }
-                ToolbarItem(placement: .topBarTrailing) { Button("Cerrar", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .topBarLeading) { Button(isSelecting ? L("Hecho") : L("Seleccionar")) { isSelecting.toggle() } }
+                ToolbarItem(placement: .topBarTrailing) { Button(L("Cerrar"), systemImage: "xmark") { dismiss() } }
                 ToolbarItemGroup(placement: .bottomBar) { PageToolbar(model: model) }
             }
         }
@@ -110,13 +110,13 @@ struct PageToolbar: View {
     let model: EditorModel
 
     var body: some View {
-        Button("Deshacer", systemImage: "arrow.uturn.backward") { model.undo() }.disabled(!model.canUndo)
+        Button(L("Deshacer"), systemImage: "arrow.uturn.backward") { model.undo() }.disabled(!model.canUndo)
         Spacer()
-        Button("Girar a la derecha", systemImage: "rotate.right") { Task { await model.rotatePage(at: model.currentPage, clockwise: true) } }.disabled(!model.canRotatePage)
+        Button(L("Girar a la derecha"), systemImage: "rotate.right") { Task { await model.rotatePage(at: model.currentPage, clockwise: true) } }.disabled(!model.canRotatePage)
         Spacer()
-        Button("Borrar", systemImage: "trash") { model.deleteCurrentPage() }.disabled(!model.canDeletePage)
+        Button(L("Borrar"), systemImage: "trash") { model.deleteCurrentPage() }.disabled(!model.canDeletePage)
         Spacer()
-        Menu("Más", systemImage: "ellipsis.circle") { PageCommands(model: model, position: model.currentPage, isCurrentPage: true) }
+        Menu(L("Más"), systemImage: "ellipsis.circle") { PageCommands(model: model, position: model.currentPage, isCurrentPage: true) }
     }
 }
 #endif

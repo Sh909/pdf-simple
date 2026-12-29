@@ -21,6 +21,7 @@
 - **Buscar** texto en todo el documento, sin distinguir mayúsculas ni acentos.
 - **Deshacer y rehacer** todos los cambios, y uso con teclado.
 - PDF con contraseña, y avisos para los firmados y los escaneados.
+- **15 idiomas:** español, inglés, portugués, italiano, francés, alemán, griego, neerlandés, danés, noruego, polaco, checo, rumano, japonés y coreano. Usa el de tu dispositivo; si no está, inglés.
 
 ## En qué se diferencia
 
@@ -84,7 +85,7 @@ Para instalarla en un dispositivo necesitas un perfil de Apple que lo incluya. S
 
 ## English
 
-PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, reorders, rotates or deletes pages, merges, splits or extracts PDFs, searches text, highlights, adds notes and places your handwritten signature. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface is in Spanish. [Download the latest release](https://github.com/Sh909/pdf-simple/releases/latest); it is not notarized, so the first time allow it in System Settings › Privacy & Security. To build it yourself, install the Command Line Tools and CMake, then run `scripts/make-app.sh`. The iPhone and iPad version (iOS 17+) has the same features and must be built from source with `scripts/make-ios-app.sh`; so far it has only been tested in the simulator.
+PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, reorders, rotates or deletes pages, merges, splits or extracts PDFs, searches text, highlights, adds notes and places your handwritten signature. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface follows your device language: English, Spanish, Portuguese, Italian, French, German, Greek, Dutch, Danish, Norwegian, Polish, Czech, Romanian, Japanese or Korean (English for any other). [Download the latest release](https://github.com/Sh909/pdf-simple/releases/latest); it is not notarized, so the first time allow it in System Settings › Privacy & Security. To build it yourself, install the Command Line Tools and CMake, then run `scripts/make-app.sh`. The iPhone and iPad version (iOS 17+) has the same features and must be built from source with `scripts/make-ios-app.sh`; so far it has only been tested in the simulator.
 
 ## Licencia
 

@@ -8,16 +8,16 @@ struct SearchBar: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Buscar en el PDF", text: $search.query)
+            TextField(L("Buscar en el PDF"), text: $search.query)
                 .textFieldStyle(.roundedBorder).frame(minWidth: 120, maxWidth: 260).focused($isFocused)
                 .onSubmit { search.step(Platform.isShiftPressed ? -1 : 1); isFocused = true }
             if let status = search.status {
                 Text(status).font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             }
             Spacer(minLength: 0)
-            Button("Resultado anterior", systemImage: "chevron.left") { search.step(-1) }.disabled(search.results.isEmpty).help("Resultado anterior (⇧⌘G)")
-            Button("Resultado siguiente", systemImage: "chevron.right") { search.step(1) }.disabled(search.results.isEmpty).help("Resultado siguiente (⌘G)")
-            Button("Listo") { search.close() }.labelStyle(.titleOnly)
+            Button(L("Resultado anterior"), systemImage: "chevron.left") { search.step(-1) }.disabled(search.results.isEmpty).help(L("Resultado anterior (⇧⌘G)"))
+            Button(L("Resultado siguiente"), systemImage: "chevron.right") { search.step(1) }.disabled(search.results.isEmpty).help(L("Resultado siguiente (⌘G)"))
+            Button(L("Listo")) { search.close() }.labelStyle(.titleOnly)
         }
         .labelStyle(.iconOnly)
         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -34,6 +34,6 @@ struct SearchBar: View {
             if let status { AccessibilityNotification.Announcement(status).post() }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Buscar")
+        .accessibilityLabel(L("Buscar"))
     }
 }

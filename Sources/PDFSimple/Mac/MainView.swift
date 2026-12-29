@@ -37,35 +37,35 @@ struct MainView: View {
             .navigationTitle(model.document?.name ?? "PDF Simple")
             .toolbar { toolbar }
             .alert(model.errorTitle, isPresented: isPresent($model.errorMessage)) {
-                Button("Aceptar") {}
+                Button(L("Aceptar")) {}
             } message: {
                 Text(model.errorMessage ?? "")
             }
             .alert(model.openNotice?.title ?? "", isPresented: isPresent($model.openNotice), presenting: model.openNotice) { _ in
-                Button("Entendido") {}
+                Button(L("Entendido")) {}
             } message: { Text($0.message) }
             .onChange(of: noticeText) { _, text in
                 // VoiceOver lee los avisos que aparecen sobre la página.
                 if let text { AccessibilityNotification.Announcement(text).post() }
             }
-            .alert("Copia guardada", isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { url in
-                Button("Aceptar") {}
-                Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            .alert(L("Copia guardada"), isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { url in
+                Button(L("Aceptar")) {}
+                Button(L("Mostrar en el Finder")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             } message: { url in
-                Text("Se ha guardado «\(url.lastPathComponent)» en «\(url.deletingLastPathComponent().lastPathComponent)». \(model.savedNote.map { $0 + " " } ?? "")El original no ha cambiado.")
+                Text(L("Se ha guardado «\(url.lastPathComponent)» en «\(url.deletingLastPathComponent().lastPathComponent)».") + " " + (model.savedNote.map { $0 + " " } ?? "") + L("El original no ha cambiado."))
             }
-            .alert("PDF protegido", isPresented: isPresent($model.passwordRequest), presenting: model.passwordRequest) { request in
-                SecureField("Contraseña", text: $password)
-                Button("Abrir") {
+            .alert(L("PDF protegido"), isPresented: isPresent($model.passwordRequest), presenting: model.passwordRequest) { request in
+                SecureField(L("Contraseña"), text: $password)
+                Button(L("Abrir")) {
                     let entered = password
                     password = ""
                     Task { await model.submitPassword(entered, for: request) }
                 }
-                Button("Cancelar", role: .cancel) { password = ""; model.cancelPassword(request) }
+                Button(L("Cancelar"), role: .cancel) { password = ""; model.cancelPassword(request) }
             } message: { request in
                 Text(request.wasWrong
-                     ? "La contraseña no es correcta. Vuelve a escribir la de «\(request.url.lastPathComponent)»."
-                     : "Escribe la contraseña de «\(request.url.lastPathComponent)».")
+                     ? L("La contraseña no es correcta. Vuelve a escribir la de «\(request.url.lastPathComponent)».")
+                     : L("Escribe la contraseña de «\(request.url.lastPathComponent)»."))
             }
     }
 
@@ -76,7 +76,7 @@ struct MainView: View {
                     .navigationSplitViewColumnWidth(min: 140, ideal: 180, max: 280)
             } detail: {
                 PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
-                           label: "Página \(model.currentPage + 1) de \(model.pageCount)", zoom: model.zoom, selection: model.selection,
+                           label: L("Página \(model.currentPage + 1) de \(model.pageCount)"), zoom: model.zoom, selection: model.selection,
                            tool: model.tool, mark: model.mark, markColor: model.markColor, newTextStyle: model.newTextStyle,
                            matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
                     .overlay(alignment: .bottom) {
@@ -90,12 +90,12 @@ struct MainView: View {
             }
         } else {
             ContentUnavailableView {
-                Label("Ningún PDF abierto", systemImage: "doc.richtext")
+                Label(L("Ningún PDF abierto"), systemImage: "doc.richtext")
             } description: {
-                Text("Arrastra un PDF aquí o ábrelo desde tu Mac.")
+                Text(L("Arrastra un PDF aquí o ábrelo desde tu Mac."))
             } actions: {
-                Button("Abrir PDF…") { model.chooseFile() }.buttonStyle(.borderedProminent)
-                Button("Unir varios PDF…") { model.chooseFilesAndMerge() }
+                Button(L("Abrir PDF…")) { model.chooseFile() }.buttonStyle(.borderedProminent)
+                Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }
             }
         }
     }
@@ -103,19 +103,19 @@ struct MainView: View {
     @ViewBuilder private var progress: some View {
         if let reading = model.recognition {
             VStack(spacing: 12) {
-                if reading.total == 0 { ProgressView("Buscando páginas escaneadas…").frame(width: 220) } else {
-                    ProgressView("Leídas \(reading.done) de \(reading.total) páginas", value: Double(reading.done), total: Double(reading.total)).frame(width: 220)
+                if reading.total == 0 { ProgressView(L("Buscando páginas escaneadas…")).frame(width: 220) } else {
+                    ProgressView(L("Leídas \(reading.done) de \(reading.total) páginas"), value: Double(reading.done), total: Double(reading.total)).frame(width: 220)
                 }
                 if reading.total > 0, reading.done == 0 {
-                    Text("La primera vez puede tardar un minuto en empezar.").font(.callout).foregroundStyle(.secondary)
+                    Text(L("La primera vez puede tardar un minuto en empezar.")).font(.callout).foregroundStyle(.secondary)
                 }
-                Button("Cancelar", role: .cancel) { model.cancelRecognition() }.keyboardShortcut(.cancelAction)
+                Button(L("Cancelar"), role: .cancel) { model.cancelRecognition() }.keyboardShortcut(.cancelAction)
             }
             .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         } else if let split = model.splitProgress {
             VStack(spacing: 12) {
-                ProgressView("\(split.done) de \(split.total) archivos", value: Double(split.done), total: Double(split.total)).frame(width: 220)
-                Button("Cancelar", role: .cancel) { model.cancelSplit() }.keyboardShortcut(.cancelAction)
+                ProgressView(L("\(split.done) de \(split.total) archivos"), value: Double(split.done), total: Double(split.total)).frame(width: 220)
+                Button(L("Cancelar"), role: .cancel) { model.cancelSplit() }.keyboardShortcut(.cancelAction)
             }
             .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         } else if model.isLoading || model.isSaving || (model.isAddingFiles && model.passwordRequest == nil) {
@@ -130,9 +130,9 @@ struct MainView: View {
 
     private var noticeText: String? {
         switch model.tool {
-        case .text: "Haz clic donde quieras escribir. Esc para cancelar."
-        case .note: "Haz clic donde quieras poner la nota. Esc para cancelar."
-        case .mark: model.hint ?? "Pasa el ratón por el texto manteniendo pulsado. Esc para terminar."
+        case .text: L("Haz clic donde quieras escribir. Esc para cancelar.")
+        case .note: L("Haz clic donde quieras poner la nota. Esc para cancelar.")
+        case .mark: model.hint ?? L("Pasa el ratón por el texto manteniendo pulsado. Esc para terminar.")
         case .none: model.selectionNotice ?? model.hint
         }
     }
@@ -148,51 +148,51 @@ struct MainView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if model.document != nil {
             ToolbarItemGroup {
-                Button("Página anterior", systemImage: "chevron.up") { model.goToPage(model.currentPage - 1) }
+                Button(L("Página anterior"), systemImage: "chevron.up") { model.goToPage(model.currentPage - 1) }
                     .disabled(!model.canGoBack)
-                Text("\(model.currentPage + 1) de \(model.pageCount)").monospacedDigit()
-                    .accessibilityLabel("Página \(model.currentPage + 1) de \(model.pageCount)").padding(.horizontal, 4)
-                Button("Página siguiente", systemImage: "chevron.down") { model.goToPage(model.currentPage + 1) }
+                Text(L("\(model.currentPage + 1) de \(model.pageCount)")).monospacedDigit()
+                    .accessibilityLabel(L("Página \(model.currentPage + 1) de \(model.pageCount)")).padding(.horizontal, 4)
+                Button(L("Página siguiente"), systemImage: "chevron.down") { model.goToPage(model.currentPage + 1) }
                     .disabled(!model.canGoForward)
             }
             ToolbarItemGroup {
-                Button("Alejar", systemImage: "minus.magnifyingglass") { model.zoomOut() }
+                Button(L("Alejar"), systemImage: "minus.magnifyingglass") { model.zoomOut() }
                 Text(Double(model.visibleScale), format: .percent.precision(.fractionLength(0)))
                     .monospacedDigit().frame(minWidth: 44)
-                Button("Acercar", systemImage: "plus.magnifyingglass") { model.zoomIn() }
-                Button("Ajustar a la ventana", systemImage: "arrow.up.left.and.down.right.magnifyingglass") { model.zoom = .fit }
+                Button(L("Acercar"), systemImage: "plus.magnifyingglass") { model.zoomIn() }
+                Button(L("Ajustar a la ventana"), systemImage: "arrow.up.left.and.down.right.magnifyingglass") { model.zoom = .fit }
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if model.document != nil {
-                Button("Buscar", systemImage: "magnifyingglass") { Task { await model.startSearch() } }.help("Buscar texto en el PDF (⌘F)")
-                Button("Añadir texto", systemImage: "character.textbox") { Task { await model.startPlacingText() } }
+                Button(L("Buscar"), systemImage: "magnifyingglass") { Task { await model.startSearch() } }.help(L("Buscar texto en el PDF (⌘F)"))
+                Button(L("Añadir texto"), systemImage: "character.textbox") { Task { await model.startPlacingText() } }
                     .disabled(!model.canAdd)
-                    .help("Añadir texto: después, haz clic donde quieras escribir")
-                Button("Añadir imagen", systemImage: "photo.badge.plus") { Task { await model.chooseImageAndAdd() } }
+                    .help(L("Añadir texto: después, haz clic donde quieras escribir"))
+                Button(L("Añadir imagen"), systemImage: "photo.badge.plus") { Task { await model.chooseImageAndAdd() } }
                     .disabled(!model.canAdd)
-                    .help("Añadir una imagen PNG o JPEG a la página")
-                Menu("Anotar y firmar", systemImage: "highlighter") { AnnotationCommands(model: model) }
-                    .help("Resaltar, subrayar, poner notas y firmar")
-                Button("Borrar selección", systemImage: "eraser") { Task { await model.deleteSelection() } }
+                    .help(L("Añadir una imagen PNG o JPEG a la página"))
+                Menu(L("Anotar y firmar"), systemImage: "highlighter") { AnnotationCommands(model: model) }
+                    .help(L("Resaltar, subrayar, poner notas y firmar"))
+                Button(L("Borrar selección"), systemImage: "eraser") { Task { await model.deleteSelection() } }
                     .disabled(!model.canDeleteSelection)
-                    .help("Borrar lo seleccionado")
-                Button("Reemplazar imagen", systemImage: "photo.badge.arrow.down") { Task { await model.chooseImageAndReplace() } }
+                    .help(L("Borrar lo seleccionado"))
+                Button(L("Reemplazar imagen"), systemImage: "photo.badge.arrow.down") { Task { await model.chooseImageAndReplace() } }
                     .disabled(!model.canReplaceImage)
-                    .help("Cambiar la imagen seleccionada por un PNG o un JPEG")
-                Button("Añadir PDF", systemImage: "doc.badge.plus") { model.chooseFilesAndAdd(after: model.currentPage) }
+                    .help(L("Cambiar la imagen seleccionada por un PNG o un JPEG"))
+                Button(L("Añadir PDF"), systemImage: "doc.badge.plus") { model.chooseFilesAndAdd(after: model.currentPage) }
                     .disabled(!model.canAdd || model.isAddingFiles)
-                    .help("Añadir las páginas de otro PDF detrás de la actual")
-                Button("Girar página", systemImage: "rotate.right") { Task { await model.rotatePage(at: model.currentPage, clockwise: true) } }
+                    .help(L("Añadir las páginas de otro PDF detrás de la actual"))
+                Button(L("Girar página"), systemImage: "rotate.right") { Task { await model.rotatePage(at: model.currentPage, clockwise: true) } }
                     .disabled(!model.canRotatePage)
-                    .help("Girar la página a la derecha")
-                Button(model.targets(at: model.currentPage).count > 1 ? "Borrar páginas" : "Borrar página", systemImage: "trash") { model.deleteCurrentPage() }
+                    .help(L("Girar la página a la derecha"))
+                Button(model.targets(at: model.currentPage).count > 1 ? L("Borrar páginas") : L("Borrar página"), systemImage: "trash") { model.deleteCurrentPage() }
                     .disabled(!model.canDeletePage)
-                    .help(model.canDeletePage ? "Borrar las páginas seleccionadas" : "Tiene que quedar al menos una página")
-                Button("Guardar copia", systemImage: "square.and.arrow.down") { Task { await model.chooseFolderAndSave() } }
+                    .help(model.canDeletePage ? L("Borrar las páginas seleccionadas") : L("Tiene que quedar al menos una página"))
+                Button(L("Guardar copia"), systemImage: "square.and.arrow.down") { Task { await model.chooseFolderAndSave() } }
                     .disabled(model.isSaving || model.isEditing)
             }
-            Button("Abrir PDF", systemImage: "folder") { model.chooseFile() }
+            Button(L("Abrir PDF"), systemImage: "folder") { model.chooseFile() }
         }
     }
 
@@ -285,7 +285,7 @@ extension EditorModel {
     }
 
     func chooseFilesAndMerge() {
-        let urls = choosePDFs(message: "Elige los PDF que quieres unir. Irán por orden de nombre; después podrás reordenar las páginas.", prompt: "Unir")
+        let urls = choosePDFs(message: L("Elige los PDF que quieres unir. Irán por orden de nombre; después podrás reordenar las páginas."), prompt: L("Unir"))
         if !urls.isEmpty { Task { await confirmAndMerge(urls) } }
     }
 
@@ -296,7 +296,7 @@ extension EditorModel {
 
     func chooseFilesAndAdd(after position: Int) {
         guard canAdd, !isAddingFiles else { return }
-        let urls = choosePDFs(message: "Elige los PDF cuyas páginas quieres añadir detrás de la página \(position + 1).", prompt: "Añadir")
+        let urls = choosePDFs(message: L("Elige los PDF cuyas páginas quieres añadir detrás de la página \(position + 1)."), prompt: L("Añadir"))
         if !urls.isEmpty { Task { await addPages(from: urls, at: position + 1) } }
     }
 
@@ -310,13 +310,13 @@ extension EditorModel {
     }
 
     func chooseImageAndAdd() async {
-        guard canAdd, let url = chooseImage(message: "Elige la imagen que quieres añadir a la página.", prompt: "Añadir") else { return }
+        guard canAdd, let url = chooseImage(message: L("Elige la imagen que quieres añadir a la página."), prompt: L("Añadir")) else { return }
         await addImage(from: url)
     }
 
     func chooseImageAndReplace() async {
         guard canReplaceImage else { return }
-        guard let url = chooseImage(message: "Elige la imagen nueva. Se ajustará al hueco de la actual sin deformarse.", prompt: "Reemplazar") else { return }
+        guard let url = chooseImage(message: L("Elige la imagen nueva. Se ajustará al hueco de la actual sin deformarse."), prompt: L("Reemplazar")) else { return }
         await replaceImage(with: url)
     }
 
@@ -330,7 +330,7 @@ extension EditorModel {
     /// Pide la carpeta y guarda. Devuelve si la copia se ha guardado.
     @discardableResult func chooseFolderAndSave(options: CopyOptions = CopyOptions()) async -> Bool {
         await finishTextEditingBeforePanel()
-        guard !isSaving, let folder = chooseFolder(message: "Elige la carpeta donde guardar la copia. El original no se modificará.") else { return false }
+        guard !isSaving, let folder = chooseFolder(message: L("Elige la carpeta donde guardar la copia. El original no se modificará.")) else { return false }
         return await saveCopy(in: folder, options: options)
     }
 
@@ -341,13 +341,13 @@ extension EditorModel {
 
     func chooseFolderAndExtract(at position: Int) async {
         await finishTextEditingBeforePanel()
-        guard !isSaving, let folder = chooseFolder(message: "Elige la carpeta donde guardar el PDF con las páginas extraídas.") else { return }
+        guard !isSaving, let folder = chooseFolder(message: L("Elige la carpeta donde guardar el PDF con las páginas extraídas.")) else { return }
         await extractPages(at: position, in: folder)
     }
 
     func chooseFolderAndSplit(every size: Int) async {
         await finishTextEditingBeforePanel()
-        guard canSplit, let folder = chooseFolder(message: "Elige dónde crear la carpeta con los PDF.") else { return }
+        guard canSplit, let folder = chooseFolder(message: L("Elige dónde crear la carpeta con los PDF.")) else { return }
         await split(every: size, in: folder)
     }
 
@@ -359,7 +359,7 @@ extension EditorModel {
         panel.canCreateDirectories = true
         panel.directoryURL = document.url.deletingLastPathComponent()
         panel.message = message
-        panel.prompt = "Guardar aquí"
+        panel.prompt = L("Guardar aquí")
         return panel.runModal() == .OK ? panel.url : nil
     }
 
@@ -371,11 +371,11 @@ extension EditorModel {
         isConfirming = true
         defer { isConfirming = false }
         let alert = NSAlert()
-        alert.messageText = "¿Quieres guardar una copia de «\(document.name)» con los cambios?"
-        alert.informativeText = "Si no la guardas, los cambios se perderán. El original no se modifica."
-        alert.addButton(withTitle: "Guardar copia…")
-        alert.addButton(withTitle: "Cancelar")
-        let discard = alert.addButton(withTitle: "No guardar")
+        alert.messageText = L("¿Quieres guardar una copia de «\(document.name)» con los cambios?")
+        alert.informativeText = L("Si no la guardas, los cambios se perderán. El original no se modifica.")
+        alert.addButton(withTitle: L("Guardar copia…"))
+        alert.addButton(withTitle: L("Cancelar"))
+        let discard = alert.addButton(withTitle: L("No guardar"))
         discard.hasDestructiveAction = true
         discard.keyEquivalent = "d"
         discard.keyEquivalentModifierMask = .command

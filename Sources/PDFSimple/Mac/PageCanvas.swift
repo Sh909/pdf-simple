@@ -254,7 +254,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
             context.draw(image, in: bounds)
             context.restoreGState()
         case .failed:
-            let text = NSAttributedString(string: "No se puede mostrar esta página", attributes: [
+            let text = NSAttributedString(string: L("No se puede mostrar esta página"), attributes: [
                 .font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.darkGray,
             ])
             text.draw(at: NSPoint(x: (bounds.width - text.size().width) / 2, y: bounds.midY))
@@ -666,8 +666,8 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
             }
         }
         menu.addItem(.separator())
-        if field.isEditable { add("Escribir otro valor…") { [weak self] in self?.openEditor(field) } }
-        add("Quitar selección") { model.fill(field) { _ in [] } }
+        if field.isEditable { add(L("Escribir otro valor…")) { [weak self] in self?.openEditor(field) } }
+        add(L("Quitar selección")) { model.fill(field) { _ in [] } }
         menu.items.last?.isEnabled = !field.values.isEmpty
         menu.popUp(positioning: nil, at: NSPoint(x: field.bounds.minX, y: field.bounds.maxY + 2), in: self)
     }

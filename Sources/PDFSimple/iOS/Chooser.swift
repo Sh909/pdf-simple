@@ -74,7 +74,7 @@ import UniformTypeIdentifiers
             for (index, option) in options.enumerated() {
                 sheet.addAction(UIAlertAction(title: (option.isOn ? "✓ " : "") + option.title, style: .default) { _ in reply.send(index) })
             }
-            sheet.addAction(UIAlertAction(title: "Cancelar", style: .cancel) { _ in reply.send(nil) })
+            sheet.addAction(UIAlertAction(title: L("Cancelar"), style: .cancel) { _ in reply.send(nil) })
             sheet.popoverPresentationController?.sourceView = view
             sheet.popoverPresentationController?.sourceRect = box
             return sheet

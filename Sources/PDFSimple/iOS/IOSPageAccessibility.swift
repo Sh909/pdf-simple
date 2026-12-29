@@ -15,13 +15,13 @@ final class ElementAccessibility: UIAccessibilityElement {
         accessibilityIdentifier = element.id
         switch element.kind {
         case .text(let text): accessibilityLabel = text
-        case .image: accessibilityLabel = "Imagen"
-        case .group: accessibilityLabel = "Contenido agrupado"
+        case .image: accessibilityLabel = L("Imagen")
+        case .group: accessibilityLabel = L("Contenido agrupado")
         case .annotation(let annotation):
             accessibilityLabel = annotation.name
             accessibilityValue = annotation.text.isEmpty ? nil : annotation.text
         }
-        accessibilityHint = element.isEditable ? "Toca dos veces para seleccionar. En Acciones está lo que se puede hacer." : "No se puede editar"
+        accessibilityHint = element.isEditable ? L("Toca dos veces para seleccionar. En Acciones está lo que se puede hacer.") : L("No se puede editar")
     }
 
     override var accessibilityTraits: UIAccessibilityTraits {
@@ -46,17 +46,17 @@ final class ElementAccessibility: UIAccessibilityElement {
                     return true
                 }
             }
-            let remove = action("Borrar") { view, _ in view.deleteSelection() }
-            let moves = [("Mover a la izquierda", -10.0, 0.0), ("Mover a la derecha", 10, 0), ("Subir", 0, -10), ("Bajar", 0, 10)].map { name, dx, dy in
+            let remove = action(L("Borrar")) { view, _ in view.deleteSelection() }
+            let moves = [(L("Mover a la izquierda"), -10.0, 0.0), (L("Mover a la derecha"), 10, 0), (L("Subir"), 0, -10), (L("Bajar"), 0, 10)].map { name, dx, dy in
                 action(name) { $0.nudge($1, dx, dy) }
             }
             switch element.kind {
-            case .text: return [action("Editar") { $0.beginEditing($1) }, remove] + moves
+            case .text: return [action(L("Editar")) { $0.beginEditing($1) }, remove] + moves
             case .image:
-                return [action("Reemplazar") { view, _ in view.replaceImage() },
-                        action("Ampliar") { $0.resize($1, by: 1.1) }, action("Reducir") { $0.resize($1, by: 0.9) }, remove] + moves
+                return [action(L("Reemplazar")) { view, _ in view.replaceImage() },
+                        action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, remove] + moves
             case .annotation(let annotation):
-                return annotation.type == .other ? [remove] : [action(annotation.type == .note ? "Editar" : "Comentar") { view, _ in view.editNote() }, remove]
+                return annotation.type == .other ? [remove] : [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }, remove]
             case .group: return nil
             }
         }
@@ -77,11 +77,11 @@ final class FieldAccessibility: UIAccessibilityElement {
         accessibilityIdentifier = field.id
         accessibilityLabel = field.label.isEmpty ? field.name : field.label
         accessibilityValue = switch field.kind {
-        case .check, .radio: field.isOn ? "Marcado" : "Sin marcar"
+        case .check, .radio: field.isOn ? L("Marcado") : L("Sin marcar")
         case .text, .choice, .list: field.shownText
         }
         accessibilityTraits = field.isReadOnly ? [.button, .notEnabled] : .button
-        accessibilityHint = field.isReadOnly ? "Solo lectura" : field.isRequired ? "Obligatorio" : nil
+        accessibilityHint = field.isReadOnly ? L("Solo lectura") : field.isRequired ? L("Obligatorio") : nil
     }
 
     override func accessibilityActivate() -> Bool {

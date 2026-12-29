@@ -403,7 +403,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         currentMatchLayer.fillColor = CGColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 0.5)
         dragLayer.opacity = 0.8
         handleLayer.fillColor = UIColor.white.cgColor
-        failure.text = "No se puede mostrar esta página"
+        failure.text = L("No se puede mostrar esta página")
         failure.textColor = .darkGray
         failure.textAlignment = .center
         failure.adjustsFontSizeToFitWidth = true
@@ -778,8 +778,8 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         let file = model.document?.fileID
         var options = field.options.map { (title: $0.label, isOn: field.values.contains($0.value)) }
         let other = field.isEditable ? options.count : nil
-        if field.isEditable { options.append(("Escribir otro valor…", false)) }
-        if !field.values.isEmpty { options.append(("Quitar selección", false)) }
+        if field.isEditable { options.append((L("Escribir otro valor…"), false)) }
+        if !field.values.isEmpty { options.append((L("Quitar selección"), false)) }
         guard let choice = await Chooser.menu(options, title: field.label, from: self, at: field.bounds), model.document?.fileID == file else { return }
         if choice == other { openEditor(field); return }
         guard field.options.indices.contains(choice) else { model.fill(field) { _ in [] }; return }

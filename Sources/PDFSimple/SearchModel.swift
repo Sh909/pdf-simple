@@ -30,8 +30,8 @@ import PDFEngine
 
     var status: String? {
         guard isVisible, !query.allSatisfy(\.isWhitespace) else { return nil }
-        if results.isEmpty { return isRunning ? "Buscando…" : hasNoText ? "Este PDF no tiene texto que buscar" : "Sin resultados" }
-        return if let current { "\(current + 1) de \(results.count)" } else { results.count == 1 ? "1 resultado" : "\(results.count) resultados" }
+        if results.isEmpty { return isRunning ? L("Buscando…") : hasNoText ? L("Este PDF no tiene texto que buscar") : L("Sin resultados") }
+        return if let current { L("\(current + 1) de \(results.count)") } else { results.count == 1 ? L("1 resultado") : L("\(results.count) resultados") }
     }
 
     func matches(on page: Int) -> [PageText.Match] { isVisible ? results.filter { $0.page == page }.map(\.match) : [] }

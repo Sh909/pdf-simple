@@ -12,9 +12,9 @@ struct AboutView: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("PDF Simple").font(.title2.bold())
-                    Text("Versión \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "de desarrollo")")
+                    Text(L("Versión \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L("de desarrollo"))"))
                         .foregroundStyle(.secondary)
-                    Text("Todo se hace en tu Mac. El PDF original nunca se modifica.")
+                    Text(Platform.privacy)
                 }
                 Spacer()
             }
@@ -23,10 +23,10 @@ struct AboutView: View {
             HStack(spacing: 0) {
                 List(licenses, selection: $selected) { Text($0.name) }
                     .frame(width: 180)
-                    .accessibilityLabel("Licencias")
+                    .accessibilityLabel(L("Licencias"))
                 Divider()
                 ScrollView {
-                    Text(licenses.first { $0.id == selected }?.text ?? "PDF Simple incluye software de otros autores. Elige un nombre para leer su licencia.")
+                    Text(licenses.first { $0.id == selected }?.text ?? L("PDF Simple incluye software de otros autores. Elige un nombre para leer su licencia."))
                         .font(selected == nil ? .body : .caption.monospaced())
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -47,7 +47,7 @@ struct AboutView: View {
         if panel == nil {
             let new = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 660, height: 480),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-            new.title = "Acerca de PDF Simple"
+            new.title = L("Acerca de PDF Simple")
             new.contentView = NSHostingView(rootView: AboutView(licenses: License.all()))
             new.isReleasedWhenClosed = false
             new.hidesOnDeactivate = false

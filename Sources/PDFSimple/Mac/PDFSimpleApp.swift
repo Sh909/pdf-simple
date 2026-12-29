@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-@main struct PDFSimpleApp: App {
+struct PDFSimpleApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     private var model: EditorModel { delegate.model }
 
@@ -12,53 +12,53 @@ import SwiftUI
         .defaultSize(width: 1000, height: 720)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("Acerca de PDF Simple") { delegate.about.show() }
+                Button(L("Acerca de PDF Simple")) { delegate.about.show() }
             }
             // No hay libro de ayuda: el comando estándar solo mostraría un error.
             CommandGroup(replacing: .help) {}
             CommandGroup(replacing: .newItem) {
-                Button("Abrir…") { model.chooseFile() }.keyboardShortcut("o")
-                Button("Unir varios PDF…") { model.chooseFilesAndMerge() }.keyboardShortcut("o", modifiers: [.command, .shift])
+                Button(L("Abrir…")) { model.chooseFile() }.keyboardShortcut("o")
+                Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }.keyboardShortcut("o", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .saveItem) {
-                Button("Cerrar") { closeKeyWindow() }.keyboardShortcut("w")
-                Button("Guardar copia…") { Task { await model.chooseFolderAndSave() } }.keyboardShortcut("s")
+                Button(L("Cerrar")) { closeKeyWindow() }.keyboardShortcut("w")
+                Button(L("Guardar copia…")) { Task { await model.chooseFolderAndSave() } }.keyboardShortcut("s")
                     .disabled(model.document == nil || model.isSaving || model.isEditing)
-                Button("Reducir o proteger la copia…") { Task { await model.chooseCopyOptions() } }.keyboardShortcut("s", modifiers: [.command, .shift])
+                Button(L("Reducir o proteger la copia…")) { Task { await model.chooseCopyOptions() } }.keyboardShortcut("s", modifiers: [.command, .shift])
                     .disabled(model.document == nil || model.isSaving || model.isEditing)
-                Button("Dividir en varios PDF…") { model.isChoosingSplit = true }.disabled(!model.canSplit)
+                Button(L("Dividir en varios PDF…")) { model.isChoosingSplit = true }.disabled(!model.canSplit)
             }
             CommandGroup(replacing: .undoRedo) {
                 // Mientras se escribe, deshacer actúa sobre el campo de texto.
-                Button("Deshacer") { if isTyping { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) } else { model.undo() } }
+                Button(L("Deshacer")) { if isTyping { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) } else { model.undo() } }
                     .keyboardShortcut("z").disabled(!model.canUndo && !model.isEditingText && !model.search.isVisible)
-                Button("Rehacer") { if isTyping { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) } else { model.redo() } }
+                Button(L("Rehacer")) { if isTyping { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) } else { model.redo() } }
                     .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo && !model.isEditingText && !model.search.isVisible)
                 Divider()
-                Button("Buscar…") { Task { await model.startSearch() } }.keyboardShortcut("f").disabled(model.document == nil)
-                Button("Resultado siguiente") { model.search.step(1) }.keyboardShortcut("g").disabled(model.search.results.isEmpty)
-                Button("Resultado anterior") { model.search.step(-1) }.keyboardShortcut("g", modifiers: [.command, .shift]).disabled(model.search.results.isEmpty)
+                Button(L("Buscar…")) { Task { await model.startSearch() } }.keyboardShortcut("f").disabled(model.document == nil)
+                Button(L("Resultado siguiente")) { model.search.step(1) }.keyboardShortcut("g").disabled(model.search.results.isEmpty)
+                Button(L("Resultado anterior")) { model.search.step(-1) }.keyboardShortcut("g", modifiers: [.command, .shift]).disabled(model.search.results.isEmpty)
                 Divider()
-                Button("Añadir texto") { Task { await model.startPlacingText() } }.keyboardShortcut("t", modifiers: [.command, .control]).disabled(!model.canAdd)
-                Button("Añadir imagen…") { Task { await model.chooseImageAndAdd() } }.keyboardShortcut("i", modifiers: [.command, .control]).disabled(!model.canAdd)
+                Button(L("Añadir texto")) { Task { await model.startPlacingText() } }.keyboardShortcut("t", modifiers: [.command, .control]).disabled(!model.canAdd)
+                Button(L("Añadir imagen…")) { Task { await model.chooseImageAndAdd() } }.keyboardShortcut("i", modifiers: [.command, .control]).disabled(!model.canAdd)
                 Divider()
-                Button("Borrar selección") { Task { await model.deleteSelection() } }.disabled(!model.canDeleteSelection)
-                Button("Reemplazar imagen…") { Task { await model.chooseImageAndReplace() } }.disabled(!model.canReplaceImage)
+                Button(L("Borrar selección")) { Task { await model.deleteSelection() } }.disabled(!model.canDeleteSelection)
+                Button(L("Reemplazar imagen…")) { Task { await model.chooseImageAndReplace() } }.disabled(!model.canReplaceImage)
             }
-            CommandMenu("Anotar") { AnnotationCommands(model: model, hasShortcuts: true) }
-            CommandMenu("Página") { PageCommands(model: model, position: model.currentPage, hasShortcuts: true, isCurrentPage: true) }
+            CommandMenu(L("Anotar")) { AnnotationCommands(model: model, hasShortcuts: true) }
+            CommandMenu(L("Página")) { PageCommands(model: model, position: model.currentPage, hasShortcuts: true, isCurrentPage: true) }
             CommandGroup(before: .toolbar) {
                 Group {
-                    Button("Acercar") { model.zoomIn() }.keyboardShortcut("+")
-                    Button("Alejar") { model.zoomOut() }.keyboardShortcut("-")
-                    Button("Tamaño real") { model.setScale(1) }.keyboardShortcut("0")
-                    Button("Ajustar a la ventana") { model.zoom = .fit }.keyboardShortcut("9")
+                    Button(L("Acercar")) { model.zoomIn() }.keyboardShortcut("+")
+                    Button(L("Alejar")) { model.zoomOut() }.keyboardShortcut("-")
+                    Button(L("Tamaño real")) { model.setScale(1) }.keyboardShortcut("0")
+                    Button(L("Ajustar a la ventana")) { model.zoom = .fit }.keyboardShortcut("9")
                 }
                 .disabled(model.document == nil)
                 Divider()
-                Button("Página anterior") { model.goToPage(model.currentPage - 1) }
+                Button(L("Página anterior")) { model.goToPage(model.currentPage - 1) }
                     .disabled(!model.canGoBack)
-                Button("Página siguiente") { model.goToPage(model.currentPage + 1) }
+                Button(L("Página siguiente")) { model.goToPage(model.currentPage + 1) }
                     .disabled(!model.canGoForward)
                 Divider()
             }

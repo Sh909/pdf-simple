@@ -4,9 +4,9 @@ import SwiftUI
 extension Mark {
     var name: String {
         switch self {
-        case .highlight: "Resaltar"
-        case .underline: "Subrayar"
-        case .strikeOut: "Tachar"
+        case .highlight: L("Resaltar")
+        case .underline: L("Subrayar")
+        case .strikeOut: L("Tachar")
         }
     }
     var symbol: String {
@@ -21,10 +21,10 @@ extension Mark {
 extension MarkColor {
     var name: String {
         switch self {
-        case .yellow: "Amarillo"
-        case .green: "Verde"
-        case .blue: "Azul"
-        case .pink: "Rosa"
+        case .yellow: L("Amarillo")
+        case .green: L("Verde")
+        case .blue: L("Azul")
+        case .pink: L("Rosa")
         }
     }
     func cgColor(for mark: Mark) -> CGColor {
@@ -36,11 +36,11 @@ extension MarkColor {
 extension Annotation {
     var name: String {
         switch type {
-        case .mark(.highlight): "Texto resaltado"
-        case .mark(.underline): "Texto subrayado"
-        case .mark(.strikeOut): "Texto tachado"
-        case .note: "Nota"
-        case .other: "Anotación"
+        case .mark(.highlight): L("Texto resaltado")
+        case .mark(.underline): L("Texto subrayado")
+        case .mark(.strikeOut): L("Texto tachado")
+        case .note: L("Nota")
+        case .other: L("Anotación")
         }
     }
 }
@@ -52,16 +52,16 @@ struct AnnotationCommands: View {
 
     var body: some View {
         Group {
-            command("Resaltar texto", "highlighter", "h") { await model.startMarking(.highlight) }
-            command("Subrayar texto", "underline", "u") { await model.startMarking(.underline) }
-            command("Tachar texto", "strikethrough", "x") { await model.startMarking(.strikeOut) }
-            command("Añadir nota", "note.text", "n") { await model.startPlacingNote() }
+            command(L("Resaltar texto"), "highlighter", "h") { await model.startMarking(.highlight) }
+            command(L("Subrayar texto"), "underline", "u") { await model.startMarking(.underline) }
+            command(L("Tachar texto"), "strikethrough", "x") { await model.startMarking(.strikeOut) }
+            command(L("Añadir nota"), "note.text", "n") { await model.startPlacingNote() }
             Divider()
-            Button("Firmar", systemImage: "signature") { Task { await model.sign() } }
-            Button("Crear otra firma…") { model.isCreatingSignature = true }.disabled(!model.hasSignature)
+            Button(L("Firmar"), systemImage: "signature") { Task { await model.sign() } }
+            Button(L("Crear otra firma…")) { model.isCreatingSignature = true }.disabled(!model.hasSignature)
         }
         .disabled(!model.canAdd)
-        Button("Olvidar la firma guardada") { model.forgetSignature() }.disabled(!model.hasSignature)
+        Button(L("Olvidar la firma guardada")) { model.forgetSignature() }.disabled(!model.hasSignature)
     }
 
     private func command(_ name: String, _ symbol: String, _ key: KeyEquivalent, _ run: @escaping @MainActor () async -> Void) -> some View {
@@ -76,7 +76,7 @@ struct MarkBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Picker("Marca", selection: $model.mark) {
+            Picker(L("Marca"), selection: $model.mark) {
                 ForEach(Mark.allCases, id: \.self) { Image(systemName: $0.symbol).accessibilityLabel($0.name).help($0.name).tag($0) }
             }
             .pickerStyle(.segmented).fixedSize()
@@ -88,14 +88,14 @@ struct MarkBar: View {
                 .buttonStyle(.plain).help(color.name).accessibilityLabel(color.name)
                 .accessibilityAddTraits(model.markColor == color ? .isSelected : [])
             }
-            Button("Listo") { model.cancelTool() }
+            Button(L("Listo")) { model.cancelTool() }
         }
         .labelsHidden()
         .padding(8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
         .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Marcar texto")
+        .accessibilityLabel(L("Marcar texto"))
     }
 }
 
@@ -112,16 +112,16 @@ struct AnnotationBar: View {
             }
             .frame(maxWidth: 380, alignment: .leading).fixedSize(horizontal: false, vertical: true)
             if annotation.type != .other {
-                Button(annotation.text.isEmpty ? "Comentar…" : "Editar…") { model.editNote() }
+                Button(annotation.text.isEmpty ? L("Comentar…") : L("Editar…")) { model.editNote() }
             }
-            Button("Quitar", systemImage: "trash") { Task { await model.deleteSelection() } }.labelStyle(.titleOnly)
+            Button(L("Quitar"), systemImage: "trash") { Task { await model.deleteSelection() } }.labelStyle(.titleOnly)
         }
         .disabled(model.isEditing)
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .padding(.bottom, 16)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Anotación seleccionada")
+        .accessibilityLabel(L("Anotación seleccionada"))
     }
 }
 
@@ -140,17 +140,17 @@ struct NoteSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Nota").font(.headline)
+            Text(L("Nota")).font(.headline)
             TextEditor(text: $text).font(.body).frame(height: 130).focused($isFocused)
                 .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.separator) }
-                .accessibilityLabel("Texto de la nota")
+                .accessibilityLabel(L("Texto de la nota"))
             HStack {
                 #if os(macOS)
-                Text("⌘Intro para guardar").font(.caption).foregroundStyle(.secondary)
+                Text(L("⌘Intro para guardar")).font(.caption).foregroundStyle(.secondary)
                 #endif
                 Spacer()
-                Button("Cancelar", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Guardar") { [text, request] in
+                Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("Guardar")) { [text, request] in
                     dismiss()
                     Task { await model.saveNote(text, for: request) }
                 }

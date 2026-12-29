@@ -2,7 +2,7 @@
 import SwiftUI
 import UIKit
 
-@main struct PDFSimpleApp: App {
+struct PDFSimpleApp: App {
     @ViewState private var model = EditorModel()
     /// Recupera lo que quedó sin guardar antes de atender a otro archivo.
     @ViewState private var recovery: Task<Void, Never>?
@@ -26,31 +26,31 @@ import UIKit
         .onChange(of: phase) { _, new in if new == .background { keepChanges() } }
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Abrir…") { model.chooseFile() }.keyboardShortcut("o")
-                Button("Unir varios PDF…") { model.chooseFilesAndMerge() }.keyboardShortcut("o", modifiers: [.command, .shift])
+                Button(L("Abrir…")) { model.chooseFile() }.keyboardShortcut("o")
+                Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }.keyboardShortcut("o", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .saveItem) {
-                Button("Guardar copia…") { Task { await model.chooseFolderAndSave() } }.keyboardShortcut("s").disabled(model.document == nil || model.isSaving || model.isEditing)
-                Button("Reducir o proteger la copia…") { Task { await model.chooseCopyOptions() } }.keyboardShortcut("s", modifiers: [.command, .shift])
+                Button(L("Guardar copia…")) { Task { await model.chooseFolderAndSave() } }.keyboardShortcut("s").disabled(model.document == nil || model.isSaving || model.isEditing)
+                Button(L("Reducir o proteger la copia…")) { Task { await model.chooseCopyOptions() } }.keyboardShortcut("s", modifiers: [.command, .shift])
                     .disabled(model.document == nil || model.isSaving || model.isEditing)
             }
             CommandGroup(replacing: .undoRedo) {
                 // Mientras se escribe, deshacer actúa sobre el campo de texto.
-                Button("Deshacer") { if let field = typingField { field.undoManager?.undo() } else { model.undo() } }
+                Button(L("Deshacer")) { if let field = typingField { field.undoManager?.undo() } else { model.undo() } }
                     .keyboardShortcut("z").disabled(!model.canUndo && !model.isEditingText)
-                Button("Rehacer") { if let field = typingField { field.undoManager?.redo() } else { model.redo() } }
+                Button(L("Rehacer")) { if let field = typingField { field.undoManager?.redo() } else { model.redo() } }
                     .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo && !model.isEditingText)
                 Divider()
-                Button("Buscar…") { Task { await model.startSearch() } }.keyboardShortcut("f").disabled(model.document == nil)
-                Button("Resultado siguiente") { model.search.step(1) }.keyboardShortcut("g").disabled(model.search.results.isEmpty)
-                Button("Resultado anterior") { model.search.step(-1) }.keyboardShortcut("g", modifiers: [.command, .shift]).disabled(model.search.results.isEmpty)
+                Button(L("Buscar…")) { Task { await model.startSearch() } }.keyboardShortcut("f").disabled(model.document == nil)
+                Button(L("Resultado siguiente")) { model.search.step(1) }.keyboardShortcut("g").disabled(model.search.results.isEmpty)
+                Button(L("Resultado anterior")) { model.search.step(-1) }.keyboardShortcut("g", modifiers: [.command, .shift]).disabled(model.search.results.isEmpty)
             }
-            CommandMenu("Anotar") { AnnotationCommands(model: model, hasShortcuts: true) }
-            CommandMenu("Página") { PageCommands(model: model, position: model.currentPage, hasShortcuts: true, isCurrentPage: true) }
+            CommandMenu(L("Anotar")) { AnnotationCommands(model: model, hasShortcuts: true) }
+            CommandMenu(L("Página")) { PageCommands(model: model, position: model.currentPage, hasShortcuts: true, isCurrentPage: true) }
             CommandGroup(before: .toolbar) {
-                Button("Acercar") { model.zoomIn() }.keyboardShortcut("+").disabled(model.document == nil)
-                Button("Alejar") { model.zoomOut() }.keyboardShortcut("-").disabled(model.document == nil)
-                Button("Ajustar a la pantalla") { model.zoom = .fit }.keyboardShortcut("9").disabled(model.document == nil)
+                Button(L("Acercar")) { model.zoomIn() }.keyboardShortcut("+").disabled(model.document == nil)
+                Button(L("Alejar")) { model.zoomOut() }.keyboardShortcut("-").disabled(model.document == nil)
+                Button(L("Ajustar a la pantalla")) { model.zoom = .fit }.keyboardShortcut("9").disabled(model.document == nil)
             }
         }
     }
