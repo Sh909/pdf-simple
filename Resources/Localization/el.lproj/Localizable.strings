@@ -22,14 +22,14 @@
 "Alguno de los archivos tiene una estructura que no se puede unir con seguridad. El documento no ha cambiado." = "Ένα από τα αρχεία έχει δομή που δεν μπορεί να συγχωνευτεί με ασφάλεια. Το έγγραφο δεν άλλαξε.";
 "Amarillo" = "Κίτρινο";
 "Ampliar" = "Μεγαλύτερη";
-"Anotación" = "Σημείωση PDF";
-"Anotación seleccionada" = "Επιλεγμένη σημείωση";
+"Anotación" = "Επισημείωση";
+"Anotación seleccionada" = "Επιλεγμένη επισημείωση";
 "Anotar" = "Σχολιασμός";
 "Anotar y firmar" = "Σχολιασμός και υπογραφή";
 "Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto." = "Δεν υπάρχει κείμενο για αντιγραφή εδώ. Αν είναι σάρωση, αναγνωρίστε πρώτα το κείμενό της.";
 "Aquí no hay texto que marcar." = "Δεν υπάρχει κείμενο για σήμανση εδώ.";
 "Archivos" = "Αρχεία";
-"Arrastra un PDF aquí o ábrelo desde tu Mac." = "Σύρετε ένα PDF εδώ ή ανοίξτε το από το Mac σας.";
+"Arrastra un PDF aquí o ábrelo desde tu Mac." = "Σύρετε ένα PDF εδώ ή ανοίξτε ένα από το Mac σας.";
 "Azul" = "Μπλε";
 "Añadir" = "Προσθήκη";
 "Añadir PDF" = "Προσθήκη PDF";
@@ -99,7 +99,7 @@
 "Elegir carpeta…" = "Επιλογή φακέλου…";
 "Elegir varias páginas" = "Επιλογή πολλών σελίδων";
 "Elige dónde crear la carpeta con los PDF." = "Επιλέξτε πού θα δημιουργηθεί ο φάκελος με τα PDF.";
-"Elige la carpeta donde guardar el PDF con las páginas extraídas." = "Επιλέξτε τον φάκελο όπου θα αποθηκευτεί το PDF με τις εξαγμένες σελίδες.";
+"Elige la carpeta donde guardar el PDF con las páginas extraídas." = "Επιλέξτε τον φάκελο όπου θα αποθηκευτεί το PDF με τις σελίδες που εξάγετε.";
 "Elige la carpeta donde guardar la copia. El original no se modificará." = "Επιλέξτε τον φάκελο όπου θα αποθηκευτεί το αντίγραφο. Το πρωτότυπο δεν θα τροποποιηθεί.";
 "Elige la imagen nueva. Se ajustará al hueco de la actual sin deformarse." = "Επιλέξτε τη νέα εικόνα. Θα προσαρμοστεί στον χώρο της τρέχουσας χωρίς παραμόρφωση.";
 "Elige la imagen que quieres añadir a la página." = "Επιλέξτε την εικόνα που θέλετε να προσθέσετε στη σελίδα.";
@@ -115,7 +115,7 @@
 "Escribir otro valor…" = "Εισαγωγή άλλης τιμής…";
 "Esta página es una imagen, quizá escaneada: su texto no se puede editar." = "Αυτή η σελίδα είναι εικόνα, ίσως σαρωμένη: το κείμενό της δεν μπορεί να υποστεί επεξεργασία.";
 "Esta página no es un escaneado o ya tiene su texto." = "Αυτή η σελίδα δεν είναι σάρωση ή έχει ήδη το κείμενό της.";
-"Este PDF no permite añadir anotaciones con seguridad. El documento no ha cambiado." = "Σε αυτό το PDF δεν μπορούν να προστεθούν σημειώσεις με ασφάλεια. Το έγγραφο δεν άλλαξε.";
+"Este PDF no permite añadir anotaciones con seguridad. El documento no ha cambiado." = "Σε αυτό το PDF δεν μπορούν να προστεθούν επισημειώσεις με ασφάλεια. Το έγγραφο δεν άλλαξε.";
 "Este PDF no permite añadir el texto reconocido con seguridad. El documento no ha cambiado." = "Σε αυτό το PDF δεν μπορεί να προστεθεί με ασφάλεια το κείμενο που αναγνωρίστηκε. Το έγγραφο δεν άλλαξε.";
 "Este PDF no permite girar la página con seguridad. El documento no ha cambiado." = "Σε αυτό το PDF η σελίδα δεν μπορεί να περιστραφεί με ασφάλεια. Το έγγραφο δεν άλλαξε.";
 "Este PDF no tiene texto que buscar" = "Αυτό το PDF δεν έχει κείμενο για αναζήτηση";
@@ -318,7 +318,7 @@
 "«%@» no es un PDF o está dañado." = "Το «%@» δεν είναι PDF ή έχει υποστεί ζημιά.";
 "«%@» usa un tipo de protección que PDF Simple no admite." = "Το «%@» χρησιμοποιεί έναν τύπο προστασίας που δεν υποστηρίζει το PDF Simple.";
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Θέλετε να αποθηκεύσετε ένα αντίγραφο του «%@» με τις αλλαγές;";
-"Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Ανοίξτε το από τα Αρχεία. Το πρωτότυπο δεν τροποποιείται ποτέ: αποθηκεύεται πάντα ένα αντίγραφο.";
+"Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Ανοίξτε ένα από τα Αρχεία. Το πρωτότυπο δεν τροποποιείται ποτέ: αποθηκεύεται πάντα ένα αντίγραφο.";
 "⌘Intro para guardar" = "⌘Return για αποθήκευση";
 "Idioma" = "Γλώσσα";
 "El del dispositivo" = "Της συσκευής";

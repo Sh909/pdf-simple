@@ -26,10 +26,10 @@
 "Anotación seleccionada" = "Annotation sélectionnée";
 "Anotar" = "Annoter";
 "Anotar y firmar" = "Annoter et signer";
-"Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto." = "Il n’y a pas de texte à copier ici. S’il s’agit d’une numérisation, reconnaissez d’abord son texte.";
+"Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto." = "Il n’y a pas de texte à copier ici. S’il s’agit d’une numérisation, lancez d’abord la reconnaissance du texte.";
 "Aquí no hay texto que marcar." = "Il n’y a pas de texte à marquer ici.";
 "Archivos" = "Fichiers";
-"Arrastra un PDF aquí o ábrelo desde tu Mac." = "Faites glisser un PDF ici ou ouvrez-le depuis votre Mac.";
+"Arrastra un PDF aquí o ábrelo desde tu Mac." = "Faites glisser un PDF ici ou ouvrez-en un depuis votre Mac.";
 "Azul" = "Bleu";
 "Añadir" = "Ajouter";
 "Añadir PDF" = "Ajouter un PDF";
@@ -127,7 +127,7 @@
 "Extraer %lld páginas…" = "Extraire %lld pages…";
 "Extraer página…" = "Extraire la page…";
 "Firmar" = "Signer";
-"Formato del texto" = "Format du texte";
+"Formato del texto" = "Mise en forme du texte";
 "Fotos" = "Photos";
 "Fuente" = "Police";
 "Fuentes Liberation" = "Polices Liberation";
@@ -189,7 +189,7 @@
 "No se ha podido añadir la nota" = "Impossible d’ajouter la note";
 "No se ha podido añadir texto" = "Impossible d’ajouter du texte";
 "No se ha podido borrar" = "Impossible de supprimer";
-"No se ha podido cambiar el formato" = "Impossible de modifier le format";
+"No se ha podido cambiar el formato" = "Impossible de modifier la mise en forme";
 "No se ha podido cambiar el texto" = "Impossible de modifier le texte";
 "No se ha podido cambiar la nota" = "Impossible de modifier la note";
 "No se ha podido dividir el PDF" = "Impossible de diviser le PDF";
@@ -318,7 +318,7 @@
 "«%@» no es un PDF o está dañado." = "« %@ » n’est pas un PDF ou est endommagé.";
 "«%@» usa un tipo de protección que PDF Simple no admite." = "« %@ » utilise un type de protection que PDF Simple ne prend pas en charge.";
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Voulez-vous enregistrer une copie de « %@ » avec les modifications ?";
-"Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Ouvrez-le depuis Fichiers. L’original n’est jamais modifié : une copie est toujours enregistrée.";
+"Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Ouvrez-en un depuis Fichiers. L’original n’est jamais modifié : une copie est toujours enregistrée.";
 "⌘Intro para guardar" = "⌘Retour pour enregistrer";
 "Idioma" = "Langue";
 "El del dispositivo" = "Celle de l’appareil";

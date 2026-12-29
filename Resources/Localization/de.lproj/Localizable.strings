@@ -114,7 +114,7 @@
 "Escribe un número entre 1 y %lld." = "Gib eine Zahl zwischen 1 und %lld ein.";
 "Escribir otro valor…" = "Anderen Wert eingeben …";
 "Esta página es una imagen, quizá escaneada: su texto no se puede editar." = "Diese Seite ist ein Bild, vielleicht ein Scan: Ihr Text kann nicht bearbeitet werden.";
-"Esta página no es un escaneado o ya tiene su texto." = "Diese Seite ist kein Scan oder enthält bereits ihren Text.";
+"Esta página no es un escaneado o ya tiene su texto." = "Diese Seite ist kein Scan oder enthält bereits Text.";
 "Este PDF no permite añadir anotaciones con seguridad. El documento no ha cambiado." = "In dieser PDF können Anmerkungen nicht sicher hinzugefügt werden. Das Dokument wurde nicht geändert.";
 "Este PDF no permite añadir el texto reconocido con seguridad. El documento no ha cambiado." = "In dieser PDF kann der erkannte Text nicht sicher hinzugefügt werden. Das Dokument wurde nicht geändert.";
 "Este PDF no permite girar la página con seguridad. El documento no ha cambiado." = "In dieser PDF kann die Seite nicht sicher gedreht werden. Das Dokument wurde nicht geändert.";
@@ -164,7 +164,7 @@
 "Lo más pequeño posible, para enviar" = "So klein wie möglich, zum Versenden";
 "Mantener la actual" = "Aktuelles behalten";
 "Marca" = "Markierung";
-"Marcado" = "Markiert";
+"Marcado" = "Ausgewählt";
 "Marcar texto" = "Text markieren";
 "Mostrar en el Finder" = "Im Finder zeigen";
 "Mover a la derecha" = "Nach rechts bewegen";
@@ -222,7 +222,7 @@
 "PDF Simple se cerró antes de que guardaras una copia de «%@». Aquí están tus cambios." = "PDF Simple wurde beendet, bevor du eine Kopie von „%@“ gesichert hast. Hier sind deine Änderungen.";
 "PDF firmado" = "Signierte PDF";
 "PDF protegido" = "Geschützte PDF";
-"Para buscar en él, usa Página › Reconocer texto." = "Verwende zum Durchsuchen Seite › Text erkennen.";
+"Para buscar en él, usa Página › Reconocer texto." = "Verwende zum Durchsuchen „Seite“ › „Text erkennen“.";
 "Para buscar en él, usa Reconocer texto, en el menú Página." = "Verwende zum Durchsuchen „Text erkennen“ im Menü „Seite“.";
 "Pasa el dedo por el texto. Con dos dedos se desplaza la página." = "Streiche mit dem Finger über den Text. Mit zwei Fingern scrollst du die Seite.";
 "Pasa el ratón por el texto manteniendo pulsado. Esc para terminar." = "Ziehe den Zeiger über den Text. Esc zum Beenden.";
@@ -274,7 +274,7 @@
 "Si no la guardas, los cambios se perderán. El original no se modifica." = "Wenn du sie nicht sicherst, gehen die Änderungen verloren. Das Original wird nicht verändert.";
 "Sin cambios (%@)" = "Keine Änderung (%@)";
 "Sin contraseña" = "Kein Passwort";
-"Sin marcar" = "Nicht markiert";
+"Sin marcar" = "Nicht ausgewählt";
 "Sin resultados" = "Keine Ergebnisse";
 "Solo lectura" = "Schreibgeschützt";
 "Subir" = "Nach oben";

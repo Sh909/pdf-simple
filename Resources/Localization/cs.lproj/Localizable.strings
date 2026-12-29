@@ -29,7 +29,7 @@
 "Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto." = "Není zde žádný text ke kopírování. Pokud jde o sken, nejprve rozpoznejte jeho text.";
 "Aquí no hay texto que marcar." = "Není zde žádný text k označení.";
 "Archivos" = "Soubory";
-"Arrastra un PDF aquí o ábrelo desde tu Mac." = "Přetáhněte sem PDF nebo ho otevřete z Macu.";
+"Arrastra un PDF aquí o ábrelo desde tu Mac." = "Přetáhněte sem PDF nebo nějaké otevřete z Macu.";
 "Azul" = "Modrá";
 "Añadir" = "Přidat";
 "Añadir PDF" = "Přidat PDF";
@@ -106,8 +106,8 @@
 "Elige los PDF cuyas páginas quieres añadir detrás de la página %lld." = "Vyberte PDF, jejichž stránky chcete přidat za stránku %lld.";
 "Elige los PDF que quieres unir. Irán por orden de nombre; después podrás reordenar las páginas." = "Vyberte PDF, která chcete sloučit. Seřadí se podle názvu; potom můžete změnit pořadí stránek.";
 "Elige una foto o un escaneado de tu firma sobre papel blanco." = "Vyberte fotku nebo sken svého podpisu na bílém papíru.";
-"En mi iPad" = "Na mém iPadu";
-"En mi iPhone" = "Na mém iPhonu";
+"En mi iPad" = "V mém iPadu";
+"En mi iPhone" = "V mém iPhonu";
 "Entendido" = "OK";
 "Es la imagen de tu firma, no una firma digital con certificado." = "Je to obrázek vašeho podpisu, ne digitální podpis s certifikátem.";
 "Escribe la contraseña de «%@»." = "Zadejte heslo k souboru „%@“.";
@@ -314,11 +314,11 @@
 "páginas %@" = "stránky %@";
 "páginas por archivo" = "stránek na soubor";
 "qpdf (avisos)" = "qpdf (oznámení)";
-"«%@» no contiene ninguna página." = "„%@“ neobsahuje žádné stránky.";
-"«%@» no es un PDF o está dañado." = "„%@“ není PDF nebo je poškozený.";
-"«%@» usa un tipo de protección que PDF Simple no admite." = "„%@“ používá typ ochrany, který PDF Simple nepodporuje.";
+"«%@» no contiene ninguna página." = "Soubor „%@“ neobsahuje žádné stránky.";
+"«%@» no es un PDF o está dañado." = "Soubor „%@“ není PDF nebo je poškozený.";
+"«%@» usa un tipo de protección que PDF Simple no admite." = "Soubor „%@“ používá typ ochrany, který PDF Simple nepodporuje.";
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Chcete uložit kopii souboru „%@“ se změnami?";
-"Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Otevřete ho z aplikace Soubory. Originál se nikdy nemění: vždy se ukládá kopie.";
+"Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Otevřete nějaké z aplikace Soubory. Originál se nikdy nemění: vždy se ukládá kopie.";
 "⌘Intro para guardar" = "⌘Return pro uložení";
 "Idioma" = "Jazyk";
 "El del dispositivo" = "Podle zařízení";

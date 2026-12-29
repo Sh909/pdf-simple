@@ -24,11 +24,11 @@
 "Ampliar" = "Gør større";
 "Anotación" = "Anmærkning";
 "Anotación seleccionada" = "Valgt anmærkning";
-"Anotar" = "Anmærk";
-"Anotar y firmar" = "Anmærk og underskriv";
+"Anotar" = "Anmærkninger";
+"Anotar y firmar" = "Tilføj anmærkninger og underskriv";
 "Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto." = "Der er ingen tekst at kopiere her. Hvis det er en scanning, skal du først genkende teksten.";
 "Aquí no hay texto que marcar." = "Der er ingen tekst at markere her.";
-"Archivos" = "Filer";
+"Archivos" = "Arkiver";
 "Arrastra un PDF aquí o ábrelo desde tu Mac." = "Træk en PDF hertil, eller åbn en fra din Mac.";
 "Azul" = "Blå";
 "Añadir" = "Tilføj";
@@ -164,7 +164,7 @@
 "Lo más pequeño posible, para enviar" = "Så lille som muligt, til afsendelse";
 "Mantener la actual" = "Behold den nuværende";
 "Marca" = "Markering";
-"Marcado" = "Markeret";
+"Marcado" = "Valgt";
 "Marcar texto" = "Marker tekst";
 "Mostrar en el Finder" = "Vis i Finder";
 "Mover a la derecha" = "Flyt til højre";
@@ -274,7 +274,7 @@
 "Si no la guardas, los cambios se perderán. El original no se modifica." = "Hvis du ikke gemmer den, går ændringerne tabt. Originalen bliver ikke ændret.";
 "Sin cambios (%@)" = "Ingen ændringer (%@)";
 "Sin contraseña" = "Ingen adgangskode";
-"Sin marcar" = "Ikke markeret";
+"Sin marcar" = "Ikke valgt";
 "Sin resultados" = "Ingen resultater";
 "Solo lectura" = "Skrivebeskyttet";
 "Subir" = "Flyt op";

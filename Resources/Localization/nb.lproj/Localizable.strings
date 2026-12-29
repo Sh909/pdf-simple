@@ -25,7 +25,7 @@
 "Anotación" = "Merknad";
 "Anotación seleccionada" = "Valgt merknad";
 "Anotar" = "Merknader";
-"Anotar y firmar" = "Merk og signer";
+"Anotar y firmar" = "Legg til merknader og signer";
 "Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto." = "Det er ingen tekst å kopiere her. Hvis det er en skanning, må du gjenkjenne teksten først.";
 "Aquí no hay texto que marcar." = "Det er ingen tekst å markere her.";
 "Archivos" = "Filer";
@@ -106,8 +106,8 @@
 "Elige los PDF cuyas páginas quieres añadir detrás de la página %lld." = "Velg PDF-ene med sidene du vil legge til etter side %lld.";
 "Elige los PDF que quieres unir. Irán por orden de nombre; después podrás reordenar las páginas." = "Velg PDF-ene du vil slå sammen. De sorteres etter navn; etterpå kan du endre rekkefølgen på sidene.";
 "Elige una foto o un escaneado de tu firma sobre papel blanco." = "Velg et bilde eller en skanning av signaturen din på hvitt papir.";
-"En mi iPad" = "På min iPad";
-"En mi iPhone" = "På min iPhone";
+"En mi iPad" = "På iPad";
+"En mi iPhone" = "På iPhone";
 "Entendido" = "OK";
 "Es la imagen de tu firma, no una firma digital con certificado." = "Dette er et bilde av signaturen din, ikke en digital signatur med sertifikat.";
 "Escribe la contraseña de «%@»." = "Skriv inn passordet til «%@».";
@@ -252,7 +252,7 @@
 "Reemplazar" = "Erstatt";
 "Reemplazar imagen" = "Erstatt bilde";
 "Reemplazar imagen…" = "Erstatt bilde …";
-"Rehacer" = "Gjør om";
+"Rehacer" = "Utfør likevel";
 "Repetir" = "Gjenta";
 "Repetir la contraseña" = "Gjenta passordet";
 "Resaltar" = "Uthev";

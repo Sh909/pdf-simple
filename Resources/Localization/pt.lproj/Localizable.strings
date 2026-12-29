@@ -29,7 +29,7 @@
 "Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto." = "Não há texto para copiar aqui. Se for uma digitalização, reconheça primeiro o texto.";
 "Aquí no hay texto que marcar." = "Não há texto para marcar aqui.";
 "Archivos" = "Ficheiros";
-"Arrastra un PDF aquí o ábrelo desde tu Mac." = "Arraste um PDF para aqui ou abra-o a partir do Mac.";
+"Arrastra un PDF aquí o ábrelo desde tu Mac." = "Arraste um PDF para aqui ou abra um a partir do Mac.";
 "Azul" = "Azul";
 "Añadir" = "Adicionar";
 "Añadir PDF" = "Adicionar PDF";
@@ -219,7 +219,7 @@
 "Olvidar la firma guardada" = "Esquecer a assinatura guardada";
 "Original" = "Original";
 "PDF Simple incluye software de otros autores. Elige un nombre para leer su licencia." = "O PDF Simple inclui software de outros autores. Escolha um nome para ler a respetiva licença.";
-"PDF Simple se cerró antes de que guardaras una copia de «%@». Aquí están tus cambios." = "O PDF Simple fechou antes de guardar uma cópia de “%@”. Aqui estão as suas alterações.";
+"PDF Simple se cerró antes de que guardaras una copia de «%@». Aquí están tus cambios." = "O PDF Simple fechou sem que tivesse guardado uma cópia de “%@”. Aqui estão as suas alterações.";
 "PDF firmado" = "PDF assinado";
 "PDF protegido" = "PDF protegido";
 "Para buscar en él, usa Página › Reconocer texto." = "Para procurar nele, use Página › Reconhecer texto.";
@@ -280,8 +280,8 @@
 "Subir" = "Mover para cima";
 "Subrayar" = "Sublinhar";
 "Subrayar texto" = "Sublinhar texto";
-"Tachar" = "Rasurar";
-"Tachar texto" = "Rasurar texto";
+"Tachar" = "Riscar";
+"Tachar texto" = "Riscar texto";
 "Tamaño" = "Tamanho";
 "Tamaño real" = "Tamanho real";
 "Texto copiado." = "Texto copiado.";
@@ -291,7 +291,7 @@
 "Texto reconocido en 1 página. Ya se puede buscar y copiar." = "Texto reconhecido em 1 página. Já pode ser procurado e copiado.";
 "Texto resaltado" = "Texto destacado";
 "Texto subrayado" = "Texto sublinhado";
-"Texto tachado" = "Texto rasurado";
+"Texto tachado" = "Texto riscado";
 "Tiene que quedar al menos una página" = "Tem de ficar pelo menos uma página";
 "Tinta" = "Tinta";
 "Toca donde quieras escribir." = "Toque onde quiser escrever.";
@@ -318,7 +318,7 @@
 "«%@» no es un PDF o está dañado." = "“%@” não é um PDF ou está danificado.";
 "«%@» usa un tipo de protección que PDF Simple no admite." = "“%@” usa um tipo de proteção que o PDF Simple não suporta.";
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Quer guardar uma cópia de “%@” com as alterações?";
-"Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Abra-o a partir da app Ficheiros. O original nunca é modificado: guarda-se sempre uma cópia.";
+"Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Abra um a partir da app Ficheiros. O original nunca é modificado: guarda-se sempre uma cópia.";
 "⌘Intro para guardar" = "⌘Return para guardar";
 "Idioma" = "Idioma";
 "El del dispositivo" = "O do dispositivo";

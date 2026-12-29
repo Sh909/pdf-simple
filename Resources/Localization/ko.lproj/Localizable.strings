@@ -2,7 +2,7 @@
 "%@ - parte %@" = "%@ - 부분 %@";
 "%lld de %lld" = "%lld/%lld";
 "%lld de %lld archivos" = "파일 %2$lld개 중 %1$lld개";
-"%lld páginas" = "%lld페이지";
+"%lld páginas" = "페이지 %lld개";
 "%lld resultados" = "결과 %lld개";
 "1 resultado" = "결과 1개";
 "Abrir" = "열기";
@@ -27,7 +27,7 @@
 "Anotar" = "주석";
 "Anotar y firmar" = "주석 및 서명";
 "Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto." = "여기에는 복사할 텍스트가 없습니다. 스캔한 페이지라면 먼저 텍스트를 인식하십시오.";
-"Aquí no hay texto que marcar." = "여기에는 표시할 텍스트가 없습니다.";
+"Aquí no hay texto que marcar." = "여기에는 마크업할 텍스트가 없습니다.";
 "Archivos" = "파일";
 "Arrastra un PDF aquí o ábrelo desde tu Mac." = "여기로 PDF를 드래그하거나 Mac에서 여십시오.";
 "Azul" = "파란색";
@@ -44,7 +44,7 @@
 "Añadir una imagen PNG o JPEG a la página" = "페이지에 PNG 또는 JPEG 이미지 추가";
 "Bajar" = "아래로 이동";
 "Borrar" = "삭제";
-"Borrar %lld páginas" = "%lld페이지 삭제";
+"Borrar %lld páginas" = "선택한 페이지 %lld개 삭제";
 "Borrar las páginas seleccionadas" = "선택한 페이지 삭제";
 "Borrar lo seleccionado" = "선택한 항목 삭제";
 "Borrar página" = "페이지 삭제";
@@ -72,7 +72,7 @@
 "Contraseña nueva" = "새로운 암호";
 "Copia guardada" = "사본 저장됨";
 "Copiar" = "복사";
-"Copiar el texto de %lld páginas" = "%lld페이지의 텍스트 복사";
+"Copiar el texto de %lld páginas" = "선택한 페이지 %lld개의 텍스트 복사";
 "Copiar el texto de la página" = "페이지의 텍스트 복사";
 "Crear otra firma…" = "다른 서명 생성…";
 "Cursiva" = "이탤릭체";
@@ -124,7 +124,7 @@
 "Este contenido está agrupado dentro del PDF y esta versión no puede editarlo." = "이 콘텐츠는 PDF 안에서 그룹으로 묶여 있어 이 버전에서는 편집할 수 없습니다.";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "이 항목을 수정하면 페이지의 나머지 부분에 영향을 줍니다. 문서는 변경되지 않았습니다.";
 "Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "이 양식에는 자동으로 계산되는 필드가 있지만 PDF Simple은 계산하지 않습니다. 합계를 확인하십시오.";
-"Extraer %lld páginas…" = "%lld페이지 추출…";
+"Extraer %lld páginas…" = "선택한 페이지 %lld개 추출…";
 "Extraer página…" = "페이지 추출…";
 "Firmar" = "서명";
 "Formato del texto" = "텍스트 포맷";
@@ -163,9 +163,9 @@
 "Listo" = "완료";
 "Lo más pequeño posible, para enviar" = "전송용으로 최대한 작게";
 "Mantener la actual" = "현재 암호 유지";
-"Marca" = "표시";
+"Marca" = "마크업";
 "Marcado" = "선택됨";
-"Marcar texto" = "텍스트 표시";
+"Marcar texto" = "텍스트 마크업";
 "Mostrar en el Finder" = "Finder에서 보기";
 "Mover a la derecha" = "오른쪽으로 이동";
 "Mover a la izquierda" = "왼쪽으로 이동";
@@ -197,7 +197,7 @@
 "No se ha podido guardar" = "저장할 수 없음";
 "No se ha podido guardar la copia en «%@». El original sigue intacto." = "‘%@’에 사본을 저장할 수 없습니다. 원본은 그대로 유지됩니다.";
 "No se ha podido guardar la firma para la próxima vez." = "다음에 사용할 서명을 저장할 수 없습니다.";
-"No se ha podido marcar el texto" = "텍스트를 표시할 수 없음";
+"No se ha podido marcar el texto" = "텍스트를 마크업할 수 없음";
 "No se ha podido mover el texto" = "텍스트를 이동할 수 없음";
 "No se ha podido mover la imagen" = "이미지를 이동할 수 없음";
 "No se ha podido preparar la copia" = "사본을 준비할 수 없음";
@@ -241,7 +241,7 @@
 "Quitar" = "제거";
 "Quitar selección" = "선택 해제";
 "Quitarla" = "암호 제거";
-"Reconocer texto en %lld páginas" = "%lld페이지의 텍스트 인식";
+"Reconocer texto en %lld páginas" = "선택한 페이지 %lld개의 텍스트 인식";
 "Reconocer texto en la página" = "페이지의 텍스트 인식";
 "Reconocer texto en todo el documento" = "전체 문서의 텍스트 인식";
 "Reducir" = "작게";
@@ -287,8 +287,8 @@
 "Texto copiado." = "텍스트를 복사했습니다.";
 "Texto de la nota" = "메모 텍스트";
 "Texto nuevo" = "새로운 텍스트";
-"Texto reconocido en %lld páginas. Ya se puede buscar y copiar." = "%lld페이지의 텍스트를 인식했습니다. 이제 검색하고 복사할 수 있습니다.";
-"Texto reconocido en 1 página. Ya se puede buscar y copiar." = "1페이지의 텍스트를 인식했습니다. 이제 검색하고 복사할 수 있습니다.";
+"Texto reconocido en %lld páginas. Ya se puede buscar y copiar." = "페이지 %lld개의 텍스트를 인식했습니다. 이제 검색하고 복사할 수 있습니다.";
+"Texto reconocido en 1 página. Ya se puede buscar y copiar." = "페이지 1개의 텍스트를 인식했습니다. 이제 검색하고 복사할 수 있습니다.";
 "Texto resaltado" = "하이라이트한 텍스트";
 "Texto subrayado" = "밑줄 친 텍스트";
 "Texto tachado" = "취소선이 있는 텍스트";

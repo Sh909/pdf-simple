@@ -2,7 +2,7 @@
 "%@ - parte %@" = "%@ - パート%@";
 "%lld de %lld" = "%lld / %lld";
 "%lld de %lld archivos" = "%2$lld個中%1$lld個のファイル";
-"%lld páginas" = "%lldページ";
+"%lld páginas" = "%lldページ分";
 "%lld resultados" = "%lld件の結果";
 "1 resultado" = "1件の結果";
 "Abrir" = "開く";
@@ -44,7 +44,7 @@
 "Añadir una imagen PNG o JPEG a la página" = "ページにPNGまたはJPEGの画像を追加";
 "Bajar" = "下へ移動";
 "Borrar" = "削除";
-"Borrar %lld páginas" = "%lldページを削除";
+"Borrar %lld páginas" = "選択した%lldページを削除";
 "Borrar las páginas seleccionadas" = "選択したページを削除";
 "Borrar lo seleccionado" = "選択した項目を削除";
 "Borrar página" = "ページを削除";
@@ -72,7 +72,7 @@
 "Contraseña nueva" = "新しいパスワード";
 "Copia guardada" = "コピーを保存しました";
 "Copiar" = "コピー";
-"Copiar el texto de %lld páginas" = "%lldページのテキストをコピー";
+"Copiar el texto de %lld páginas" = "選択した%lldページのテキストをコピー";
 "Copiar el texto de la página" = "ページのテキストをコピー";
 "Crear otra firma…" = "別の署名を作成…";
 "Cursiva" = "イタリック";
@@ -84,8 +84,8 @@
 "Dibuja aquí con el ratón o el trackpad" = "ここにマウスまたはトラックパッドで描いてください";
 "Dividir en varios PDF" = "複数のPDFに分割";
 "Dividir en varios PDF…" = "複数のPDFに分割…";
-"Edición restringida" = "編集の制限";
-"Edición restringida y PDF firmado" = "編集の制限と署名済みPDF";
+"Edición restringida" = "編集が制限されています";
+"Edición restringida y PDF firmado" = "編集が制限された署名済みPDF";
 "Editar" = "編集";
 "Editar texto" = "テキストを編集";
 "Editar…" = "編集…";
@@ -103,13 +103,13 @@
 "Elige la carpeta donde guardar la copia. El original no se modificará." = "コピーを保存するフォルダを選択してください。元のファイルは変更されません。";
 "Elige la imagen nueva. Se ajustará al hueco de la actual sin deformarse." = "新しい画像を選択してください。現在の画像の位置に、縦横比を保って収まります。";
 "Elige la imagen que quieres añadir a la página." = "ページに追加する画像を選択してください。";
-"Elige los PDF cuyas páginas quieres añadir detrás de la página %lld." = "%lldページの後ろに追加するPDFを選択してください。";
+"Elige los PDF cuyas páginas quieres añadir detrás de la página %lld." = "%lldページ目の後ろに追加するPDFを選択してください。";
 "Elige los PDF que quieres unir. Irán por orden de nombre; después podrás reordenar las páginas." = "結合するPDFを選択してください。名前順に並びます。ページの順序は後から変更できます。";
 "Elige una foto o un escaneado de tu firma sobre papel blanco." = "白い紙に書いた署名の写真またはスキャンを選択してください。";
 "En mi iPad" = "このiPad内";
 "En mi iPhone" = "このiPhone内";
 "Entendido" = "OK";
-"Es la imagen de tu firma, no una firma digital con certificado." = "これは署名の画像で、証明書を使った電子署名ではありません。";
+"Es la imagen de tu firma, no una firma digital con certificado." = "これは署名の画像で、証明書を使ったデジタル署名ではありません。";
 "Escribe la contraseña de «%@»." = "“%@”のパスワードを入力してください。";
 "Escribe un número entre 1 y %lld." = "1から%lldまでの数字を入力してください。";
 "Escribir otro valor…" = "別の値を入力…";
@@ -119,12 +119,12 @@
 "Este PDF no permite añadir el texto reconocido con seguridad. El documento no ha cambiado." = "このPDFには認識したテキストを安全に追加できません。書類は変更されていません。";
 "Este PDF no permite girar la página con seguridad. El documento no ha cambiado." = "このPDFではページを安全に回転できません。書類は変更されていません。";
 "Este PDF no tiene texto que buscar" = "このPDFには検索できるテキストがありません";
-"Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "このPDFには電子署名があります。変更を加えると、コピーの署名は無効になります。元のファイルは変更されません。";
+"Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "このPDFにはデジタル署名があります。変更を加えると、コピーの署名は無効になります。元のファイルは変更されません。";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "このフィールドには安全に入力できません。書類は変更されていません。";
 "Este contenido está agrupado dentro del PDF y esta versión no puede editarlo." = "この内容はPDF内でグループ化されているため、このバージョンでは編集できません。";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "この項目を変更すると、ページのほかの部分に影響します。書類は変更されていません。";
 "Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "このフォームには自動計算のフィールドがありますが、PDF Simpleは計算を行いません。合計を確認してください。";
-"Extraer %lld páginas…" = "%lldページを取り出す…";
+"Extraer %lld páginas…" = "選択した%lldページを取り出す…";
 "Extraer página…" = "ページを取り出す…";
 "Firmar" = "署名";
 "Formato del texto" = "テキストのフォーマット";
@@ -157,7 +157,7 @@
 "La fuente original no incluye alguna letra. En esas palabras se ha usado %@." = "元のフォントに含まれない文字があります。その単語には%@を使用しました。";
 "La primera vez puede tardar un minuto en empezar." = "初回は開始までに1分ほどかかることがあります。";
 "Las contraseñas no coinciden." = "パスワードが一致しません。";
-"Las firmas digitales de lo añadido no serán válidas en la copia." = "追加したページの電子署名は、コピーでは無効になります。";
+"Las firmas digitales de lo añadido no serán válidas en la copia." = "追加したページのデジタル署名は、コピーでは無効になります。";
 "Leídas %lld de %lld páginas" = "%2$lldページ中%1$lldページを読み取りました";
 "Licencias" = "ライセンス";
 "Listo" = "完了";
@@ -231,7 +231,7 @@
 "Pulsa para seleccionarla. Suprimir la quita." = "押すと選択します。Deleteキーで取り除けます。";
 "Pulsa para seleccionarlo. Intro lo edita y las flechas lo mueven." = "押すと選択します。Returnキーで編集、矢印キーで移動できます。";
 "Página" = "ページ";
-"Página %lld" = "%lldページ";
+"Página %lld" = "ページ%lld";
 "Página %lld de %lld" = "%lld / %lldページ";
 "Página anterior" = "前のページ";
 "Página siguiente" = "次のページ";
@@ -241,7 +241,7 @@
 "Quitar" = "取り除く";
 "Quitar selección" = "選択を解除";
 "Quitarla" = "パスワードを外す";
-"Reconocer texto en %lld páginas" = "%lldページのテキストを認識";
+"Reconocer texto en %lld páginas" = "選択した%lldページのテキストを認識";
 "Reconocer texto en la página" = "ページのテキストを認識";
 "Reconocer texto en todo el documento" = "書類全体のテキストを認識";
 "Reducir" = "小さくする";
@@ -287,8 +287,8 @@
 "Texto copiado." = "テキストをコピーしました。";
 "Texto de la nota" = "メモのテキスト";
 "Texto nuevo" = "新しいテキスト";
-"Texto reconocido en %lld páginas. Ya se puede buscar y copiar." = "%lldページのテキストを認識しました。検索とコピーができます。";
-"Texto reconocido en 1 página. Ya se puede buscar y copiar." = "1ページのテキストを認識しました。検索とコピーができます。";
+"Texto reconocido en %lld páginas. Ya se puede buscar y copiar." = "%lldページ分のテキストを認識しました。検索とコピーができます。";
+"Texto reconocido en 1 página. Ya se puede buscar y copiar." = "1ページ分のテキストを認識しました。検索とコピーができます。";
 "Texto resaltado" = "ハイライトしたテキスト";
 "Texto subrayado" = "下線付きのテキスト";
 "Texto tachado" = "取り消し線付きのテキスト";
