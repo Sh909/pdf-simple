@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Kunne ikke skrive ut";
 "El autor de este PDF no permite imprimirlo." = "Forfatteren av denne PDF-en tillater ikke utskrift.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Strukturen i denne PDF-en gjør at den ikke kan klargjøres for utskrift. Dokumentet er ikke endret.";
+"Censurar" = "Sensurer";
+"Censurar texto" = "Sensurer tekst";
+"Censurar zona" = "Sensurer område";
+"Texto" = "Tekst";
+"Zona" = "Område";
+"No se ha podido censurar" = "Kunne ikke sensurere";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Det er ingen tekst å sensurere her. Prøv å sensurere et område.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "Det er noe i dette området som ikke kan fjernes separat, for eksempel et fyll laget av et annet bilde. Prøv med et område som dekker det helt. Dokumentet er ikke endret.";
+"Había un texto que no se podía separar y se ha quitado entero." = "En tekst kunne ikke deles og ble fjernet i sin helhet.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Fjernet fra denne siden. Kontroller om den samme opplysningen finnes på andre sider, i bokmerkene eller i dokumentets tittel.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Dra pekeren over teksten du vil fjerne. Trykk på Esc for å avslutte.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Dra for å tegne en ramme over det du vil fjerne. Trykk på Esc for å avslutte.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Dra fingeren over teksten du vil fjerne. Bruk to fingre for å rulle siden.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Tegn en ramme med fingeren over det du vil fjerne. Bruk to fingre for å rulle siden.";

@@ -15,6 +15,7 @@ struct PageCanvas: NSViewRepresentable {
     let tool: EditorModel.Tool
     let mark: Mark
     let markColor: MarkColor
+    let redactionMode: EditorModel.RedactionMode
     let newTextStyle: NewText.Style
     let matches: [PageText.Match]
     let currentMatch: SearchModel.Result?
@@ -25,6 +26,7 @@ struct PageCanvas: NSViewRepresentable {
         view.pageView.selected = selection?.page == page ? selection?.element : nil
         view.pageView.tool = tool
         view.pageView.markStyle = (mark, markColor)
+        view.pageView.redactionMode = redactionMode
         view.pageView.editor?.apply(newTextStyle)
         view.showMatches(matches, current: currentMatch.flatMap { $0.page == page ? $0.match : nil })
     }
@@ -69,6 +71,7 @@ final class PageScrollView: NSScrollView, PageArea {
         self.zoom = zoom
         pageView.setAccessibilityLabel(label)
         self.document = document
+        pageView.pageNumber = { [weak self] in self?.page }
         pageView.findSpan = { [weak self] start, end in
             guard let self, let document = self.document else { return nil }
             let page = self.page
@@ -216,6 +219,9 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     var markStyle: (mark: Mark, color: MarkColor) = (.highlight, .yellow)
     /// Texto entre dos puntos de la página, y la página a la que pertenece.
     var findSpan: (CGPoint, CGPoint) async -> (TextSpan, Int)? = { _, _ in nil }
+    var pageNumber: () -> Int? = { nil }
+    var redactionMode = EditorModel.RedactionMode.text { didSet { if redactionMode != oldValue { cancelMark() } } }
+    private var isRedactingArea: Bool { tool == .redact && redactionMode == .area }
     var elements: PageElements? { didSet { hovered = nil; updateHover(); updateAccessibility() } }
     /// Resultados de la búsqueda: los recuadros de cada uno y cuál es el actual.
     var matchBoxes: [[CGRect]] = [] { didSet { if matchBoxes != oldValue { needsDisplay = true } } }
@@ -303,6 +309,11 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         var end: CGPoint
         var boxes: [CGRect] = []
         var isApplying = false
+
+        func area(in page: CGRect) -> CGRect {
+            let area = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)).intersection(page)
+            return area.isNull ? .zero : area
+        }
     }
     private var marking: Marking? { didSet { needsDisplay = true } }
     private var spanTask: Task<Void, Never>?
@@ -315,6 +326,10 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
 
     /// Busca el texto bajo el ratón, de uno en uno: si llegan varios movimientos, solo cuenta el último.
     private func updateMarking() {
+        if isRedactingArea {
+            if let area = marking?.area(in: bounds) { marking?.boxes = [area] }
+            return
+        }
         guard spanTask == nil else { return }
         spanTask = Task { [weak self] in
             while let self, let marking = self.marking, !marking.isApplying {
@@ -331,17 +346,31 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     private func finishMarking() {
         guard var marking, !marking.isApplying else { return }
         guard hypot(marking.end.x - marking.start.x, marking.end.y - marking.start.y) * magnification > 3 else { cancelMark(); return }
+        let isRedacting = tool == .redact, area = isRedactingArea ? marking.area(in: bounds) : nil
+        if let area, min(area.width, area.height) < 2 { cancelMark(); return }
         marking.isApplying = true
+        if let area { marking.boxes = [area] }
         self.marking = marking
         Task {
+            if let area {
+                if let page = pageNumber(), await model.redact(.area(area), page: page) { return }
+                cancelMark()
+                return
+            }
             guard let (span, page) = await findSpan(marking.start, marking.end) else { cancelMark(); model.explainNothingToMark(); return }
             if self.marking?.isApplying == true { self.marking?.boxes = span.boxes }
-            if await !model.addMark(span, page: page) { cancelMark() }
+            let isDone = isRedacting ? await model.redact(.text(span), page: page) : await model.addMark(span, page: page)
+            if !isDone { cancelMark() }
         }
     }
 
     private func drawMarking() {
         guard let marking, let context = NSGraphicsContext.current?.cgContext else { return }
+        if tool == .redact {
+            NSColor.black.withAlphaComponent(0.55).setFill()
+            marking.boxes.forEach { context.fill($0) }
+            return
+        }
         context.saveGState()
         context.setBlendMode(.multiply)
         context.setFillColor(markStyle.color.cgColor(for: markStyle.mark))
@@ -366,7 +395,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        if tool != .none { (tool == .note ? NSCursor.crosshair : .iBeam).set(); return }
+        if tool != .none { (tool == .note || isRedactingArea ? NSCursor.crosshair : .iBeam).set(); return }
         let point = convert(event.locationInWindow, from: nil)
         if let field = field(at: point) {
             hovered = nil
@@ -406,6 +435,10 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
             // La marca anterior puede seguir aplicándose: no hay que esperarla.
             if marking?.isApplying != false { cancelMark(); marking = Marking(start: point, end: point) }
             return
+        case .redact:
+            // Las letras se numeran de nuevo tras cada cambio: hay que esperar a que termine el anterior.
+            if !model.isEditing, marking?.isApplying != false { cancelMark(); marking = Marking(start: point, end: point) }
+            return
         case .none: break
         }
         if let field = field(at: point) {
@@ -443,7 +476,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     private var drag: Drag? { didSet { needsDisplay = true } }
 
     override func mouseDragged(with event: NSEvent) {
-        if tool == .mark, marking?.isApplying == false {
+        if tool == .mark || tool == .redact, marking?.isApplying == false {
             marking?.end = convert(event.locationInWindow, from: nil)
             updateMarking()
             autoscroll(with: event)

@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Tisk se nezdařil";
 "El autor de este PDF no permite imprimirlo." = "Autor tohoto PDF nepovoluje tisk.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Struktura tohoto PDF neumožňuje připravit ho k tisku. Dokument se nezměnil.";
+"Censurar" = "Začernit";
+"Censurar texto" = "Začernit text";
+"Censurar zona" = "Začernit oblast";
+"Texto" = "Text";
+"Zona" = "Oblast";
+"No se ha podido censurar" = "Začernění se nezdařilo";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Není zde žádný text k začernění. Zkuste začernit oblast.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "V této oblasti je něco, co nelze odstranit samostatně, například výplň tvořená jiným obrázkem. Zkuste oblast, která to zahrnuje celé. Dokument se nezměnil.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Jeden text nešlo rozdělit, a proto byl odstraněn celý.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Odstraněno z této stránky. Zkontrolujte, zda se stejný údaj nevyskytuje na jiných stránkách, v záložkách nebo v názvu dokumentu.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Táhněte ukazatelem po textu, který chcete odstranit. Esc pro ukončení.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Tažením nakreslete rámeček přes to, co chcete odstranit. Esc pro ukončení.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Přejeďte prstem po textu, který chcete odstranit. Dvěma prsty posouváte stránku.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Nakreslete prstem rámeček přes to, co chcete odstranit. Dvěma prsty posouváte stránku.";

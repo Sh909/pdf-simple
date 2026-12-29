@@ -15,6 +15,7 @@ struct PageCanvas: UIViewRepresentable {
     let tool: EditorModel.Tool
     let mark: Mark
     let markColor: MarkColor
+    let redactionMode: EditorModel.RedactionMode
     let newTextStyle: NewText.Style
     let matches: [PageText.Match]
     let currentMatch: SearchModel.Result?
@@ -25,6 +26,7 @@ struct PageCanvas: UIViewRepresentable {
         view.pageView.selected = selection?.page == page ? selection?.element : nil
         view.tool = tool
         view.pageView.markStyle = (mark, markColor)
+        view.pageView.redactionMode = redactionMode
         (view.editor as? LineEditor)?.apply(newTextStyle)
         view.showMatches(matches, current: currentMatch.flatMap { $0.page == page ? $0.match : nil })
     }
@@ -52,8 +54,8 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
     var tool = EditorModel.Tool.none {
         didSet {
             pageView.tool = tool
-            // Al marcar, un dedo marca y dos desplazan.
-            panGestureRecognizer.minimumNumberOfTouches = tool == .mark ? 2 : 1
+            // Al marcar o censurar, un dedo elige y dos desplazan.
+            panGestureRecognizer.minimumNumberOfTouches = tool == .mark || tool == .redact ? 2 : 1
         }
     }
 
@@ -93,6 +95,7 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
         if !changed, pageView.accessibilityLabel != label { pageView.updateAccessibility() }
         pageView.accessibilityLabel = label
         self.document = document
+        pageView.pageNumber = { [weak self] in self?.page }
         pageView.findSpan = { [weak self] start, end in
             guard let self, let document = self.document else { return nil }
             let page = self.page
@@ -376,10 +379,13 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     private lazy var dragPan = UIPanGestureRecognizer(target: self, action: #selector(panned))
 
     var isSharp = false
-    var tool = EditorModel.Tool.none { didSet { if tool != oldValue, tool != .mark { cancelMark() } } }
+    var tool = EditorModel.Tool.none { didSet { if tool != oldValue { cancelMark() } } }
     var markStyle: (mark: Mark, color: MarkColor) = (.highlight, .yellow)
     /// Texto entre dos puntos de la página, y la página a la que pertenece.
     var findSpan: (CGPoint, CGPoint) async -> (TextSpan, Int)? = { _, _ in nil }
+    var pageNumber: () -> Int? = { nil }
+    var redactionMode = EditorModel.RedactionMode.text { didSet { if redactionMode != oldValue { cancelMark() } } }
+    private var isRedactingArea: Bool { tool == .redact && redactionMode == .area }
     var elements: PageElements? { didSet { updateAccessibility() } }
     /// Se conservan mientras se vuelve a leer la página, para poder seguir rellenando.
     var fields: [FormField] = [] { didSet { if fields != oldValue { updateFields(); updateAccessibility() } } }
@@ -530,7 +536,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         switch tool {
         case .text: if isInside { addText(at: point) }; return
         case .note: if isInside { model.placeNote(at: point) }; return
-        case .mark: return
+        case .mark, .redact: return
         case .none: break
         }
         guard isInside else { model.select(nil); return }
@@ -594,6 +600,12 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         guard !model.isEditingText else { return false }
         if tool == .mark {
             guard marking?.isApplying != false else { return false }
+            marking = Marking(start: start, end: now)
+            return true
+        }
+        if tool == .redact {
+            // Las letras se numeran de nuevo tras cada cambio: hay que esperar a que termine el anterior.
+            guard !model.isEditing, marking?.isApplying != false else { return false }
             marking = Marking(start: start, end: now)
             return true
         }
@@ -700,6 +712,11 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         var end: CGPoint
         var boxes: [CGRect] = []
         var isApplying = false
+
+        func area(in page: CGRect) -> CGRect {
+            let area = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)).intersection(page)
+            return area.isNull ? .zero : area
+        }
     }
     private var marking: Marking? { didSet { drawMarking() } }
     private var spanTask: Task<Void, Never>?
@@ -712,6 +729,10 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
 
     /// Busca el texto bajo el dedo, de uno en uno: si llegan varios movimientos, solo cuenta el último.
     private func updateMarking() {
+        if isRedactingArea {
+            if let area = marking?.area(in: bounds) { marking?.boxes = [area] }
+            return
+        }
         guard spanTask == nil else { return }
         spanTask = Task { [weak self] in
             while let self, let marking = self.marking, !marking.isApplying {
@@ -727,17 +748,31 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
 
     private func finishMarking() {
         guard var marking, !marking.isApplying else { return }
+        let isRedacting = tool == .redact, area = isRedactingArea ? marking.area(in: bounds) : nil
+        if let area, min(area.width, area.height) < 2 { cancelMark(); return }
         marking.isApplying = true
+        if let area { marking.boxes = [area] }
         self.marking = marking
         Task {
+            if let area {
+                if let page = pageNumber(), await model.redact(.area(area), page: page) { return }
+                cancelMark()
+                return
+            }
             guard let (span, page) = await findSpan(marking.start, marking.end) else { cancelMark(); model.explainNothingToMark(); return }
             if self.marking?.isApplying == true { self.marking?.boxes = span.boxes }
-            if await !model.addMark(span, page: page) { cancelMark() }
+            let isDone = isRedacting ? await model.redact(.text(span), page: page) : await model.addMark(span, page: page)
+            if !isDone { cancelMark() }
         }
     }
 
     private func drawMarking() {
         let path = CGMutablePath()
+        if tool == .redact {
+            marking?.boxes.forEach { path.addRect($0) }
+            now { markLayer.path = path; markLayer.fillColor = CGColor(gray: 0, alpha: 0.55) }
+            return
+        }
         for box in marking?.boxes ?? [] {
             switch markStyle.mark {
             case .highlight: path.addRect(box)

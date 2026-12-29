@@ -18,6 +18,7 @@
 | Cambiar el formato | Seleccionar la línea y usar la barra: fuente, tamaño, color, ⌘B y ⌘I |
 | Seleccionar texto o imagen | Clic |
 | Editar texto | Doble clic; Intro confirma y Esc cancela |
+| Censurar texto o una zona | Menú Anotar (⌃⌘R y ⌃⌘Z) y arrastrar; Esc para terminar |
 | Borrar texto o imagen | Seleccionar y pulsar Supr |
 | Mover o redimensionar imagen | Arrastrar la imagen o sus esquinas; Mayús permite deformarla y Esc cancela |
 | Reemplazar imagen | Botón "Reemplazar" |
@@ -45,7 +46,7 @@ La app debe incluir las licencias de ambas bibliotecas.
 - **Las fuentes suelen venir recortadas**: solo traen las letras usadas en el documento. Al escribir una letra nueva puede hacer falta otra fuente (apartado 5).
 - **Un PDF escaneado es una imagen.** Su texto no se puede editar sin OCR, que queda fuera de esta versión.
 - **Editar un PDF firmado invalida la firma.** La app debe avisarlo.
-- **No es una herramienta de censura certificada.** Elimina el objeto seleccionado, pero la misma información puede estar en metadatos, anotaciones u otras partes del archivo.
+- **No es una herramienta de censura certificada.** Quita lo que toca la zona en esa página (fase 20), pero la misma información puede estar en otras páginas, los marcadores, el título, los archivos adjuntos u otras partes del archivo.
 
 ## 4. Arquitectura
 
@@ -380,6 +381,28 @@ Decisiones:
 
 Límites:
 - No se imprimen las anotaciones de otros programas que no traen su propio dibujo.
+
+### Fase 20. Censurar
+- [x] Censurar letras pasando el ratón o el dedo, o la línea seleccionada, y censurar una zona dibujando un recuadro.
+- [x] Lo que hay en la zona desaparece del archivo: letras (también invisibles, repetidas y su texto alternativo), píxeles de las imágenes y de sus máscaras, trazados, notas, enlaces y campos.
+- [x] Lo de fuera se ve igual, y el texto de la misma línea no se mueve.
+- [x] Funciona con páginas giradas, objetos agrupados, transparencias, PDF protegidos y escaneados con su texto reconocido.
+- [x] Si algo no se puede quitar por separado, no se cambia nada y se explica.
+
+Decisiones:
+- Se aplica al soltar, y se puede deshacer. El recuadro negro se dibuja al final, cuando debajo ya no queda nada.
+- qpdf calcula dónde cae cada letra (`redact.cpp`) y quita solo las que tocan la zona, con un hueco de la misma anchura. Después, PDFium comprueba que en la zona no queda texto legible; si queda, no se acepta el cambio.
+- En un JPEG solo se cambian los bloques que toca la zona: el resto no pierde calidad. Los formatos que qpdf no lee (fax, JBIG2, JPEG 2000) los abre Core Graphics.
+- Un trazado que cruza la zona se corta en su borde; en un relleno, el corte va en línea recta por dentro de la zona.
+- Un objeto agrupado se censura en una copia que solo usa esa página.
+
+Límites:
+- La anchura del hueco no cambia, y puede dar una pista de cuánto medía lo borrado.
+- Una letra que asoma de la zona se va entera, y una nota o un enlace que la toque, también.
+- Si la fuente no dice cuánto miden sus letras (algunas japonesas sin incrustar), se quita el fragmento entero y se avisa.
+- No se aceptan zonas que cortan un relleno hecho con otra imagen o con letras.
+- La fuente incrustada conserva el dibujo de las letras que usaba el texto borrado, sin su orden.
+- JBIG2 no se ha probado: no había ningún archivo de muestra.
 
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.

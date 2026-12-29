@@ -57,6 +57,9 @@ struct AnnotationCommands: View {
             command(L("Tachar texto"), "strikethrough", "x") { await model.startMarking(.strikeOut) }
             command(L("Añadir nota"), "note.text", "n") { await model.startPlacingNote() }
             Divider()
+            command(L("Censurar texto"), "text.redaction", "r") { await model.startRedacting(.text) }
+            command(L("Censurar zona"), "rectangle.fill", "z") { await model.startRedacting(.area) }
+            Divider()
             Button(L("Firmar"), systemImage: "signature") { Task { await model.sign() } }
             Button(L("Crear otra firma…")) { model.isCreatingSignature = true }.disabled(!model.hasSignature)
         }
@@ -96,6 +99,28 @@ struct MarkBar: View {
         .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Marcar texto"))
+    }
+}
+
+/// Qué se censura al arrastrar.
+struct RedactionBar: View {
+    @Bindable var model: EditorModel
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Picker(L("Censurar"), selection: $model.redactionMode) {
+                Text(L("Texto")).tag(EditorModel.RedactionMode.text)
+                Text(L("Zona")).tag(EditorModel.RedactionMode.area)
+            }
+            .pickerStyle(.segmented).fixedSize()
+            Button(L("Listo")) { model.cancelTool() }
+        }
+        .labelsHidden()
+        .padding(8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L("Censurar"))
     }
 }
 

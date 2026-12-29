@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "프린트할 수 없음";
 "El autor de este PDF no permite imprimirlo." = "이 PDF의 작성자가 프린트를 허용하지 않습니다.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "이 PDF의 구조 때문에 프린트를 준비할 수 없습니다. 문서는 변경되지 않았습니다.";
+"Censurar" = "교정";
+"Censurar texto" = "텍스트 교정";
+"Censurar zona" = "영역 교정";
+"Texto" = "텍스트";
+"Zona" = "영역";
+"No se ha podido censurar" = "교정할 수 없음";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "여기에는 가려서 삭제할 텍스트가 없습니다. 영역을 선택해 보십시오.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "이 영역에는 다른 이미지로 만든 채우기처럼 따로 제거할 수 없는 항목이 있습니다. 해당 항목 전체가 포함되도록 영역을 지정해 보십시오. 문서는 변경되지 않았습니다.";
+"Había un texto que no se podía separar y se ha quitado entero." = "나눌 수 없는 텍스트가 있어 전체를 제거했습니다.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "이 페이지에서 제거했습니다. 같은 정보가 다른 페이지, 책갈피 또는 문서 제목에 남아 있는지 확인하십시오.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "제거할 텍스트 위로 포인터를 드래그하십시오. 끝내려면 Esc를 누르십시오.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "드래그하여 제거할 부분 위에 상자를 그리십시오. 끝내려면 Esc를 누르십시오.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "제거할 텍스트를 손가락으로 쓸어 넘기십시오. 두 손가락으로 페이지를 스크롤합니다.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "제거할 부분 위에 손가락으로 상자를 그리십시오. 두 손가락으로 페이지를 스크롤합니다.";

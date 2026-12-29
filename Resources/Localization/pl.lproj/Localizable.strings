@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Nie udało się wydrukować";
 "El autor de este PDF no permite imprimirlo." = "Autor tego PDF nie zezwala na drukowanie.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Struktura tego PDF nie pozwala przygotować go do druku. Dokument nie został zmieniony.";
+"Censurar" = "Utajnij";
+"Censurar texto" = "Utajnij tekst";
+"Censurar zona" = "Utajnij obszar";
+"Texto" = "Tekst";
+"Zona" = "Obszar";
+"No se ha podido censurar" = "Nie udało się utajnić";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Nie ma tu tekstu do utajnienia. Spróbuj utajnić obszar.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "W tym obszarze jest coś, czego nie można usunąć osobno, na przykład wypełnienie utworzone z innego obrazka. Spróbuj z obszarem, który obejmuje to w całości. Dokument nie został zmieniony.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Jednego tekstu nie dało się podzielić, więc usunięto go w całości.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Usunięto z tej strony. Sprawdź, czy ta sama informacja występuje na innych stronach, w zakładkach lub w tytule dokumentu.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Przeciągnij wskaźnik po tekście, który chcesz usunąć. Esc, aby zakończyć.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Przeciągnij, aby narysować ramkę na tym, co chcesz usunąć. Esc, aby zakończyć.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Przesuń palcem po tekście, który chcesz usunąć. Dwoma palcami przewijasz stronę.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Narysuj palcem ramkę na tym, co chcesz usunąć. Dwoma palcami przewijasz stronę.";

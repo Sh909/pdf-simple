@@ -50,7 +50,7 @@ struct MainView: View {
                 }
                 PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
                            label: L("Página \(model.currentPage + 1) de \(model.pageCount)"), zoom: model.zoom, selection: model.selection,
-                           tool: model.tool, mark: model.mark, markColor: model.markColor, newTextStyle: model.newTextStyle,
+                           tool: model.tool, mark: model.mark, markColor: model.markColor, redactionMode: model.redactionMode, newTextStyle: model.newTextStyle,
                            matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
                     // El lienzo se aparta él mismo del teclado.
                     .ignoresSafeArea(.keyboard)
@@ -96,6 +96,7 @@ struct MainView: View {
 
     @ViewBuilder private var formatBar: some View {
         if model.tool == .mark { MarkBar(model: model) }
+        else if model.tool == .redact { RedactionBar(model: model) }
         else if let format = model.textFormat {
             ViewThatFits(in: .horizontal) {
                 TextStyleBar(model: model, format: format)
@@ -109,6 +110,7 @@ struct MainView: View {
         case .text: L("Toca donde quieras escribir.")
         case .note: L("Toca donde quieras poner la nota.")
         case .mark: model.hint ?? L("Pasa el dedo por el texto. Con dos dedos se desplaza la página.")
+        case .redact: model.hint ?? (model.redactionMode == .text ? L("Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página.") : L("Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página."))
         case .none: model.selectionNotice ?? model.hint
         }
     }

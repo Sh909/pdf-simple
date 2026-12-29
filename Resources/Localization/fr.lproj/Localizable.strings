@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Impossible d’imprimer";
 "El autor de este PDF no permite imprimirlo." = "L’auteur de ce PDF n’autorise pas son impression.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "La structure de ce PDF ne permet pas de le préparer pour l’impression. Le document n’a pas changé.";
+"Censurar" = "Caviarder";
+"Censurar texto" = "Caviarder le texte";
+"Censurar zona" = "Caviarder une zone";
+"Texto" = "Texte";
+"Zona" = "Zone";
+"No se ha podido censurar" = "Impossible de caviarder";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Il n’y a pas de texte à caviarder ici. Essayez de caviarder une zone.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "Un élément de cette zone ne peut pas être supprimé séparément, par exemple un remplissage fait avec une autre image. Essayez avec une zone qui le contient entièrement. Le document n’a pas changé.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Un texte ne pouvait pas être divisé et a été supprimé en entier.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Supprimé de cette page. Vérifiez si la même information figure sur d’autres pages, dans les signets ou dans le titre du document.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Faites glisser le pointeur sur le texte à supprimer. Esc pour terminer.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Faites glisser pour tracer un cadre sur ce que vous voulez supprimer. Esc pour terminer.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Faites glisser le doigt sur le texte à supprimer. Utilisez deux doigts pour faire défiler la page.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Tracez avec le doigt un cadre sur ce que vous voulez supprimer. Utilisez deux doigts pour faire défiler la page.";

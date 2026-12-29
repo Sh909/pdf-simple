@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "プリントできませんでした";
 "El autor de este PDF no permite imprimirlo." = "このPDFの作成者はプリントを許可していません。";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "このPDFの構造上、プリントの準備ができません。書類は変更されていません。";
+"Censurar" = "墨消し";
+"Censurar texto" = "テキストを墨消し";
+"Censurar zona" = "範囲を墨消し";
+"Texto" = "テキスト";
+"Zona" = "範囲";
+"No se ha podido censurar" = "墨消しできませんでした";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "ここには墨消しできるテキストがありません。範囲の墨消しをお試しください。";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "この範囲には、ほかの画像を使った塗りつぶしなど、個別に削除できないものがあります。それ全体を含む範囲でお試しください。書類は変更されていません。";
+"Había un texto que no se podía separar y se ha quitado entero." = "分割できないテキストがあったため、全体を削除しました。";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "このページから削除しました。同じ情報がほかのページ、ブックマーク、書類のタイトルに残っていないか確認してください。";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "削除したいテキストの上をドラッグしてください。Escで終了します。";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "削除したい部分をドラッグして囲んでください。Escで終了します。";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "削除したいテキストを指でなぞってください。2本指でページをスクロールできます。";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "削除したい部分を指で囲むようにドラッグしてください。2本指でページをスクロールできます。";

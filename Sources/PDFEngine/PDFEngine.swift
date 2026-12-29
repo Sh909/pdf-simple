@@ -16,6 +16,8 @@ public enum PDFError: Error, Equatable, Sendable {
     case missingGlyphs
     /// El archivo elegido no es un PNG o un JPEG válido.
     case unreadableImage
+    /// Hay algo en la zona que no se puede quitar por separado.
+    case cannotRedact
 }
 
 /// Imagen ya dibujada. CGImage es inmutable, así que puede cruzar hilos.

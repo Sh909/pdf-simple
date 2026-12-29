@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Couldn’t print";
 "El autor de este PDF no permite imprimirlo." = "The author of this PDF doesn’t allow printing.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "The structure of this PDF doesn’t allow it to be prepared for printing. The document hasn’t changed.";
+"Censurar" = "Redact";
+"Censurar texto" = "Redact Text";
+"Censurar zona" = "Redact Area";
+"Texto" = "Text";
+"Zona" = "Area";
+"No se ha podido censurar" = "The Content Couldn’t Be Redacted";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "There’s no text to redact here. Try redacting an area.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "Something in that area can’t be removed separately, such as a fill made from another image. Try an area that covers it completely. The document hasn’t changed.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Some text couldn’t be split, so it was removed completely.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Removed from this page. Check whether the same information appears on other pages, in the bookmarks or in the document’s title.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Drag the pointer over the text you want to remove. Press Esc to finish.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Drag to draw a box over what you want to remove. Press Esc to finish.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Slide your finger over the text you want to remove. Use two fingers to scroll the page.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Draw a box with your finger over what you want to remove. Use two fingers to scroll the page.";

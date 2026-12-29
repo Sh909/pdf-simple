@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Δεν ήταν δυνατή η εκτύπωση";
 "El autor de este PDF no permite imprimirlo." = "Ο συντάκτης αυτού του PDF δεν επιτρέπει την εκτύπωσή του.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Η δομή αυτού του PDF δεν επιτρέπει την προετοιμασία του για εκτύπωση. Το έγγραφο δεν άλλαξε.";
+"Censurar" = "Απάλειψη";
+"Censurar texto" = "Απάλειψη κειμένου";
+"Censurar zona" = "Απάλειψη περιοχής";
+"Texto" = "Κείμενο";
+"Zona" = "Περιοχή";
+"No se ha podido censurar" = "Δεν ήταν δυνατή η απάλειψη";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Δεν υπάρχει κείμενο για απάλειψη εδώ. Δοκιμάστε την απάλειψη μιας περιοχής.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "Σε αυτήν την περιοχή υπάρχει κάτι που δεν μπορεί να αφαιρεθεί ξεχωριστά, όπως ένα γέμισμα από άλλη εικόνα. Δοκιμάστε μια περιοχή που το περιλαμβάνει ολόκληρο. Το έγγραφο δεν άλλαξε.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Ένα κείμενο δεν μπορούσε να χωριστεί και αφαιρέθηκε ολόκληρο.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Αφαιρέθηκε από αυτήν τη σελίδα. Ελέγξτε αν το ίδιο στοιχείο υπάρχει σε άλλες σελίδες, στους σελιδοδείκτες ή στον τίτλο του εγγράφου.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Σύρετε τον δείκτη πάνω στο κείμενο που θέλετε να αφαιρέσετε. Esc για τέλος.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Σύρετε για να σχεδιάσετε ένα πλαίσιο πάνω σε αυτό που θέλετε να αφαιρέσετε. Esc για τέλος.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Σύρετε το δάχτυλο πάνω στο κείμενο που θέλετε να αφαιρέσετε. Με δύο δάχτυλα κάνετε κύλιση στη σελίδα.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Σχεδιάστε με το δάχτυλο ένα πλαίσιο πάνω σε αυτό που θέλετε να αφαιρέσετε. Με δύο δάχτυλα κάνετε κύλιση στη σελίδα.";

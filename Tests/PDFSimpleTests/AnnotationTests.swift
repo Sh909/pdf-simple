@@ -290,6 +290,27 @@ private func annotations(_ found: PageElements) -> [Annotation] {
         try await wait { page.selected != nil }
         try send(.leftMouseDown, middle); try send(.leftMouseUp, middle)
         #expect(model.selection?.element.kind == .text("primera linea"))
+
+        // Censurar: primero letras y después un recuadro, con la misma herramienta.
+        await model.startRedacting(.text)
+        #expect(model.tool == .none && model.hint != nil) // había una línea seleccionada
+        try await wait { page.elements?.items.contains { $0.kind == .text("primera linea") } == false }
+        await model.startRedacting(.text)
+        try await wait { page.tool == .redact }
+        let second = try await line(engine, "segunda linea").bounds
+        try send(.leftMouseDown, CGPoint(x: second.minX + 1, y: second.midY)); try send(.leftMouseDragged, CGPoint(x: second.midX, y: second.midY)); try send(.leftMouseUp, CGPoint(x: second.midX, y: second.midY))
+        try await wait { page.elements?.items.contains { $0.kind == .text("segunda linea") } == false }
+        #expect(model.tool == .redact)
+        model.redactionMode = .area
+        try await wait { page.redactionMode == .area && !model.isEditing }
+        let before = model.document?.engine
+        try send(.leftMouseDown, CGPoint(x: 270, y: 90)); try send(.leftMouseDragged, CGPoint(x: 299, y: 190)); try send(.leftMouseUp, CGPoint(x: 250, y: 195))
+        try await wait { model.document?.engine !== before && page.elements?.items.contains { $0.kind == .text("sube") } == false }
+        #expect(model.errorMessage == nil)
+        let left = try await #require(model.document).engine.plainText(page: 0)
+        #expect(!left.contains("primera") && !left.contains("segunda") && left.contains("linea") && !left.contains("sube"))
+        model.undo()
+        #expect(model.document?.engine === before)
     }
     #endif
 }

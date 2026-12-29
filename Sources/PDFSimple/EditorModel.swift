@@ -134,11 +134,15 @@ enum TextEntry {
     /// El próximo clic en la página coloca un texto nuevo.
     var isPlacingText: Bool { tool == .text }
     /// Qué hace el ratón sobre la página, además de seleccionar.
-    enum Tool { case none, text, mark, note }
+    enum Tool { case none, text, mark, note, redact }
     private(set) var tool = Tool.none
     /// Marca y color que se usan al resaltar.
     var mark = Mark.highlight
     var markColor = MarkColor.yellow
+    /// Qué se censura al arrastrar: letras o un rectángulo.
+    enum RedactionMode: CaseIterable { case text, area }
+    var redactionMode = RedactionMode.text
+    private var hasExplainedRedaction = false
     /// Nota que se está escribiendo.
     struct NoteRequest: Identifiable {
         enum Target { case new(CGPoint), existing(PageElement) }
@@ -665,7 +669,37 @@ enum TextEntry {
         return revision?.id != before
     }
 
-    func explainNothingToMark() { showHint(L("Aquí no hay texto que marcar.")) }
+    func explainNothingToMark() { showHint(tool == .redact ? L("Aquí no hay texto que censurar. Prueba a censurar una zona.") : L("Aquí no hay texto que marcar.")) }
+
+    // MARK: Censurar
+
+    /// Censura la línea seleccionada, o deja elegir texto o zonas hasta terminar.
+    func startRedacting(_ mode: RedactionMode) async {
+        await finishTextEditing()
+        guard canAdd, let document else { return }
+        redactionMode = mode
+        if mode == .text, let selection, case .text = selection.element.kind {
+            guard let span = try? await document.engine.span(of: selection.element, page: selection.page), document === self.document else { return }
+            await redact(.text(span), page: selection.page)
+            return
+        }
+        select(nil)
+        tool = .redact
+    }
+
+    /// Devuelve si se ha podido. Las letras elegidas son las del documento actual: no puede haber otro cambio a medias.
+    @discardableResult func redact(_ target: RedactionTarget, page: Int) async -> Bool {
+        guard document != nil, !isEditing, pages.contains(page) else { return false }
+        let before = revision?.id
+        await edit(page: page, failure: L("No se ha podido censurar"),
+                   reason: L("En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado.")) { engine in
+            let result = try await engine.redacting(target, page: page)
+            if result.removedMore { return (result.engine, L("Había un texto que no se podía separar y se ha quitado entero.")) }
+            defer { hasExplainedRedaction = true }
+            return (result.engine, hasExplainedRedaction ? nil : L("Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento."))
+        }
+        return revision?.id != before
+    }
 
     func startPlacingNote() async {
         await finishTextEditing()

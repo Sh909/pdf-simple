@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Udskrivningen mislykkedes";
 "El autor de este PDF no permite imprimirlo." = "Forfatteren til denne PDF tillader ikke udskrivning.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Strukturen i denne PDF gør, at den ikke kan klargøres til udskrivning. Dokumentet er ikke ændret.";
+"Censurar" = "Bortrediger";
+"Censurar texto" = "Bortrediger tekst";
+"Censurar zona" = "Bortrediger område";
+"Texto" = "Tekst";
+"Zona" = "Område";
+"No se ha podido censurar" = "Indholdet kunne ikke bortredigeres";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Der er ingen tekst at bortredigere her. Prøv at bortredigere et område.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "Der er noget i området, som ikke kan fjernes separat, f.eks. et fyld lavet af et andet billede. Prøv med et område, der dækker det helt. Dokumentet er ikke ændret.";
+"Había un texto que no se podía separar y se ha quitado entero." = "En tekst kunne ikke deles og er blevet fjernet helt.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Fjernet fra denne side. Kontrollér, om den samme oplysning findes på andre sider, i bogmærkerne eller i dokumentets titel.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Træk markøren hen over den tekst, du vil fjerne. Tryk på Esc for at afslutte.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Træk for at tegne en ramme over det, du vil fjerne. Tryk på Esc for at afslutte.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Før fingeren hen over den tekst, du vil fjerne. Brug to fingre til at rulle på siden.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Tegn med fingeren en ramme over det, du vil fjerne. Brug to fingre til at rulle på siden.";

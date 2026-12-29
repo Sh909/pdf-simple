@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Det gick inte att skriva ut";
 "El autor de este PDF no permite imprimirlo." = "Författaren till den här PDF-filen tillåter inte utskrift.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Den här PDF-filens struktur gör att den inte kan förberedas för utskrift. Dokumentet har inte ändrats.";
+"Censurar" = "Censurera";
+"Censurar texto" = "Censurera text";
+"Censurar zona" = "Censurera område";
+"Texto" = "Text";
+"Zona" = "Område";
+"No se ha podido censurar" = "Det gick inte att censurera";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Det finns ingen text att censurera här. Prova att censurera ett område.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "I området finns något som inte kan tas bort separat, till exempel en fyllning som består av en annan bild. Prova med ett område som täcker det helt. Dokumentet har inte ändrats.";
+"Había un texto que no se podía separar y se ha quitado entero." = "En text gick inte att dela upp och har tagits bort i sin helhet.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Borttaget från den här sidan. Kontrollera om samma uppgift finns på andra sidor, i bokmärkena eller i dokumentets titel.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Dra pekaren över texten som du vill ta bort. Tryck på Esc för att avsluta.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Dra för att rita en ruta över det som du vill ta bort. Tryck på Esc för att avsluta.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Dra fingret över texten som du vill ta bort. Rulla på sidan med två fingrar.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Rita med fingret en ruta över det som du vill ta bort. Rulla på sidan med två fingrar.";

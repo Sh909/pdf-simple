@@ -77,7 +77,7 @@ struct MainView: View {
             } detail: {
                 PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
                            label: L("Página \(model.currentPage + 1) de \(model.pageCount)"), zoom: model.zoom, selection: model.selection,
-                           tool: model.tool, mark: model.mark, markColor: model.markColor, newTextStyle: model.newTextStyle,
+                           tool: model.tool, mark: model.mark, markColor: model.markColor, redactionMode: model.redactionMode, newTextStyle: model.newTextStyle,
                            matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
                     .overlay(alignment: .bottom) {
                         VStack(spacing: 0) {
@@ -128,6 +128,7 @@ struct MainView: View {
 
     @ViewBuilder private var formatBar: some View {
         if model.tool == .mark { MarkBar(model: model) }
+        else if model.tool == .redact { RedactionBar(model: model) }
         else if let format = model.textFormat { TextStyleBar(model: model, format: format) }
     }
 
@@ -136,6 +137,7 @@ struct MainView: View {
         case .text: L("Haz clic donde quieras escribir. Esc para cancelar.")
         case .note: L("Haz clic donde quieras poner la nota. Esc para cancelar.")
         case .mark: model.hint ?? L("Pasa el ratón por el texto manteniendo pulsado. Esc para terminar.")
+        case .redact: model.hint ?? (model.redactionMode == .text ? L("Pasa el ratón por el texto que quieras eliminar. Esc para terminar.") : L("Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar."))
         case .none: model.selectionNotice ?? model.hint
         }
     }

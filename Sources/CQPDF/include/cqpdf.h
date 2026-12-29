@@ -104,6 +104,16 @@ typedef struct { int page; double matrix[6], size, stretch; const uint16_t *code
 /// Añade texto reconocido a varias páginas; las palabras van ordenadas por página. En `font`, `glyphs` son los códigos y todos se dibujan con `glyph`.
 int cq_add_hidden_text(const uint8_t *pdf, size_t size, const char *password, const cq_word *words, size_t count, const cq_new_font *font, uint16_t glyph,
                        uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Zona que se censura, en coordenadas de la página: cuatro esquinas seguidas de una figura convexa.
+/// `box` se borra y se cubre; una letra se borra si toca `core`, que puede ser menor para no llevarse las líneas vecinas.
+typedef struct { double box[8], core[8]; } cq_zone;
+/// Dibuja un PDF de una página, a un punto por píxel, en `pixels` (`channels`: 1 gris, 3 color). 0 = correcto. Se llama desde el mismo hilo.
+typedef int (*cq_decoder)(const uint8_t *pdf, size_t size, int width, int height, int channels, uint8_t *pixels);
+/// Quita letras, píxeles, trazados, anotaciones y campos que tocan las zonas, y pone recuadros negros en su lugar.
+/// `standardWidths`: anchuras de Helvetica, Helvetica-Bold, Times-Roman, -Bold, -Italic y -BoldItalic, códigos 32...255 de WinAnsi.
+/// `whole`: 1 si ha tenido que quitar algún texto entero. Devuelve 2 si algo no se puede quitar por separado.
+int cq_redact(const uint8_t *pdf, size_t size, const char *password, int page, const cq_zone *zones, size_t count, const int *standardWidths, cq_decoder decoder,
+              int expectedTexts, int expectedImages, int *whole, uint8_t **out, size_t *outSize, char *err, size_t errSize);
 void cq_free(uint8_t *p);
 #ifdef __cplusplus
 }

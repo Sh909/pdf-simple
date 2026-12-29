@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Drucken nicht möglich";
 "El autor de este PDF no permite imprimirlo." = "Der Autor dieser PDF erlaubt das Drucken nicht.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Diese PDF kann wegen ihrer Struktur nicht zum Drucken vorbereitet werden. Das Dokument wurde nicht geändert.";
+"Censurar" = "Schwärzen";
+"Censurar texto" = "Text schwärzen";
+"Censurar zona" = "Bereich schwärzen";
+"Texto" = "Text";
+"Zona" = "Bereich";
+"No se ha podido censurar" = "Schwärzen nicht möglich";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Hier gibt es keinen Text zum Schwärzen. Versuche, einen Bereich zu schwärzen.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "In diesem Bereich gibt es etwas, das sich nicht einzeln entfernen lässt, zum Beispiel eine Füllung aus einem anderen Bild. Versuche es mit einem Bereich, der es ganz umfasst. Das Dokument wurde nicht geändert.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Ein Text ließ sich nicht aufteilen und wurde vollständig entfernt.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Von dieser Seite entfernt. Prüfe, ob dieselbe Angabe auch auf anderen Seiten, in den Lesezeichen oder im Titel des Dokuments vorkommt.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Ziehe den Zeiger über den Text, den du entfernen möchtest. Esc zum Beenden.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Ziehe einen Rahmen um das, was du entfernen möchtest. Esc zum Beenden.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Streiche mit dem Finger über den Text, den du entfernen möchtest. Mit zwei Fingern scrollst du die Seite.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Ziehe mit dem Finger einen Rahmen um das, was du entfernen möchtest. Mit zwei Fingern scrollst du die Seite.";

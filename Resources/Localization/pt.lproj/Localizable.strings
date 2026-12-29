@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Não foi possível imprimir";
 "El autor de este PDF no permite imprimirlo." = "O autor deste PDF não permite imprimi-lo.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "A estrutura deste PDF não permite prepará-lo para impressão. O documento não foi alterado.";
+"Censurar" = "Rasurar";
+"Censurar texto" = "Rasurar texto";
+"Censurar zona" = "Rasurar área";
+"Texto" = "Texto";
+"Zona" = "Área";
+"No se ha podido censurar" = "Não foi possível rasurar";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Não há texto para rasurar aqui. Experimente rasurar uma área.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "Nessa área há algo que não pode ser removido em separado, como um preenchimento feito com outra imagem. Experimente uma área que o inclua por inteiro. O documento não foi alterado.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Havia um texto que não podia ser dividido e foi removido por inteiro.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Removido desta página. Verifique se o mesmo dado aparece noutras páginas, nos marcadores ou no título do documento.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Arraste o ponteiro sobre o texto que quer remover. Esc para terminar.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Arraste para desenhar uma caixa sobre o que quer remover. Esc para terminar.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Passe o dedo pelo texto que quer remover. Com dois dedos desloca a página.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Desenhe com o dedo uma caixa sobre o que quer remover. Com dois dedos desloca a página.";

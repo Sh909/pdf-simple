@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Tipărirea nu a reușit";
 "El autor de este PDF no permite imprimirlo." = "Autorul acestui PDF nu permite tipărirea.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Structura acestui PDF nu permite pregătirea lui pentru tipărire. Documentul nu s-a schimbat.";
+"Censurar" = "Cenzurează";
+"Censurar texto" = "Cenzurează textul";
+"Censurar zona" = "Cenzurează o zonă";
+"Texto" = "Text";
+"Zona" = "Zonă";
+"No se ha podido censurar" = "Cenzurarea nu a reușit";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Aici nu există text de cenzurat. Încearcă să cenzurezi o zonă.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "În acea zonă există ceva ce nu poate fi eliminat separat, cum ar fi o umplere făcută cu altă imagine. Încearcă o zonă care să o cuprindă în întregime. Documentul nu s-a schimbat.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Un text nu putea fi împărțit și a fost eliminat în întregime.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Eliminat din această pagină. Verifică dacă aceeași informație apare în alte pagini, în marcaje sau în titlul documentului.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Trage cursorul peste textul pe care vrei să îl elimini. Esc pentru a termina.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Trage pentru a desena un chenar peste ceea ce vrei să elimini. Esc pentru a termina.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Glisează cu degetul peste textul pe care vrei să îl elimini. Cu două degete derulezi pagina.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Desenează cu degetul un chenar peste ceea ce vrei să elimini. Cu două degete derulezi pagina.";

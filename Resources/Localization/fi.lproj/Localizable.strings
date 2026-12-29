@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Tulostaminen ei onnistunut";
 "El autor de este PDF no permite imprimirlo." = "Tämän PDF:n tekijä ei salli tulostamista.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Tämän PDF:n rakenteen vuoksi sitä ei voi valmistella tulostettavaksi. Dokumentti ei ole muuttunut.";
+"Censurar" = "Sensuroi";
+"Censurar texto" = "Sensuroi tekstiä";
+"Censurar zona" = "Sensuroi alue";
+"Texto" = "Teksti";
+"Zona" = "Alue";
+"No se ha podido censurar" = "Sensurointi ei onnistunut";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Tässä ei ole sensuroitavaa tekstiä. Kokeile alueen sensurointia.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "Alueella on jotain, mitä ei voi poistaa erikseen, kuten toisesta kuvasta tehty täyttö. Kokeile aluetta, joka peittää sen kokonaan. Dokumentti ei ole muuttunut.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Tekstiä ei voitu jakaa, joten se poistettiin kokonaan.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Poistettu tältä sivulta. Tarkista, onko sama tieto muilla sivuilla, kirjanmerkeissä tai dokumentin otsikossa.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Vedä osoitinta poistettavan tekstin yli. Lopeta painamalla Esc.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Piirrä vetämällä kehys poistettavan kohdan päälle. Lopeta painamalla Esc.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Vedä sormella poistettavan tekstin yli. Vieritä sivua kahdella sormella.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Piirrä sormella kehys poistettavan kohdan päälle. Vieritä sivua kahdella sormella.";

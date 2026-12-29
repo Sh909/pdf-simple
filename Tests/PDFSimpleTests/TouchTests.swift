@@ -200,6 +200,31 @@ extension TouchInterface { @MainActor @Suite struct TouchTests {
         }
     }
 
+    /// Un dedo censura letras o dibuja un recuadro, y dos desplazan.
+    @Test func redactingWithAFinger() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let model = screen.model, scroll = try screen.view(), line = try item(page, "columna").bounds
+            func has(_ text: String) -> Bool { page.elements?.items.contains { if case .text(let t) = $0.kind { t.contains(text) } else { false } } == true }
+            await model.startRedacting(.text)
+            try await screen.wait { page.tool == .redact }
+            #expect(scroll.panGestureRecognizer.minimumNumberOfTouches == 2)
+            #expect(page.beginDrag(from: CGPoint(x: line.minX + 1, y: line.midY), to: line.middle))
+            page.dragged(to: CGPoint(x: line.maxX - 1, y: line.midY))
+            page.endDrag()
+            try await screen.wait { page.elements != nil && !has("columna") && !model.isEditing }
+            model.redactionMode = .area
+            try await screen.wait { page.redactionMode == .area }
+            #expect(page.beginDrag(from: CGPoint(x: 2, y: 20), to: CGPoint(x: 50, y: 40)))
+            page.dragged(to: CGPoint(x: 140, y: 60))
+            page.endDrag()
+            try await screen.wait { page.elements != nil && !has("SECRETO") && !model.isEditing }
+            #expect(has("queda") && model.errorMessage == nil && model.tool == .redact)
+            model.cancelTool()
+            try await screen.wait { page.tool == .none }
+            #expect(scroll.panGestureRecognizer.minimumNumberOfTouches == 1)
+        }
+    }
+
     /// Pasar al campo siguiente guarda el anterior, y la página cambia sin cerrar el que se está escribiendo.
     @Test func fillsAFormWithTheKeyboardButtons() async throws {
         let form = rawPDF([

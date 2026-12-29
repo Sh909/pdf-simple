@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Afdrukken is niet gelukt";
 "El autor de este PDF no permite imprimirlo." = "De auteur van deze pdf staat afdrukken niet toe.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "Door de structuur van deze pdf kan deze niet worden voorbereid om af te drukken. Het document is niet gewijzigd.";
+"Censurar" = "Zwartlakken";
+"Censurar texto" = "Tekst zwartlakken";
+"Censurar zona" = "Gebied zwartlakken";
+"Texto" = "Tekst";
+"Zona" = "Gebied";
+"No se ha podido censurar" = "Zwartlakken is niet gelukt";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Hier is geen tekst om zwart te lakken. Probeer een gebied zwart te lakken.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "In dat gebied staat iets wat niet apart kan worden verwijderd, zoals een vulling die uit een andere afbeelding bestaat. Probeer een gebied waar het helemaal in past. Het document is niet gewijzigd.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Een stuk tekst kon niet worden gesplitst en is in zijn geheel verwijderd.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Verwijderd van deze pagina. Controleer of hetzelfde gegeven ook op andere pagina’s, in de bladwijzers of in de titel van het document staat.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Sleep de aanwijzer over de tekst die je wilt verwijderen. Esc om te stoppen.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Sleep om een kader te tekenen over wat je wilt verwijderen. Esc om te stoppen.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Veeg met je vinger over de tekst die je wilt verwijderen. Met twee vingers scrol je door de pagina.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Teken met je vinger een kader over wat je wilt verwijderen. Met twee vingers scrol je door de pagina.";

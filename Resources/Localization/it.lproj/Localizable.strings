@@ -331,3 +331,17 @@
 "No se ha podido imprimir" = "Impossibile stampare";
 "El autor de este PDF no permite imprimirlo." = "L’autore di questo PDF non ne consente la stampa.";
 "La estructura de este PDF no permite prepararlo para imprimir. El documento no ha cambiado." = "La struttura di questo PDF non permette di prepararlo per la stampa. Il documento non è cambiato.";
+"Censurar" = "Oscura";
+"Censurar texto" = "Oscura testo";
+"Censurar zona" = "Oscura area";
+"Texto" = "Testo";
+"Zona" = "Area";
+"No se ha podido censurar" = "Impossibile oscurare";
+"Aquí no hay texto que censurar. Prueba a censurar una zona." = "Qui non c’è testo da oscurare. Prova a oscurare un’area.";
+"En esa zona hay algo que no se puede quitar por separado, como un relleno hecho con otra imagen. Prueba con una zona que lo incluya entero. El documento no ha cambiado." = "In quell’area c’è qualcosa che non si può rimuovere separatamente, come un riempimento fatto con un’altra immagine. Prova con un’area che lo includa per intero. Il documento non è cambiato.";
+"Había un texto que no se podía separar y se ha quitado entero." = "Un testo non si poteva dividere ed è stato rimosso per intero.";
+"Eliminado de esta página. Comprueba si el mismo dato aparece en otras páginas, en los marcadores o en el título del documento." = "Rimosso da questa pagina. Controlla se lo stesso dato compare in altre pagine, nei segnalibri o nel titolo del documento.";
+"Pasa el ratón por el texto que quieras eliminar. Esc para terminar." = "Trascina il puntatore sul testo da rimuovere. Esc per terminare.";
+"Arrastra para dibujar un recuadro sobre lo que quieras eliminar. Esc para terminar." = "Trascina per disegnare un riquadro su ciò che vuoi rimuovere. Esc per terminare.";
+"Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página." = "Scorri il dito sul testo da rimuovere. Con due dita si scorre la pagina.";
+"Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página." = "Disegna con il dito un riquadro su ciò che vuoi rimuovere. Con due dita si scorre la pagina.";

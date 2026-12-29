@@ -183,9 +183,11 @@ struct Content {
         OH list;
         QPDFNumberTreeObjectHelper tree(root.getKey("/ParentTree"), pdf);
         if (!tree.findObject(parents.getIntValue(), list) || !list.isArray() || mcid < 0 || mcid >= list.getArrayNItems()) return;
-        auto e = list.getArrayItem(int(mcid));
+        cleanAncestors(list.getArrayItem(int(mcid)));
+    }
+    void cleanAncestors(OH e) {
         for (int depth = 0; e.isDictionary() && depth < 100 && !e.getKey("/Type").isNameAndEquals("/StructTreeRoot"); ++depth) {
-            for (auto k : {"/ActualText", "/Alt", "/E"}) e.removeKey(k);
+            for (auto k : {"/ActualText", "/Alt", "/E", "/T"}) e.removeKey(k); // T: título, a menudo el propio texto
             e = e.getKey("/P");
         }
     }
@@ -248,6 +250,23 @@ struct Content {
         return s;
     }
 
+    /// Quita las imágenes y objetos que la página no dibuja. qpdf conserva los que se llaman igual que una fuente en uso.
+    static void dropUnusedObjects(QPDF &pdf, OH page) {
+        auto r = QPDFPageObjectHelper(page).getAttribute("/Resources", false), all = r.isDictionary() ? r.getKey("/XObject") : OH::newNull();
+        if (!all.isDictionary()) return;
+        Content c(pdf, page); std::set<std::string> used;
+        for (auto &o : c.ops) if (o.name == "Do" && o.args.size() == 1 && o.args[0].isName()) {
+            auto x = all.getKey(o.args[0].getName());
+            // Un objeto sin recursos propios usa los de la página.
+            if (x.isStream() && x.getDict().getKey("/Subtype").isNameAndEquals("/Form") && !x.getDict().hasKey("/Resources")) return;
+            used.insert(o.args[0].getName());
+        }
+        auto keys = all.getKeys();
+        if (std::all_of(keys.begin(), keys.end(), [&](auto &k) { return used.count(k) > 0; })) return;
+        auto mine = c.ownResource("/XObject");
+        for (auto &k : keys) if (!used.count(k)) mine.removeKey(k);
+    }
+
     /// Quita de la página los recursos que ya no usa. Si otras páginas comparten el diccionario
     /// sin usar la imagen, también se limpia en ellas: si no, seguiría dentro del archivo.
     void dropUnusedResources(bool images) {
@@ -260,13 +279,15 @@ struct Content {
             if (r.isDictionary() && r.getKey("/XObject").isIndirect()) shared.insert(r.getKey("/XObject").getObjGen());
         }
         QPDFPageObjectHelper(page).removeUnreferencedResources();
+        if (images) dropUnusedObjects(pdf, page);
         if (shared.empty()) return;
         for (auto &other : QPDFPageDocumentHelper(pdf).getAllPages()) {
             if (other.getObjectHandle().getObjGen() == page.getObjGen()) continue;
             auto x = other.getAttribute("/Resources", false);
             if ((x.isIndirect() && shared.count(x.getObjGen())) ||
-                (x.isDictionary() && x.getKey("/XObject").isIndirect() && shared.count(x.getKey("/XObject").getObjGen())))
-                other.removeUnreferencedResources();
+                (x.isDictionary() && x.getKey("/XObject").isIndirect() && shared.count(x.getKey("/XObject").getObjGen()))) {
+                other.removeUnreferencedResources(); dropUnusedObjects(pdf, other.getObjectHandle());
+            }
         }
     }
     void write(uint8_t **out, size_t *n) {
