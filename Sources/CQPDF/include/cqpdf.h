@@ -57,6 +57,12 @@ int cq_replace_image(const uint8_t *pdf, size_t size, const char *password, int 
 /// Añade una imagen encima de todo. `matrix`, como en cq_replace_image.
 int cq_add_image(const uint8_t *pdf, size_t size, const char *password, int page, const double *matrix, const cq_new_image *image,
                  int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Dibuja otra vez unos textos encima de todo, con su fuente y su aspecto. `matrices`: seis números por texto, de sus unidades a la página, sin el tamaño de letra.
+int cq_copy_text(const uint8_t *pdf, size_t size, const char *password, int page, const int *indexes, const double *matrices, size_t count,
+                 int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Dibuja otra vez una imagen con sus marcos. `matrix`: de su sitio al nuevo, en coordenadas de la página.
+int cq_copy_image(const uint8_t *pdf, size_t size, const char *password, int page, int index, const double *matrix,
+                  int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
 /// PDF nuevo con una imagen por página. Se añaden de una en una, para no tener todas descomprimidas en memoria.
 typedef struct cq_book cq_book;
 cq_book *cq_book_new(void);
@@ -103,6 +109,9 @@ int cq_add_drawing(const uint8_t *pdf, size_t size, const char *password, int pa
                    uint8_t **out, size_t *outSize, char *err, size_t errSize);
 /// Mueve una anotación o cambia su tamaño. `scale` y `offset` (x, y) van de su sitio al nuevo: no la gira.
 int cq_move_annotation(const uint8_t *pdf, size_t size, const char *password, int page, int index, int expected, const double *scale, const double *offset,
+                       uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Añade una copia de una anotación, desplazada. No copia sus respuestas.
+int cq_copy_annotation(const uint8_t *pdf, size_t size, const char *password, int page, int index, int expected, const double *offset,
                        uint8_t **out, size_t *outSize, char *err, size_t errSize);
 /// Cambia el texto de una anotación, por su posición en la página. `expected`: cuántas tiene la página.
 int cq_set_annotation_text(const uint8_t *pdf, size_t size, const char *password, int page, int index, int expected, const char *text,

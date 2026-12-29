@@ -47,17 +47,18 @@ final class ElementAccessibility: UIAccessibilityElement {
                 }
             }
             let remove = action(L("Borrar")) { view, _ in view.deleteSelection() }
+            let copy = element.isMovable ? [action(L("Duplicar")) { view, _ in view.duplicateSelection() }] : []
             let moves = [(L("Mover a la izquierda"), -10.0, 0.0), (L("Mover a la derecha"), 10, 0), (L("Subir"), 0, -10), (L("Bajar"), 0, 10)].map { name, dx, dy in
                 action(name) { $0.nudge($1, dx, dy) }
             }
             switch element.kind {
-            case .text: return [action(L("Editar")) { $0.beginEditing($1) }, remove] + moves
+            case .text: return [action(L("Editar")) { $0.beginEditing($1) }, remove] + copy + moves
             case .image:
                 return [action(L("Reemplazar")) { view, _ in view.replaceImage() },
-                        action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, remove] + moves
+                        action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, remove] + copy + moves
             case .annotation(let annotation):
-                if annotation.isResizable { return [action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, remove] + moves }
-                return (annotation.hasComment ? [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }] : []) + [remove] + (annotation.isMovable ? moves : [])
+                if annotation.isResizable { return [action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, remove] + copy + moves }
+                return (annotation.hasComment ? [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }] : []) + [remove] + copy + (annotation.isMovable ? moves : [])
             case .group: return nil
             }
         }

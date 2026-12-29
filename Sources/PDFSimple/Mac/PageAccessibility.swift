@@ -64,15 +64,16 @@ final class ElementAccessibility: NSAccessibilityElement {
             }
         }
         switch element.kind {
-        case .text: return [action(L("Editar")) { $0.beginEditing($1) }, action(L("Borrar")) { view, _ in view.deleteSelection() }]
+        case .text: return [action(L("Editar")) { $0.beginEditing($1) }, action(L("Duplicar")) { view, _ in view.duplicateSelection() }, action(L("Borrar")) { view, _ in view.deleteSelection() }]
         case .image:
             return [action(L("Reemplazar")) { view, _ in view.replaceImage() },
-                    action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) },
+                    action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, action(L("Duplicar")) { view, _ in view.duplicateSelection() },
                     action(L("Borrar")) { view, _ in view.deleteSelection() }]
         case .annotation(let annotation):
             let remove = action(L("Quitar")) { view, _ in view.deleteSelection() }
-            if annotation.isResizable { return [action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, remove] }
-                return !annotation.hasComment ? [remove] : [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }, remove]
+            let copy = annotation.isMovable ? [action(L("Duplicar")) { view, _ in view.duplicateSelection() }] : []
+            if annotation.isResizable { return [action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }] + copy + [remove] }
+                return (annotation.hasComment ? [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }] : []) + copy + [remove]
         case .group: return nil
         }
     }

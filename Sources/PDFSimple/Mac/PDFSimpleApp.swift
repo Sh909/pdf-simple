@@ -51,6 +51,7 @@ struct PDFSimpleApp: App {
                 Button(L("Añadir texto")) { Task { await model.startPlacingText() } }.keyboardShortcut("t", modifiers: [.command, .control]).disabled(!model.canAdd)
                 Button(L("Añadir imagen…")) { Task { await model.chooseImageAndAdd() } }.keyboardShortcut("i", modifiers: [.command, .control]).disabled(!model.canAdd)
                 Divider()
+                Button(L("Duplicar selección")) { Task { await model.duplicateSelection() } }.keyboardShortcut("d").disabled(!model.canDuplicateSelection)
                 Button(L("Borrar selección")) { Task { await model.deleteSelection() } }.disabled(!model.canDeleteSelection)
                 Button(L("Reemplazar imagen…")) { Task { await model.chooseImageAndReplace() } }.disabled(!model.canReplaceImage)
             }
@@ -92,6 +93,7 @@ struct PDFSimpleApp: App {
     private(set) lazy var model: EditorModel = {
         let model = EditorModel()
         model.recoversChanges = true
+        model.rememberStyle(in: .standard)
         return model
     }()
     let about = AboutPanel()

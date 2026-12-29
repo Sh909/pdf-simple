@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "Kresbu se nepodařilo přidat";
 "No se ha podido poner el sello" = "Razítko se nepodařilo přidat";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Stisknutím vyberete. Šipkami anotaci přesunete a klávesou Delete odstraníte.";
+"Duplicar" = "Duplikovat";
+"Duplicar selección" = "Duplikovat výběr";
+"No se ha podido duplicar" = "Položku se nepodařilo duplikovat";
+"Usar la letra del texto cercano" = "Použít písmo okolního textu";

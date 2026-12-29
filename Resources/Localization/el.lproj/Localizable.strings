@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "Δεν ήταν δυνατή η προσθήκη του σχεδίου";
 "No se ha podido poner el sello" = "Δεν ήταν δυνατή η προσθήκη της σφραγίδας";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Πατήστε για επιλογή. Τα βέλη τη μετακινούν και το πλήκτρο Διαγραφής την αφαιρεί.";
+"Duplicar" = "Διπλότυπο";
+"Duplicar selección" = "Δημιουργία διπλότυπου επιλογής";
+"No se ha podido duplicar" = "Δεν ήταν δυνατή η δημιουργία διπλότυπου";
+"Usar la letra del texto cercano" = "Χρήση γραμματοσειράς του κοντινού κειμένου";

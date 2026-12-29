@@ -84,8 +84,8 @@ private func kinds(_ engine: PDFEngine) async throws -> [PageElement.Kind] { try
         view.elements = try await model.document?.elements(0)
         let children = try #require(view.accessibilityChildren() as? [ElementAccessibility])
         #expect(children.map { $0.accessibilityValue() as? String ?? $0.accessibilityLabel() } == ["SECRETO uno", "columna", "queda", "Imagen"])
-        #expect(children[0].accessibilityCustomActions()?.map(\.name) == ["Editar", "Borrar"])
-        #expect(children[3].accessibilityCustomActions()?.map(\.name) == ["Reemplazar", "Ampliar", "Reducir", "Borrar"])
+        #expect(children[0].accessibilityCustomActions()?.map(\.name) == ["Editar", "Duplicar", "Borrar"])
+        #expect(children[3].accessibilityCustomActions()?.map(\.name) == ["Reemplazar", "Ampliar", "Reducir", "Duplicar", "Borrar"])
         #expect(children[3].accessibilityPerformPress() && model.selection?.element.kind == .image)
         let before = try #require(model.selection).element.bounds
         let shrink = try #require(children[3].accessibilityCustomActions()?[2].handler)

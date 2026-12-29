@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "Det gick inte att lägga till teckningen";
 "No se ha podido poner el sello" = "Det gick inte att lägga till stämpeln";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Tryck för att välja den. Piltangenterna flyttar den och raderingstangenten tar bort den.";
+"Duplicar" = "Duplicera";
+"Duplicar selección" = "Duplicera markering";
+"No se ha podido duplicar" = "Det gick inte att duplicera objektet";
+"Usar la letra del texto cercano" = "Använd typsnittet från texten intill";

@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "Desenul nu a putut fi adăugat";
 "No se ha podido poner el sello" = "Ștampila nu a putut fi adăugată";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Apasă pentru a o selecta. Săgețile o mută, iar tasta Ștergere o elimină.";
+"Duplicar" = "Duplică";
+"Duplicar selección" = "Duplică selecția";
+"No se ha podido duplicar" = "Elementul nu a putut fi duplicat";
+"Usar la letra del texto cercano" = "Folosește fontul textului din apropiere";

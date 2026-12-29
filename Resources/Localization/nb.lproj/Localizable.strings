@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "Kunne ikke legge til tegningen";
 "No se ha podido poner el sello" = "Kunne ikke legge til stempelet";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Trykk for å velge den. Piltastene flytter den, og slettetasten fjerner den.";
+"Duplicar" = "Dupliser";
+"Duplicar selección" = "Dupliser markering";
+"No se ha podido duplicar" = "Kunne ikke duplisere elementet";
+"Usar la letra del texto cercano" = "Bruk skriften fra teksten i nærheten";

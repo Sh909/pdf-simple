@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "Piirrosta ei voitu lisätä";
 "No se ha podido poner el sello" = "Leimaa ei voitu lisätä";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Valitse se painamalla. Nuolinäppäimet siirtävät sitä ja poistonäppäin poistaa sen.";
+"Duplicar" = "Monista";
+"Duplicar selección" = "Monista valinta";
+"No se ha podido duplicar" = "Kohdetta ei voitu monistaa";
+"Usar la letra del texto cercano" = "Käytä läheisen tekstin fonttia";

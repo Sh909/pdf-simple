@@ -257,6 +257,21 @@ struct SelectionBar: View {
     let element: PageElement
 
     var body: some View {
+        // Con cuatro botones, en un iPhone pueden no caber los nombres.
+        ViewThatFits(in: .horizontal) {
+            buttons.labelStyle(.titleAndIcon)
+            buttons.labelStyle(.iconOnly).imageScale(.large)
+        }
+        .disabled(model.isEditing)
+        .font(.callout).lineLimit(1)
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.bottom, 10)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L("Selección"))
+    }
+
+    private var buttons: some View {
         HStack(spacing: 18) {
             if case .text(let text) = element.kind {
                 Button(L("Editar"), systemImage: "pencil") { (model.pageArea as? PageScrollView)?.editSelection() }
@@ -264,15 +279,9 @@ struct SelectionBar: View {
             } else {
                 Menu(L("Reemplazar"), systemImage: "photo.badge.arrow.down") { ImageSources { source in await model.chooseImageAndReplace(from: source) } }
             }
+            Button(L("Duplicar"), systemImage: "plus.square.on.square") { Task { await model.duplicateSelection() } }
             Button(L("Borrar"), systemImage: "trash", role: .destructive) { Task { await model.deleteSelection() } }
         }
-        .disabled(model.isEditing)
-        .labelStyle(.titleAndIcon).font(.callout).lineLimit(1).minimumScaleFactor(0.7)
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(.regularMaterial, in: Capsule())
-        .padding(.bottom, 10)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L("Selección"))
     }
 }
 

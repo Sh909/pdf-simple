@@ -956,6 +956,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         scroll?.reveal(element.bounds.insetBy(dx: -20, dy: -20))
     }
     func deleteSelection() { Task { await model.deleteSelection() } }
+    func duplicateSelection() { Task { await model.duplicateSelection() } }
     func editNote() { model.editNote() }
     func replaceImage() { Task { await model.chooseImageAndReplace() } }
     func resize(_ element: PageElement, by factor: CGFloat) {

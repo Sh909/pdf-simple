@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "Impossibile aggiungere il disegno";
 "No se ha podido poner el sello" = "Impossibile aggiungere il timbro";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Premi per selezionarla. Le frecce la spostano e il tasto Elimina la rimuove.";
+"Duplicar" = "Duplica";
+"Duplicar selección" = "Duplica selezione";
+"No se ha podido duplicar" = "Impossibile duplicare l’elemento";
+"Usar la letra del texto cercano" = "Usa il font del testo vicino";

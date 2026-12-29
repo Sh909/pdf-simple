@@ -256,7 +256,7 @@ extension PDFEngine {
         }
     }
 
-    private nonisolated func position(of element: PageElement, page: Int) async throws -> Int32 {
+    nonisolated func position(of element: PageElement, page: Int) async throws -> Int32 {
         guard try await elements(page: page).items.contains(element), let index = element.objects.first else { throw PDFError.edit("La anotación ya no está en la página.") }
         return Int32(index)
     }

@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 @testable import PDFSimple
 
 /// Una página de 300 × 200 con una imagen de 2 × 2 (rojo y verde arriba, azul y negro abajo).
-private func imagePDF(_ content: String, rotate: Int = 0) -> Data {
+func imagePDF(_ content: String, rotate: Int = 0) -> Data {
     let pixels = "ff0000 00ff00 0000ff 000000>"
     return rawPDF([
         "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R 7 0 R]/Count 2/MediaBox[0 0 300 200]/Resources 6 0 R>>",
@@ -50,7 +50,7 @@ private func differ(_ a: [Int], _ b: [Int]) -> Bool { zip(a, b).contains { abs($
 
 /// Después de la imagen hay texto y dibujo que dependen del estado gráfico anterior.
 private let tail = " 200 150 60 30 re f BT 200 20 Td (sigue) Tj ET"
-private let layouts: [String: String] = [
+let imageLayouts: [String: String] = [
     "simple": "/F 12 Tf 1 0 0 rg q 50 0 0 40 20 20 cm /X Do Q" + tail,
     "sin q": "/F 12 Tf 0 0.5 0 rg q 50 0 0 40 20 20 cm /X Do Q" + tail,
     "marco": "/F 12 Tf 1 0 0 rg q 20 20 50 40 re W n q 80 0 0 60 10 10 cm /X Do Q 0 0 1 rg 25 25 5 5 re f Q" + tail,
@@ -62,8 +62,8 @@ private let layouts: [String: String] = [
 ]
 
 @Suite struct ImageEditingTests {
-    @Test(arguments: layouts.keys.sorted(), [0, 90, 180, 270]) func movesAndResizes(name: String, rotate: Int) async throws {
-        let engine = try await PDFEngine(data: imagePDF(layouts[name]!, rotate: rotate)), old = try await imageElement(engine)
+    @Test(arguments: imageLayouts.keys.sorted(), [0, 90, 180, 270]) func movesAndResizes(name: String, rotate: Int) async throws {
+        let engine = try await PDFEngine(data: imagePDF(imageLayouts[name]!, rotate: rotate)), old = try await imageElement(engine)
         let page = engine.pageSizes[0], a = try await engine.render(page: 0, scale: 2).image
         // Al centro de la página y a la mitad de tamaño; después, ampliada y deformada.
         for target in [CGRect(x: page.width / 2 - 20, y: page.height / 2 - 20, width: old.bounds.width / 2, height: old.bounds.height / 2),
@@ -89,8 +89,8 @@ private let layouts: [String: String] = [
     }
 
     /// La nueva se ajusta al hueco, conserva la proporción y no afecta a la otra página que usa la misma imagen.
-    @Test(arguments: layouts.keys.sorted(), [UTType.png, .jpeg]) func replaces(name: String, type: UTType) async throws {
-        let engine = try await PDFEngine(data: imagePDF(layouts[name]!)), old = try await imageElement(engine)
+    @Test(arguments: imageLayouts.keys.sorted(), [UTType.png, .jpeg]) func replaces(name: String, type: UTType) async throws {
+        let engine = try await PDFEngine(data: imagePDF(imageLayouts[name]!)), old = try await imageElement(engine)
         let edited = try await engine.replacingImage(old, page: 0, with: NewImage(data: picture(type))), new = try await imageElement(edited)
         #expect(abs(new.bounds.width / new.bounds.height - 2) < 0.05)
         #expect(old.bounds.insetBy(dx: -0.2, dy: -0.2).contains(new.bounds) && abs(new.bounds.midX - old.bounds.midX) < 0.2)
@@ -105,7 +105,7 @@ private let layouts: [String: String] = [
 
     /// Las fotos del móvil se ven derechas, también en páginas giradas.
     @Test(arguments: 1...8, [0, 90]) func photoOrientation(orientation: Int, rotate: Int) async throws {
-        let file = picture(.jpeg, orientation: orientation), engine = try await PDFEngine(data: imagePDF(layouts["simple"]!, rotate: rotate))
+        let file = picture(.jpeg, orientation: orientation), engine = try await PDFEngine(data: imagePDF(imageLayouts["simple"]!, rotate: rotate))
         let edited = try await engine.replacingImage(imageElement(engine), page: 0, with: NewImage(data: file))
         let box = try await imageElement(edited).bounds, page = engine.pageSizes[0], shown = try await edited.render(page: 0, scale: 4).image
         let right = try #require(CGImageSourceCreateThumbnailAtIndex(CGImageSourceCreateWithData(file as CFData, nil)!, 0, [
@@ -145,7 +145,7 @@ private let layouts: [String: String] = [
         #expect(new.data.range(of: Data("CAMARASECRETA".utf8)) == nil && new.data.range(of: Data("Exif".utf8)) == nil)
         // Con otra imagen pegada detrás, como en las fotos HDR.
         #expect(try NewImage(data: file + file).data == new.data)
-        let engine = try await PDFEngine(data: imagePDF(layouts["simple"]!))
+        let engine = try await PDFEngine(data: imagePDF(imageLayouts["simple"]!))
         let data = try await engine.replacingImage(imageElement(engine), page: 0, with: new).export(pages: [0])
         #expect(data.range(of: new.data) != nil)
         #expect(throws: PDFError.unreadableImage) { try NewImage(data: Data("no es una imagen".utf8)) }
@@ -165,7 +165,7 @@ private let layouts: [String: String] = [
     }
 
     @Test func protectedFileKeepsItsPassword() async throws {
-        let locked = try #require(PDFDocument(data: imagePDF(layouts["marco"]!))?.dataRepresentation(options: [
+        let locked = try #require(PDFDocument(data: imagePDF(imageLayouts["marco"]!))?.dataRepresentation(options: [
             PDFDocumentWriteOption.userPasswordOption: "clave", PDFDocumentWriteOption.ownerPasswordOption: "clave"]))
         let engine = try await PDFEngine(data: locked, password: "clave"), old = try await imageElement(engine)
         let moved = try await engine.moving(old, page: 0, to: old.bounds.offsetBy(dx: 40, dy: 0))
@@ -194,7 +194,7 @@ private let layouts: [String: String] = [
 
 @MainActor @Suite struct ImageModelTests {
     @Test func movesReplacesUndoesAndSaves() async throws {
-        let original = imagePDF(layouts["marco"]!), model = EditorModel(), url = try tempFile(original, "doc.pdf")
+        let original = imagePDF(imageLayouts["marco"]!), model = EditorModel(), url = try tempFile(original, "doc.pdf")
         await model.open(url)
         func image() async throws -> PageElement { try await imageElement(#require(model.document).engine) }
         let old = try await image()

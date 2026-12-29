@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "The Drawing Couldn’t Be Added";
 "No se ha podido poner el sello" = "The Stamp Couldn’t Be Added";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Press to select it. The arrow keys move it and the Delete key removes it.";
+"Duplicar" = "Duplicate";
+"Duplicar selección" = "Duplicate Selection";
+"No se ha podido duplicar" = "The Item Couldn’t Be Duplicated";
+"Usar la letra del texto cercano" = "Match Nearby Text";

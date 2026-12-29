@@ -61,3 +61,16 @@ struct Drag {
                         width: size.width, height: size.height)
     }
 }
+
+extension NewText.Style {
+    /// Para guardarla en las preferencias.
+    var saved: [String: Any] { ["family": family.rawValue, "size": Double(size), "bold": isBold, "italic": isItalic, "color": color.rawValue] }
+
+    init?(saved: [String: Any]) {
+        guard let family = (saved["family"] as? String).flatMap(NewText.Family.init), let color = (saved["color"] as? String).flatMap(NewText.Color.init),
+              let size = saved["size"] as? Double, (4...200).contains(size) else { return nil }
+        self.init()
+        (self.family, self.size, self.color) = (family, size, color)
+        (isBold, isItalic) = (saved["bold"] as? Bool ?? false, saved["italic"] as? Bool ?? false)
+    }
+}

@@ -207,7 +207,12 @@ enum TextEntry {
     @ObservationIgnored private let signatures: SignatureStore
     /// Letra del texto nuevo. Sigue a la línea más cercana hasta que el usuario elige otra.
     private(set) var newTextStyle = NewText.Style()
-    @ObservationIgnored private var hasChosenStyle = false
+    /// La letra es la que ha elegido el usuario, ahora o en otro documento.
+    private(set) var hasChosenStyle = false
+    /// Letra del texto más cercano a donde se escribe.
+    @ObservationIgnored private var nearbyStyle = NewText.Style()
+    /// Dónde se recuerda la letra. Lo pone la app: los tests no tocan sus preferencias.
+    @ObservationIgnored private var styleSettings: UserDefaults?
     /// El texto está arriba de lo que se ve: la barra de formato lo taparía y se pone abajo.
     private(set) var isFormattingNearTop = false
     /// Formato que se está aplicando; mientras tanto la línea deja de estar seleccionada.
@@ -289,6 +294,7 @@ enum TextEntry {
     var canDeletePage: Bool { canDeletePages(at: currentPage) }
     var canRotatePage: Bool { document != nil && !isEditing }
     var canDeleteSelection: Bool { selection?.element.isEditable == true && !isEditing && !isEditingText }
+    var canDuplicateSelection: Bool { canDeleteSelection && selection?.element.isMovable == true }
     var canReplaceImage: Bool { canDeleteSelection && selection?.element.kind == .image }
     var canAdd: Bool { document != nil && !isEditing && !isEditingText }
     var canUndo: Bool { (!undoStack.isEmpty || drafts.contains(where: \.isOpen)) && !isEditing }
@@ -491,8 +497,9 @@ enum TextEntry {
         hasExplainedPictures = false
         hasExplainedCalculations = false
         tool = .none
-        hasChosenStyle = false
-        newTextStyle = NewText.Style()
+        nearbyStyle = NewText.Style()
+        if styleSettings == nil { hasChosenStyle = false }
+        if !hasChosenStyle { newTextStyle = nearbyStyle }
         hint = nil
         zoom = .fit
         isRightToLeft = document.engine.isRightToLeft
@@ -600,6 +607,17 @@ enum TextEntry {
         await edit(page: selection.page, failure: L("No se ha podido borrar")) { engine in
             (try await engine.deleting(selection.element, page: selection.page), nil)
         }
+    }
+
+    /// Dibuja otra vez lo seleccionado, un poco más allá, y selecciona la copia.
+    @discardableResult func duplicateSelection() async -> Bool {
+        guard canDuplicateSelection, let selection else { return false }
+        var copy: PageElement?
+        return await editAndSelect(page: selection.page, failure: L("No se ha podido duplicar"), {
+            let result = try await $0.duplicating(selection.element, page: selection.page)
+            copy = result.element
+            return (result.engine, nil)
+        }) { _ in copy }
     }
 
     func replaceText(_ selection: Selection, with text: String) async {
@@ -762,10 +780,11 @@ enum TextEntry {
         guard isPlacingText, canAdd, pages.indices.contains(currentPage) else { return nil }
         tool = .none
         updateBarPlace(point.y)
-        if !hasChosenStyle {
+        do {
             let lines = (elements?.items ?? []).filter { if case .text = $0.kind { $0.bounds.width > $0.bounds.height } else { false } }
             let nearest = lines.min { distance($0.bounds, point) < distance($1.bounds, point) }
-            newTextStyle = nearest.map(NewText.Style.init(matching:)) ?? NewText.Style()
+            nearbyStyle = nearest.map(NewText.Style.init(matching:)) ?? NewText.Style()
+            if !hasChosenStyle { newTextStyle = nearbyStyle }
         }
         return pages[currentPage]
     }
@@ -777,6 +796,24 @@ enum TextEntry {
     func chooseStyle(_ style: NewText.Style) {
         newTextStyle = style
         hasChosenStyle = true
+        styleSettings?.set(style.saved, forKey: Self.styleKey)
+    }
+
+    private static let styleKey = "NewTextStyle"
+
+    /// Usa la última letra elegida, y recuerda las siguientes.
+    func rememberStyle(in settings: UserDefaults) {
+        styleSettings = settings
+        guard let style = settings.dictionary(forKey: Self.styleKey).flatMap(NewText.Style.init(saved:)) else { return }
+        newTextStyle = style
+        hasChosenStyle = true
+    }
+
+    /// Vuelve a seguir la letra del texto cercano.
+    func followNearbyStyle() {
+        hasChosenStyle = false
+        newTextStyle = nearbyStyle
+        styleSettings?.removeObject(forKey: Self.styleKey)
     }
 
     func addText(_ text: NewText, page: Int) async {

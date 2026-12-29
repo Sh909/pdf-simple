@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "De tekening kan niet worden toegevoegd";
 "No se ha podido poner el sello" = "De stempel kan niet worden toegevoegd";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Druk om te selecteren. De pijltoetsen verplaatsen de annotatie en de Delete-toets verwijdert die.";
+"Duplicar" = "Dupliceer";
+"Duplicar selección" = "Dupliceer selectie";
+"No se ha podido duplicar" = "Het onderdeel kan niet worden gedupliceerd";
+"Usar la letra del texto cercano" = "Gebruik het lettertype van tekst in de buurt";

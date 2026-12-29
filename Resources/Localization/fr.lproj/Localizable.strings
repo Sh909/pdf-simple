@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "Impossible d’ajouter le dessin";
 "No se ha podido poner el sello" = "Impossible d’ajouter le tampon";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Appuyez pour la sélectionner. Les flèches la déplacent et la touche Supprimer l’efface.";
+"Duplicar" = "Dupliquer";
+"Duplicar selección" = "Dupliquer la sélection";
+"No se ha podido duplicar" = "Impossible de dupliquer l’élément";
+"Usar la letra del texto cercano" = "Utiliser la police du texte voisin";

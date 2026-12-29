@@ -336,9 +336,14 @@ extension PDFEngine {
         let seen = try await scan(page: page)
         guard let index = element.objects.first, seen.images.indices.contains(index) else { return [] }
         let order = seen.imageOrders[index], area = element.bounds.width * element.bounds.height
+        // Una copia de otra imagen, puesta después y en otro sitio: el texto es de la primera.
+        func isCopy(of other: CGRect) -> Bool {
+            let own = seen.images[index]
+            return abs(own.width - other.width) < 0.5 && abs(own.height - other.height) < 0.5 && hypot(own.minX - other.minX, own.minY - other.minY) > 1
+        }
         return seen.texts.filter { text in
             text.isHidden(over: element.bounds) && !(text.order < order && seen.images.indices.contains { i in
-                seen.imageOrders[i] < order && seen.images[i].width * seen.images[i].height > 4 * area && text.isHidden(over: seen.images[i])
+                seen.imageOrders[i] < order && (seen.images[i].width * seen.images[i].height > 4 * area || isCopy(of: seen.images[i])) && text.isHidden(over: seen.images[i])
             })
         }.map { Int32($0.index) }
     }

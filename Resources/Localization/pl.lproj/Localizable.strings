@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "Nie udało się dodać rysunku";
 "No se ha podido poner el sello" = "Nie udało się dodać pieczątki";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Naciśnij, aby zaznaczyć. Strzałki przesuwają adnotację, a klawisz Delete ją usuwa.";
+"Duplicar" = "Powiel";
+"Duplicar selección" = "Powiel zaznaczenie";
+"No se ha podido duplicar" = "Nie udało się powielić elementu";
+"Usar la letra del texto cercano" = "Użyj czcionki pobliskiego tekstu";

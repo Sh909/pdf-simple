@@ -134,16 +134,10 @@ struct AnnotationBar: View {
     let annotation: Annotation
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(annotation.name).font(.caption).foregroundStyle(.secondary)
-                if !annotation.text.isEmpty { Text(annotation.text).lineLimit(4).textSelection(.enabled) }
-            }
-            .frame(maxWidth: 380, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            if annotation.hasComment {
-                Button(annotation.text.isEmpty ? L("Comentar…") : L("Editar…")) { model.editNote() }
-            }
-            Button(L("Quitar"), systemImage: "trash") { Task { await model.deleteSelection() } }.labelStyle(.titleOnly)
+        // En un iPhone, los botones van debajo si no caben al lado del texto.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { description; buttons }
+            VStack(alignment: .leading, spacing: 10) { description; buttons }
         }
         .disabled(model.isEditing)
         .padding(.horizontal, 14).padding(.vertical, 10)
@@ -151,6 +145,25 @@ struct AnnotationBar: View {
         .padding(.bottom, 16)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Anotación seleccionada"))
+    }
+
+    private var description: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(annotation.name).font(.caption).foregroundStyle(.secondary)
+            if !annotation.text.isEmpty { Text(annotation.text).lineLimit(4).textSelection(.enabled) }
+        }
+        .frame(maxWidth: 380, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 12) {
+            if annotation.hasComment {
+                Button(annotation.text.isEmpty ? L("Comentar…") : L("Editar…")) { model.editNote() }
+            }
+            if annotation.isMovable { Button(L("Duplicar")) { Task { await model.duplicateSelection() } } }
+            Button(L("Quitar")) { Task { await model.deleteSelection() } }
+        }
+        .fixedSize()
     }
 }
 

@@ -3,7 +3,11 @@ import SwiftUI
 import UIKit
 
 struct PDFSimpleApp: App {
-    @ViewState private var model = EditorModel()
+    @ViewState private var model = {
+        let model = EditorModel()
+        model.rememberStyle(in: .standard)
+        return model
+    }()
     /// Recupera lo que quedó sin guardar antes de atender a otro archivo.
     @ViewState private var recovery: Task<Void, Never>?
     @Environment(\.scenePhase) private var phase
@@ -44,6 +48,8 @@ struct PDFSimpleApp: App {
                     .keyboardShortcut("z").disabled(!model.canUndo && !model.isEditingText)
                 Button(L("Rehacer")) { if let field = typingField { field.undoManager?.redo() } else { model.redo() } }
                     .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo && !model.isEditingText)
+                Divider()
+                Button(L("Duplicar selección")) { Task { await model.duplicateSelection() } }.keyboardShortcut("d").disabled(!model.canDuplicateSelection)
                 Divider()
                 Button(L("Buscar…")) { Task { await model.startSearch() } }.keyboardShortcut("f").disabled(model.document == nil)
                 Button(L("Resultado siguiente")) { model.search.step(1) }.keyboardShortcut("g").disabled(model.search.results.isEmpty)

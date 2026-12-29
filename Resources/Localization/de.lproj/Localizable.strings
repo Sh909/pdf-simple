@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "Zeichnung konnte nicht hinzugefügt werden";
 "No se ha podido poner el sello" = "Stempel konnte nicht hinzugefügt werden";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "Drücke, um sie auszuwählen. Die Pfeiltasten bewegen sie und die Löschtaste entfernt sie.";
+"Duplicar" = "Duplizieren";
+"Duplicar selección" = "Auswahl duplizieren";
+"No se ha podido duplicar" = "Objekt konnte nicht dupliziert werden";
+"Usar la letra del texto cercano" = "Schrift des nahen Texts verwenden";

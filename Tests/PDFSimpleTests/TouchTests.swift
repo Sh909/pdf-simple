@@ -234,6 +234,28 @@ extension TouchInterface { @MainActor @Suite struct TouchTests {
         }
     }
 
+    /// Duplicar desde la barra deja seleccionada la copia. Los botones caben en el iPhone más estrecho.
+    @Test func duplicatingAndTheBar() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let model = screen.model, line = try item(page, "columna")
+            model.select(line)
+            try await screen.wait { page.selected == line }
+            #expect(await model.duplicateSelection())
+            try await screen.wait { page.selected.map { $0.kind == line.kind && $0.objects != line.objects } == true }
+            #expect(model.errorMessage == nil)
+            try await screen.wait { page.elements?.items.count { $0.kind == line.kind } == 2 }
+        }
+        let model = EditorModel(), elements = try await PDFEngine(data: elementsPDF()).elements(page: 0)
+        for element in elements.items where element.isEditable {
+            let bar = UIHostingController(rootView: SelectionBar(model: model, element: element))
+            #expect(bar.sizeThatFits(in: CGSize(width: 320, height: 200)).width <= 320)
+        }
+        for text in ["", String(repeating: "Un comentario largo. ", count: 8)] {
+            let bar = UIHostingController(rootView: AnnotationBar(model: model, annotation: Annotation(type: .note, text: text)))
+            #expect(bar.sizeThatFits(in: CGSize(width: 320, height: 300)).width <= 320)
+        }
+    }
+
     /// Un dedo censura letras o dibuja un recuadro, y dos desplazan.
     @Test func redactingWithAFinger() async throws {
         try await onScreen(elementsPDF()) { screen, page, _ in

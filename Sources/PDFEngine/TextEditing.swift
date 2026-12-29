@@ -160,7 +160,7 @@ extension PDFEngine {
 /// Texto que se añade a una página.
 public struct NewText: Sendable, Equatable {
     public enum Family: String, Sendable, CaseIterable { case arial = "Arial", times = "Times New Roman", courier = "Courier New" }
-    public enum Color: Sendable, CaseIterable {
+    public enum Color: String, Sendable, CaseIterable {
         case black, gray, red, blue, green
         public var rgb: [Double] {
             switch self {

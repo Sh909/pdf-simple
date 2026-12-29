@@ -65,6 +65,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Con una fuente incrustada, usa solo letras que ya aparezcan en el documento: puede declarar otras que no contiene.
 - Al borrar o reemplazar una imagen, borra también el texto invisible (OCR) que tenga encima.
 - Al mover una imagen, mueve también los marcos que la recortan (`Place` y `redraw` en `images.cpp`).
+- Para duplicar (`copy.cpp`), `Place` repite el estado gráfico del original. La copia de un texto no puede quedar en la misma línea que otro: se unirían.
 - Lo nuevo se dibuja al final con `Content::append`, nunca pegando instrucciones a mano: la página puede acabar con el estado gráfico cambiado.
 - Un fragmento sin texto puede ser un símbolo que PDFium no sabe leer: consérvalo, no lo des por vacío.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
@@ -99,6 +100,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Pasa a cada vista el documento y sus páginas juntos. Si una vista lee uno del modelo y recibe el otro, puede mezclar dos PDF y cerrar la app.
 - `onMove` puede avisar solo de la página arrastrada aunque haya varias seleccionadas: usa `targets(at:)`.
 - Leer (`isReading`) y editar son modos distintos: poner una herramienta o una selección sale de la lectura. Para pasar de página usa `turnPage`, no `goToPage(±1)`: puede haber dos a la vista.
+- La letra elegida se recuerda solo si la app llama a `rememberStyle(in:)`; los tests usan sus propias preferencias.
 - Un enlace externo pasa siempre por `linkToOpen`, que enseña la dirección y pregunta. `LinkTarget` solo admite http, https, mailto y tel.
 - El campo de búsqueda convive con los menús: ⌘Z actúa sobre él si tiene el cursor (`isTyping`).
 - El idioma lo lleva `LanguageSettings`: el elegido en la app, el principal del dispositivo o inglés. Usa `L`, no `Text("…")` a secas.

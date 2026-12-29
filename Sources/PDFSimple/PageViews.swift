@@ -27,6 +27,9 @@ struct TextStyleBar: View {
                 ForEach(NewText.Color.allCases, id: \.self) { Text($0.name).tag(NewText.Color?.some($0)) }
             }
             .pickerWidth(90)
+            if model.isAddingText, model.hasChosenStyle {
+                Button(L("Usar la letra del texto cercano"), systemImage: "wand.and.stars") { model.followNearbyStyle() }.help(L("Usar la letra del texto cercano"))
+            }
         }
         .disabled(model.isEditing)
         .labelsHidden()

@@ -482,6 +482,23 @@ Límites:
 - En iPhone y iPad, un trazo muy corto se entiende como un toque y sale un punto.
 - Una anotación bloqueada por otro programa no se mueve.
 
+### Fase 25. Duplicar elementos y recordar la letra
+- [x] Duplicar textos, imágenes, formas, sellos y notas (⌘D, la barra de selección y VoiceOver). La copia queda seleccionada, un poco desplazada.
+- [x] La copia de un texto conserva su fuente incrustada, tamaño, color y espaciado, con cualquier giro.
+- [x] La última letra elegida al añadir texto se recuerda en otros documentos y al volver a abrir la app. Un botón vuelve a seguir la letra del texto cercano.
+
+Decisiones:
+- El elemento se dibuja otra vez al final de la página, con el estado gráfico que tenía (`Place`, `copy.cpp`) y los mismos recursos: una imagen no se guarda dos veces.
+- Un texto copiado no hereda los recortes, para que se vea entero; una imagen sí, porque los marcos forman parte de ella.
+- Si la copia de un texto cae en la misma línea que otro, se unirían al editar: se prueba en otro sitio cercano.
+- La copia de una nota no lleva su nombre ni sus respuestas.
+- Al borrar la copia de un escaneo se conserva el texto reconocido, que es del original.
+
+Límites:
+- Las marcas sobre el texto (resaltar, subrayar, tachar) no se duplican, ni el contenido agrupado.
+- Duplica dentro de la misma página.
+- La copia de una imagen no lleva el texto reconocido que tenga encima.
+
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.
 

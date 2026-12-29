@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "그림을 추가할 수 없음";
 "No se ha podido poner el sello" = "스탬프를 추가할 수 없음";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "누르면 선택됩니다. 화살표 키로 이동하고 Delete 키로 제거합니다.";
+"Duplicar" = "복제";
+"Duplicar selección" = "선택 항목 복제";
+"No se ha podido duplicar" = "복제할 수 없음";
+"Usar la letra del texto cercano" = "가까운 텍스트의 서체 사용";

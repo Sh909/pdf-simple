@@ -6,7 +6,7 @@ import Testing
 @testable import PDFSimple
 
 /// Cada contenido dibuja «mueve» y otros textos cuya posición o color depende de él.
-private let variants: [String: String] = [
+let textVariants: [String: String] = [
     "simple": "BT /F 20 Tf 40 100 Td (mueve) Tj ET",
     "otro texto detrás": "BT /F 20 Tf 40 100 Td (mueve) Tj 0 -40 Td (abajo) Tj ET",
     "seguido": "BT /F 20 Tf 40 100 Td [(mu) -20 (eve)] TJ 120 0 Td (lejos) Tj 0 -30 Td (abajo) Tj ET",
@@ -21,7 +21,7 @@ private let variants: [String: String] = [
     "copias superpuestas": "BT /F 20 Tf 40 100 Td (mueve) Tj 0 0 Td (mueve) Tj 0 -40 Td (abajo) Tj ET",
 ]
 
-private func variantPDF(_ content: String, rotate: Int = 0) -> Data {
+func variantPDF(_ content: String, rotate: Int = 0) -> Data {
     rawPDF([
         "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 300 200]/Resources 5 0 R/Rotate \(rotate)>>",
         "<</Type/Page/Parent 2 0 R/Contents 4 0 R>>", rawStream(content), "<<\(helvetica)>>",
@@ -37,8 +37,8 @@ private func isClose(_ a: CGRect, _ b: CGRect, _ margin: CGFloat = 0.3) -> Bool 
 private func format(_ element: PageElement, _ change: (inout TextFormat) -> Void) -> TextFormat { var f = TextFormat(of: element); change(&f); return f }
 
 @Suite struct TextFormattingTests {
-    @Test(arguments: variants.keys.sorted(), [0, 90, 180, 270]) func moves(name: String, rotate: Int) async throws {
-        let before = try await PDFEngine(data: variantPDF(try #require(variants[name]), rotate: rotate)), old = try await find(before, "mueve")
+    @Test(arguments: textVariants.keys.sorted(), [0, 90, 180, 270]) func moves(name: String, rotate: Int) async throws {
+        let before = try await PDFEngine(data: variantPDF(try #require(textVariants[name]), rotate: rotate)), old = try await find(before, "mueve")
         let target = old.bounds.offsetBy(dx: 13, dy: 21)
         var after = try await before.movingText(old, page: 0, to: target.origin)
         let new = try await find(after, "mueve")
@@ -56,8 +56,8 @@ private func format(_ element: PageElement, _ change: (inout TextFormat) -> Void
         #expect(pixelsChanged(a, back, outside: .null, scale: 1) == 0)
     }
 
-    @Test(arguments: variants.keys.sorted(), [0, 90]) func resizesAndColors(name: String, rotate: Int) async throws {
-        let before = try await PDFEngine(data: variantPDF(try #require(variants[name]), rotate: rotate)), old = try await find(before, "mueve")
+    @Test(arguments: textVariants.keys.sorted(), [0, 90]) func resizesAndColors(name: String, rotate: Int) async throws {
+        let before = try await PDFEngine(data: variantPDF(try #require(textVariants[name]), rotate: rotate)), old = try await find(before, "mueve")
         let wanted = format(old) { $0.size *= 1.5; $0.color = .green }
         let (after, new, font) = try await before.formatting(old, page: 0, as: wanted, fonts: testFonts)
         #expect(font == nil && new.kind == old.kind && abs(new.fontSize - old.fontSize * 1.5) < 0.1 && TextFormat(of: new).color == .green)

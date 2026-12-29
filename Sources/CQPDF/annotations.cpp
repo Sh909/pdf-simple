@@ -194,6 +194,18 @@ void moveAnnotation(QPDF &pdf, int index, int which, int expected, const double 
     a.replaceKey("/M", now());
 }
 
+void copyAnnotation(QPDF &pdf, int index, int which, int expected, const double *offset) {
+    auto page = pageAt(pdf, index); auto all = annotations(page, which, expected);
+    auto a = all[size_t(which)].shallowCopy();
+    // Lo que la une a otras: su nombre, su ventana, el hilo de respuestas y la estructura de accesibilidad.
+    for (auto key : {"/NM", "/Popup", "/IRT", "/RT", "/StructParent"}) a.removeKey(key);
+    a.replaceKey("/P", page);
+    all.push_back(pdf.makeIndirectObject(a));
+    page.replaceKey("/Annots", OH::newArray(all));
+    const double same[2] = {1, 1};
+    moveAnnotation(pdf, index, expected, expected + 1, same, offset);
+}
+
 void deleteAnnotation(QPDF &pdf, int index, int which, int expected) {
     auto page = pageAt(pdf, index);
     annotations(page, which, expected);
@@ -215,6 +227,10 @@ int cq_add_drawing(const uint8_t *p, size_t n, const char *password, int page, c
 int cq_move_annotation(const uint8_t *p, size_t n, const char *password, int page, int index, int expected, const double *scale, const double *offset,
                        uint8_t **out, size_t *on, char *err, size_t en) {
     return rewrite(p, n, password, [&](QPDF &pdf) { moveAnnotation(pdf, page, index, expected, scale, offset); }, out, on, err, en);
+}
+int cq_copy_annotation(const uint8_t *p, size_t n, const char *password, int page, int index, int expected, const double *offset,
+                       uint8_t **out, size_t *on, char *err, size_t en) {
+    return rewrite(p, n, password, [&](QPDF &pdf) { copyAnnotation(pdf, page, index, expected, offset); }, out, on, err, en);
 }
 int cq_set_annotation_text(const uint8_t *p, size_t n, const char *password, int page, int index, int expected, const char *text,
                            uint8_t **out, size_t *on, char *err, size_t en) {

@@ -416,3 +416,7 @@
 "No se ha podido añadir el dibujo" = "描画を追加できませんでした";
 "No se ha podido poner el sello" = "スタンプを追加できませんでした";
 "Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita." = "押すと選択します。矢印キーで移動でき、Deleteキーで取り除けます。";
+"Duplicar" = "複製";
+"Duplicar selección" = "選択項目を複製";
+"No se ha podido duplicar" = "複製できませんでした";
+"Usar la letra del texto cercano" = "近くのテキストの書式を使う";
