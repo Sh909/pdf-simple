@@ -197,7 +197,7 @@ public struct NewText: Sendable, Equatable {
     public init(text: String, style: Style, origin: CGPoint) { (self.text, self.style, self.origin) = (text, style, origin) }
 }
 
-private extension FontSubset {
+extension FontSubset {
     func withC<T>(whole: Bool, _ body: (UnsafePointer<cq_new_font>) -> T) -> T {
         data.withUnsafeBytes { data in postScriptName.withCString { name in
             unicodes.withUnsafeBufferPointer { unicodes in glyphs.withUnsafeBufferPointer { glyphs in widths.withUnsafeBufferPointer { widths in

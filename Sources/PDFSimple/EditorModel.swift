@@ -12,6 +12,8 @@ import PDFEngine
 enum TextEntry {
     case replace(EditorModel.Selection, with: String)
     case add(NewText, page: Int)
+    /// `file`: documento al que pertenece el campo.
+    case fill(FormField, with: String, file: UUID?)
 }
 
 /// Vista de la página, para colocar lo nuevo donde el usuario está mirando.
@@ -146,6 +148,11 @@ enum TextEntry {
         let text: String
     }
     var noteRequest: NoteRequest?
+    /// Campos de formulario rellenados que aún no están en el documento.
+    private(set) var pendingFills = 0
+    @ObservationIgnored private var fillTask: Task<Void, Never>?
+    /// Ya se ha avisado de que este formulario tiene cálculos.
+    @ObservationIgnored private var hasExplainedCalculations = false
     var isCreatingSignature = false
     private(set) var hasSignature: Bool
     @ObservationIgnored private let signatures: SignatureStore
@@ -192,7 +199,7 @@ enum TextEntry {
 
     var pages: [Int] { revision?.pages ?? [] }
     var pageCount: Int { pages.count }
-    var hasUnsavedChanges: Bool { revision.map { $0.id != savedID } ?? false }
+    var hasUnsavedChanges: Bool { revision.map { $0.id != savedID || pendingFills > 0 } ?? false }
     var canDeletePage: Bool { canDeletePages(at: currentPage) }
     var canRotatePage: Bool { document != nil && !isEditing }
     var canDeleteSelection: Bool { selection?.element.isEditable == true && !isEditing && !isEditingText }
@@ -268,6 +275,7 @@ enum TextEntry {
             selectedPages = Set(opened.pages.prefix(1))
             openNotice = Self.notice(for: engine)
             hasExplainedPictures = false
+            hasExplainedCalculations = false
             tool = .none
             hasChosenStyle = false
             newTextStyle = NewText.Style()
@@ -463,7 +471,8 @@ enum TextEntry {
     }
 
     /// Igual, con varias páginas cambiadas. Si el resultado tiene páginas nuevas, van en la posición `place`.
-    private func edit(pages changed: [Int], insertingAt place: Int = 0, failure: String, reason: String? = nil,
+    /// `staying`: sin cambiar de página.
+    private func edit(pages changed: [Int], insertingAt place: Int = 0, staying: Bool = false, failure: String, reason: String? = nil,
                       _ change: (PDFEngine) async throws -> (PDFEngine, String?)) async {
         guard let revision else { return }
         isEditing = true
@@ -477,11 +486,11 @@ enum TextEntry {
             var list = revision.pages
             list.insert(contentsOf: added, at: place)
             // De varias páginas cambiadas, se sigue viendo la actual si es una de ellas.
-            let visible = added.first ?? (changed.contains(pages[currentPage]) ? pages[currentPage] : changed.first)
+            let visible = added.first ?? (staying || changed.contains(pages[currentPage]) ? pages[currentPage] : changed.first)
             guard let visible, let position = list.firstIndex(of: visible) else { return }
             commit(newRevision(OpenDocument(revision.document, engine: engine, changedPages: affected), list), at: position)
             // Las añadidas no: la lista tarda en tener sus filas y no las mostraría seleccionadas.
-            if changed.count > 1 { selectedPages = Set(changed) }
+            if changed.count > 1, !staying { selectedPages = Set(changed) }
             if let note { showHint(note) }
         } catch {
             guard self.revision?.id == revision.id else { return }
@@ -683,14 +692,59 @@ enum TextEntry {
     func finishTextEditing(cancel: Bool = false) async {
         isEditingText = false
         isAddingText = false
-        guard let session = textEditor else { return }
+        guard let session = textEditor else { await fillTask?.value; return }
         textEditor = nil
         let entry = session.end()
         guard !cancel else { return }
         switch entry {
         case .replace(let selection, let text): await replaceText(selection, with: text)
         case .add(let text, let page): await addText(text, page: page)
+        case .fill(let field, let text, let file): write(text, in: field, file: file)
         }
+        await fillTask?.value
+    }
+
+    // MARK: Formularios
+
+    /// Cierra el campo abierto y aplica lo escrito sin esperar, para seguir enseguida en otro.
+    func finishField() {
+        guard let session = textEditor else { return }
+        textEditor = nil
+        isEditingText = false
+        isAddingText = false
+        if case .fill(let field, let text, let file) = session.end() { write(text, in: field, file: file) }
+    }
+
+    private func write(_ text: String, in field: FormField, file: UUID?) {
+        guard text != field.shownText else { return }
+        fill(field, file: file) { field in [field.options.first { $0.label == text }?.value ?? text] }
+    }
+
+    /// Cambia un campo. Los cambios seguidos se aplican en orden; `values` recibe el campo como está al llegar su turno.
+    func fill(_ field: FormField, file: UUID? = nil, _ values: @escaping (FormField) -> [String]) {
+        guard let file = file ?? document?.fileID else { return }
+        let previous = fillTask
+        pendingFills += 1
+        fillTask = Task {
+            await previous?.value
+            await apply(field, file: file, values)
+            pendingFills -= 1
+        }
+    }
+
+    private func apply(_ field: FormField, file: UUID, _ values: (FormField) -> [String]) async {
+        while isEditing { try? await Task.sleep(for: .milliseconds(20)) }
+        guard let document, document.fileID == file, pages.contains(field.page) else { return }
+        let found = try? await document.engine.current(field), fonts = fonts, before = revision?.id
+        guard revision?.id == before, document === self.document, !isEditing else { return await apply(field, file: file, values) }
+        await edit(pages: found?.pages ?? [field.page], staying: true, failure: "No se ha podido rellenar el campo",
+                   reason: "Este campo no se puede rellenar con seguridad. El documento no ha cambiado.") { engine in
+            guard let field = found?.field else { throw PDFError.edit("El campo ya no está.") }
+            return (try await engine.filling(field, with: values(field), fonts: fonts), nil)
+        }
+        guard revision?.id != before, !hasExplainedCalculations, await document.engine.calculatesFields, self.document?.fileID == file else { return }
+        hasExplainedCalculations = true
+        showHint("Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales.")
     }
 
     // MARK: Páginas

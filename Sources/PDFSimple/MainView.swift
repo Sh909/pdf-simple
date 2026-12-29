@@ -454,7 +454,7 @@ extension EditorModel {
 
     /// Mientras un panel está abierto la página no se redibuja: se le da tiempo a mostrar el texto nuevo.
     private func finishTextEditingBeforePanel() async {
-        guard isEditingText else { return }
+        guard isEditingText || pendingFills > 0 else { return }
         await finishTextEditing()
         try? await Task.sleep(for: .milliseconds(300))
     }

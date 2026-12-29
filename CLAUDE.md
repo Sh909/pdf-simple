@@ -41,7 +41,7 @@ scripts/fetch-pdfium.sh   # descarga PDFium y comprueba su SHA-256
 scripts/build-qpdf.sh     # compila qpdf desde el código fuente (necesita cmake)
 swift build
 swift test
-scripts/test-parallel.sh  # los mismos tests en 5 procesos, más rápido
+scripts/test-parallel.sh  # los mismos tests en 5 procesos, más rápido (PDF_SAMPLES y PDF_FORMS: carpetas con PDF y formularios reales)
 swift scripts/make-icon.swift  # vuelve a dibujar Resources/AppIcon.icns
 scripts/make-app.sh       # genera build/PDF Simple.app
 ```
@@ -66,6 +66,8 @@ scripts/make-app.sh       # genera build/PDF Simple.app
 - Un fragmento sin texto puede ser un símbolo que PDFium no sabe leer: consérvalo, no lo des por vacío.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
 - Las marcas y notas son anotaciones (`annotations.cpp`), con su propio dibujo y sin autor. PDFium y qpdf las numeran por su puesto en `/Annots`; esa lista puede estar compartida entre páginas.
+- Los campos de formulario (`forms.cpp`) se cambian por nombre: uno puede tener recuadros en varias páginas. Al rellenar, dibuja siempre su aspecto y quita `/XFA`, `/RV` e `/I`.
+- PDFium solo dibuja los formularios con `FPDF_FFLDraw`, no con `FPDF_ANNOT`.
 - Las anotaciones no sirven para tapar ni sustituir contenido.
 - Las páginas de otro PDF se añaden siempre al final del archivo interno (`cq_append_pages`); dónde se ven lo decide la lista de páginas.
 - Con páginas de otro PDF, los nombres de destinos, capas, campos y etiquetas son de su documento: hay que traducirlos (`appendPages`).

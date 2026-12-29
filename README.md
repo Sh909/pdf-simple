@@ -14,6 +14,7 @@
 - **Páginas:** reordenar, girar y borrar, una o varias a la vez.
 - **Archivos:** unir varios PDF, extraer páginas y dividir un PDF en varios.
 - **Anotar:** resaltar, subrayar y tachar texto, y poner notas que otros programas también leen.
+- **Rellenar formularios:** escribir en los campos, marcar casillas y elegir opciones.
 - **Firmar** con tu firma manuscrita, dibujada o sacada de una foto.
 - **Buscar** texto en todo el documento, sin distinguir mayúsculas ni acentos.
 - **Deshacer y rehacer** todos los cambios, y uso con teclado.
@@ -55,7 +56,7 @@ El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple
 - Los subrayados y fondos no se mueven con el texto.
 - La firma es una imagen: no es una firma digital con certificado.
 - Las marcas no se mueven con el texto si después lo editas o lo mueves.
-- No rellena formularios.
+- En los formularios, no recalcula los campos con fórmulas (avisa) ni crea campos nuevos.
 
 ## Cómo funciona
 

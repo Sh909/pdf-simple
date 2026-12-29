@@ -37,6 +37,8 @@ public struct RenderedPage: @unchecked Sendable {
     /// Se ha abierto con contraseña.
     public nonisolated var isProtected: Bool { password != nil }
     var document: FPDF_DOCUMENT? { handle.document }
+    /// Campos del formulario; se leen la primera vez que hacen falta.
+    var knownForm: Form?
 
     /// Límite por imagen (unos 160 MB) para que un zoom alto no agote la memoria.
     static let maxPixels: CGFloat = 40_000_000
@@ -62,6 +64,7 @@ public struct RenderedPage: @unchecked Sendable {
             else { return CGSize(width: 612, height: 792) }
             return CGSize(width: CGFloat(size.width), height: CGFloat(size.height))
         }
+        handle.openForm()
         self.handle = handle
         self.password = password
         // Bit 4 de los permisos: modificar el contenido.
@@ -178,6 +181,12 @@ public struct RenderedPage: @unchecked Sendable {
         defer { FPDFBitmap_Destroy(bitmap) }
         FPDFBitmap_FillRect(bitmap, 0, 0, Int32(width), Int32(height), 0xFFFF_FFFF)
         FPDF_RenderPageBitmap(bitmap, page, 0, 0, Int32(width), Int32(height), 0, Int32(FPDF_ANNOT))
+        // Los campos de formulario los dibuja aparte otro módulo de PDFium.
+        if let form = handle.form {
+            FORM_OnAfterLoadPage(page, form)
+            FPDF_FFLDraw(form, bitmap, page, 0, 0, Int32(width), Int32(height), 0, Int32(FPDF_ANNOT))
+            FORM_OnBeforeClosePage(page, form)
+        }
         guard let image = context.makeImage() else { throw PDFError.page(index) }
         return RenderedPage(image: image)
     }
@@ -188,14 +197,30 @@ public struct RenderedPage: @unchecked Sendable {
 private final class Handle: @unchecked Sendable {
     let storage: DocumentStorage
     var document: FPDF_DOCUMENT?
+    /// Solo si el documento tiene formulario. PDFium sigue leyendo `info` mientras está abierto.
+    private(set) var form: FPDF_FORMHANDLE?
+    private var info: UnsafeMutablePointer<FPDF_FORMFILLINFO>?
+
+    /// Sin funciones de respuesta: el formulario se dibuja, pero PDFium no lo rellena.
+    @PDFActor func openForm() {
+        guard form == nil, FPDF_GetFormType(document) != FORMTYPE_NONE else { return }
+        let info = UnsafeMutablePointer<FPDF_FORMFILLINFO>.allocate(capacity: 1)
+        info.initialize(to: FPDF_FORMFILLINFO())
+        info.pointee.version = 1
+        self.info = info
+        form = FPDFDOC_InitFormFillEnvironment(document, info)
+        FPDF_SetFormFieldHighlightAlpha(form, 0)
+    }
 
     init(_ storage: DocumentStorage) { self.storage = storage }
 
     deinit {
-        nonisolated(unsafe) let document = document
+        nonisolated(unsafe) let document = document, form = form, info = info
         let storage = storage
         Task { @PDFActor in
+            if let form { FPDFDOC_ExitFormFillEnvironment(form) }
             if let document { FPDF_CloseDocument(document) }
+            info?.deallocate()
             withExtendedLifetime(storage) {}
         }
     }

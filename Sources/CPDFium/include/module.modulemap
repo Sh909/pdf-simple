@@ -2,6 +2,7 @@ module CPDFium {
   header "fpdfview.h"
   header "fpdf_annot.h"
   header "fpdf_edit.h"
+  header "fpdf_formfill.h"
   header "fpdf_save.h"
   header "fpdf_signature.h"
   header "fpdf_text.h"

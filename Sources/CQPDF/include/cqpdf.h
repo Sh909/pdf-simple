@@ -85,6 +85,14 @@ int cq_set_annotation_text(const uint8_t *pdf, size_t size, const char *password
 /// Borra una anotación con sus respuestas y su ventana de texto. No queda nada de ellas en el resultado.
 int cq_delete_annotation(const uint8_t *pdf, size_t size, const char *password, int page, int index, int expected,
                          uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Campos de los formularios de todo el documento, en JSON.
+int cq_list_fields(const uint8_t *pdf, size_t size, const char *password, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Línea ya colocada dentro de un campo, con el origen en su esquina inferior izquierda. `fill`: fondo de opción elegida (x, y, ancho, alto).
+typedef struct { int page, annotation; double size, x, y; const uint32_t *text; size_t length; double fill[4]; } cq_line;
+/// Cambia el valor de un campo y de todos los recuadros que lo muestran. `annotation`: uno de ellos, por su posición en la página.
+/// En casillas y opciones, `values` es el estado que se activa (ninguno: desactivar); `lines` y `font` son para los demás campos.
+int cq_fill_field(const uint8_t *pdf, size_t size, const char *password, int page, int annotation, const char *name, const char *const *values, size_t count,
+                  const cq_line *lines, size_t lineCount, const cq_new_font *font, uint8_t **out, size_t *outSize, char *err, size_t errSize);
 void cq_free(uint8_t *p);
 #ifdef __cplusplus
 }

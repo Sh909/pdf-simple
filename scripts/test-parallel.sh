@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compila una vez y ejecuta todos los tests repartidos en 5 procesos (swift test no admite varios a la vez).
-# PDF_SAMPLES=/carpeta mide además la velocidad con los PDF de esa carpeta.
+# PDF_SAMPLES=/carpeta mide además la velocidad con los PDF de esa carpeta; PDF_FORMS=/carpeta, rellena formularios reales.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LOGS="$(mktemp -d)"; trap 'rm -rf "$LOGS"' EXIT

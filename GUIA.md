@@ -278,10 +278,26 @@ Límites:
 - Las marcas no siguen al texto si después se edita, se mueve o se borra.
 - Las notas no se pueden mover: hay que quitarlas y ponerlas de nuevo.
 
+### Fase 14. Rellenar formularios
+- [x] Escribir en campos de una línea, de varias y de una letra por casilla; marcar casillas y opciones; elegir en desplegables y listas.
+- [x] Tab y ⇧Tab pasan de un campo a otro sin perder pulsaciones.
+- [x] Un campo repetido cambia en todos los sitios donde aparece.
+- [x] El valor anterior no queda en la copia.
+
+**Resultado (28-12-2026): superada.** Se rellenaron 79 campos de tres formularios reales del IRS (W-9, 1040 y W-4 en español, 328 campos en total): PDFKit leyó en las copias los mismos valores. Cada cambio tardó 0,1 s como máximo, y 3,2 s con todos los tests a la vez. En la app se rellenó y guardó el W-9 de verdad.
+
+Decisiones:
+- PDFium solo dibuja los formularios con su módulo propio (`FPDF_FFLDraw`). Antes de esta fase, los ya rellenados se veían vacíos.
+- El texto se dibuja con una fuente incrustada (Liberation), para que se vea igual en cualquier programa.
+- Se quita la copia XFA de los datos: Acrobat la mostraría en lugar de los valores nuevos.
+
+Límites:
+- No se ejecuta el JavaScript del documento: ni cálculos ni validaciones. La app avisa si hay cálculos.
+- No se rellenan los formularios que solo existen en XFA, ni los campos de contraseña o de firma digital.
+
 ### Siguientes fases
 Funciones habituales en los editores más conocidos (Acrobat, PDF Expert, Vista Previa, Stirling PDF) que encajan con las reglas del proyecto, por orden propuesto:
 
-- **14. Rellenar formularios.**
 - **15. Comprimir y proteger** la copia con contraseña.
 - **16. OCR local** para los escaneados, con Vision.
 

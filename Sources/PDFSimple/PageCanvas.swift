@@ -75,7 +75,8 @@ final class PageScrollView: NSScrollView, PageArea {
         }
         if edited { renderedScale = 0 }
         if changed || edited {
-            if pageView.editor != nil { Task { await model.finishTextEditing() } }
+            // Al rellenar un formulario, la página cambia mientras ya se escribe en el campo siguiente.
+            if pageView.editor != nil || pageView.fieldEditor != nil && (changed || resized) { Task { await model.finishTextEditing() } }
             loadElements(document, page)
         }
         if changed || resized {
@@ -83,6 +84,7 @@ final class PageScrollView: NSScrollView, PageArea {
             renderedScale = 0
             // La miniatura sirve de vista previa mientras se dibuja la página.
             pageView.cancelMark()
+            pageView.fields = []
             pageView.content = document.cachedThumbnail(page).map { .image($0) } ?? .loading
             pageView.setFrameSize(document.pageSizes[page])
         }
@@ -136,6 +138,7 @@ final class PageScrollView: NSScrollView, PageArea {
             // Al pasar páginas deprisa no se analizan las que solo se cruzan.
             try? await Task.sleep(for: .milliseconds(60))
             guard !Task.isCancelled, let found = try? await document.elements(page), !Task.isCancelled else { return }
+            self?.pageView.fields = found.fields
             self?.pageView.elements = found
             if found.isPicture { self?.model.explainPicture() }
         }
@@ -197,7 +200,7 @@ final class PageScrollView: NSScrollView, PageArea {
 }
 
 /// Dibuja la página en puntos PDF, con el origen arriba a la izquierda, y permite seleccionar sus elementos.
-final class PageView: NSView {
+final class PageView: NSView, NSViewToolTipOwner {
     enum Content { case loading, image(CGImage), failed }
 
     var content = Content.loading { didSet { if case .loading = content { isSharp = false }; if drag?.isApplying == true { drag = nil }; if marking?.isApplying == true { marking = nil }; needsDisplay = true } }
@@ -255,6 +258,7 @@ final class PageView: NSView {
             ])
             text.draw(at: NSPoint(x: (bounds.width - text.size().width) / 2, y: bounds.midY))
         }
+        drawFields()
         drawMatches()
         drawMarking()
         if let drag, drag.hasMoved { draw(drag); return }
@@ -363,6 +367,11 @@ final class PageView: NSView {
     override func mouseMoved(with event: NSEvent) {
         if tool != .none { (tool == .note ? NSCursor.crosshair : .iBeam).set(); return }
         let point = convert(event.locationInWindow, from: nil)
+        if let field = field(at: point) {
+            hovered = nil
+            (field.kind == .text ? NSCursor.iBeam : .pointingHand).set()
+            return
+        }
         hovered = elements?.element(at: point)
         if let selected, selected.isResizable, !model.isEditingText, let corner = corner(of: selected.bounds, at: point) { corner.cursor.set() }
         else if let selected, selected.isMovable, !model.isEditingText, hovered == selected { NSCursor.openHand.set() }
@@ -373,12 +382,18 @@ final class PageView: NSView {
     private func updateHover() {
         guard let window, window.isKeyWindow, tool == .none else { return }
         let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        if visibleRect.contains(point) { hovered = elements?.element(at: point) }
+        if visibleRect.contains(point) { hovered = field(at: point) != nil ? nil : elements?.element(at: point) }
     }
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         window?.makeFirstResponder(self)
+        focusedField = nil
+        if fieldEditor != nil {
+            model.finishField()
+            if let field = field(at: point) { activate(field) }
+            return
+        }
         if model.isEditingText {
             Task { await model.finishTextEditing() }
             return
@@ -391,6 +406,11 @@ final class PageView: NSView {
             if marking?.isApplying != false { cancelMark(); marking = Marking(start: point, end: point) }
             return
         case .none: break
+        }
+        if let field = field(at: point) {
+            model.select(nil)
+            activate(field)
+            return
         }
         let element = target(at: point, clicks: event.clickCount)
         if !model.isEditing, drag == nil {
@@ -494,16 +514,23 @@ final class PageView: NSView {
         Task { await model.moveImage(selection, to: box.insetBy(dx: dx, dy: dy)) }
     }
 
-    /// Tab recorre los elementos de arriba abajo; al pasar del último, el foco sale de la página.
+    /// Tab recorre los campos del formulario y luego los elementos de arriba abajo; al pasar del último, el foco sale de la página.
     private func selectNext(_ step: Int) {
-        let items = spoken.map(\.element), current = selected.flatMap(items.firstIndex)
-        let next = current.map { $0 + step } ?? (step > 0 ? 0 : items.count - 1)
-        guard items.indices.contains(next) else {
+        let items = spoken.map(\.element), open = fields.filter { !$0.isReadOnly }, count = open.count + items.count
+        let current = focusedField.flatMap { field in open.firstIndex { $0.isSame(as: field) } } ?? selected.flatMap(items.firstIndex).map { $0 + open.count }
+        let next = current.map { $0 + step } ?? (step > 0 ? 0 : count - 1)
+        focusedField = nil
+        if open.indices.contains(next) {
+            model.select(nil)
+            focus(open[next])
+            return
+        }
+        guard (0..<count).contains(next) else {
             model.select(nil)
             if step > 0 { window?.selectKeyView(following: self) } else { window?.selectKeyView(preceding: self) }
             return
         }
-        selectFromKeyboard(items[next])
+        selectFromKeyboard(items[next - open.count])
     }
 
     private func updateAccessibility() {
@@ -512,7 +539,7 @@ final class PageView: NSView {
         NSAccessibility.post(element: self, notification: .layoutChanged)
     }
 
-    override func accessibilityChildren() -> [Any]? { spoken + (editor.map { [$0] } ?? []) }
+    override func accessibilityChildren() -> [Any]? { fields.map { FieldAccessibility($0, in: self) } + spoken + (editor.map { [$0] } ?? []) + (fieldEditor.map { [$0] } ?? []) }
 
     private var magnification: CGFloat { enclosingScrollView?.magnification ?? 1 }
 
@@ -553,6 +580,120 @@ final class PageView: NSView {
         NSColor.controlAccentColor.setStroke()
         path.stroke()
         if drag.element.isResizable { drawHandles(drag.target) }
+    }
+
+    // MARK: Formularios
+
+    /// Se conservan mientras se vuelve a leer la página, para poder seguir rellenando.
+    var fields: [FormField] = [] {
+        didSet {
+            guard fields != oldValue else { return }
+            needsDisplay = true
+            removeAllToolTips()
+            for field in fields where !field.label.isEmpty { addToolTip(field.bounds, owner: self, userData: nil) }
+        }
+    }
+    /// Campo elegido con el teclado.
+    private var focusedField: FormField? { didSet { if focusedField != oldValue { needsDisplay = true } } }
+    private(set) var fieldEditor: FieldEditor?
+
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
+        fields.first { $0.bounds.contains(point) }?.label ?? ""
+    }
+
+    /// Lo seleccionado manda: una firma recién puesta encima de un campo se tiene que poder mover.
+    private func field(at point: CGPoint) -> FormField? {
+        if let selected, selected.bounds.insetBy(dx: -6, dy: -6).contains(point) { return nil }
+        return fields.first { !$0.isReadOnly && $0.bounds.contains(point) }
+    }
+
+    private func drawFields() {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        context.setBlendMode(.multiply)
+        context.setFillColor(CGColor(srgbRed: 0.86, green: 0.92, blue: 1, alpha: 1))
+        for field in fields where !field.isReadOnly { context.fill(field.bounds) }
+        context.restoreGState()
+        guard let focusedField else { return }
+        let path = NSBezierPath(rect: focusedField.bounds.insetBy(dx: -1.5, dy: -1.5))
+        path.lineWidth = 2 / magnification
+        NSColor.controlAccentColor.setStroke()
+        path.stroke()
+    }
+
+    /// Con el teclado, los de texto se abren al llegar; los demás esperan a la barra espaciadora.
+    private func focus(_ field: FormField) {
+        scrollToVisible(field.bounds.insetBy(dx: -20, dy: -20))
+        if field.isWritable { openEditor(field) } else {
+            window?.makeFirstResponder(self)
+            focusedField = field
+        }
+    }
+
+    func activate(_ field: FormField) {
+        guard !field.isReadOnly else { return }
+        switch field.kind {
+        case .text: openEditor(field)
+        case .check: model.fill(field) { $0.isOn ? [] : [$0.state] }
+        case .radio: model.fill(field) { [$0.state] }
+        case .choice, .list: showOptions(field)
+        }
+    }
+
+    /// Desde VoiceOver.
+    func press(_ field: FormField) {
+        if fieldEditor != nil { model.finishField() }
+        guard tool == .none, !model.isEditingText else { return }
+        activate(field)
+    }
+
+    private func showOptions(_ field: FormField) {
+        let menu = NSMenu(), model = model
+        menu.autoenablesItems = false
+        func add(_ title: String, isOn: Bool = false, _ run: @escaping @MainActor () -> Void) {
+            let item = ActionItem(title: title, run: run)
+            item.state = isOn ? .on : .off
+            menu.addItem(item)
+        }
+        for option in field.options {
+            add(option.label, isOn: field.values.contains(option.value)) {
+                model.fill(field) { field in
+                    guard field.allowsMultiple else { return [option.value] }
+                    // En el orden de la lista.
+                    return field.options.map(\.value).filter { ($0 == option.value) != field.values.contains($0) }
+                }
+            }
+        }
+        menu.addItem(.separator())
+        if field.isEditable { add("Escribir otro valor…") { [weak self] in self?.openEditor(field) } }
+        add("Quitar selección") { model.fill(field) { _ in [] } }
+        menu.items.last?.isEnabled = !field.values.isEmpty
+        menu.popUp(positioning: nil, at: NSPoint(x: field.bounds.minX, y: field.bounds.maxY + 2), in: self)
+    }
+
+    private func openEditor(_ field: FormField) {
+        if drag?.isApplying != true { drag = nil }
+        guard editor == nil, fieldEditor == nil else { return }
+        let editor = FieldEditor(field, file: model.document?.fileID, in: bounds) { [weak self] ending in
+            guard let self else { return }
+            switch ending {
+            case .cancel: Task { [model] in await model.finishTextEditing(cancel: true) }
+            case .done: model.finishField()
+            case .next(let step):
+                model.finishField()
+                focusedField = field
+                selectNext(step)
+            }
+        }
+        editor.onEnd = { [weak self] in
+            self?.fieldEditor = nil
+            self?.window?.makeFirstResponder(self)
+        }
+        fieldEditor = editor
+        addSubview(editor)
+        window?.makeFirstResponder(editor)
+        model.beginTextEditing(editor)
+        scrollToVisible(editor.frame.insetBy(dx: -20, dy: -20))
     }
 
     // MARK: Edición de texto
@@ -599,6 +740,11 @@ final class PageView: NSView {
             return
         }
         let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+        if let focusedField, event.keyCode == 49 || event.keyCode == 36 {
+            activate(fields.first { $0.isSame(as: focusedField) } ?? focusedField)
+            return
+        }
+        if focusedField != nil, event.keyCode == 53 { focusedField = nil; return }
         let movable = selected.flatMap { $0.isMovable ? $0 : nil }
         switch event.specialKey {
         case .tab?: selectNext(1)
@@ -614,6 +760,18 @@ final class PageView: NSView {
             else if event.keyCode == 53 { if let drag { if !drag.isApplying { nudgeTask?.cancel(); self.drag = nil } } else { model.select(nil) } } else { super.keyDown(with: event) }
         }
     }
+}
+
+/// Opción de menú que ejecuta una función.
+private final class ActionItem: NSMenuItem {
+    private let run: @MainActor () -> Void
+    init(title: String, run: @escaping @MainActor () -> Void) {
+        self.run = run
+        super.init(title: title, action: #selector(choose), keyEquivalent: "")
+        target = self
+    }
+    @available(*, unavailable) required init(coder: NSCoder) { fatalError() }
+    @MainActor @objc private func choose() { run() }
 }
 
 /// Centra la página cuando es más pequeña que la ventana.

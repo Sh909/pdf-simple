@@ -75,3 +75,48 @@ final class ElementAccessibility: NSAccessibilityElement {
         }
     }
 }
+
+/// Campo de formulario, tal como lo anuncia VoiceOver.
+final class FieldAccessibility: NSAccessibilityElement {
+    private let field: FormField
+    private weak var view: PageView?
+
+    init(_ field: FormField, in view: PageView) {
+        self.field = field
+        self.view = view
+        super.init()
+    }
+
+    override func accessibilityParent() -> Any? { view }
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityIdentifier() -> String { field.id }
+    override func accessibilityRole() -> NSAccessibility.Role? {
+        switch field.kind {
+        case .text: field.isMultiline ? .textArea : .textField
+        case .check: .checkBox
+        case .radio: .radioButton
+        case .choice, .list: .popUpButton
+        }
+    }
+    override func accessibilityLabel() -> String? { field.label.isEmpty ? field.name : field.label }
+    override func accessibilityValue() -> Any? {
+        switch field.kind {
+        case .check, .radio: field.isOn ? 1 : 0
+        case .text, .choice, .list: field.shownText
+        }
+    }
+    override func accessibilityHelp() -> String? {
+        field.isReadOnly ? "Solo lectura" : field.isRequired ? "Obligatorio" : nil
+    }
+    override func isAccessibilityEnabled() -> Bool { !field.isReadOnly }
+    override func accessibilityFrame() -> NSRect {
+        guard let view, let window = view.window else { return .zero }
+        return window.convertToScreen(view.convert(field.bounds, to: nil))
+    }
+    override func accessibilityPerformPress() -> Bool {
+        guard let view, !field.isReadOnly else { return false }
+        // El menú de opciones espera a que el usuario elija: no puede retener a VoiceOver.
+        Task { @MainActor [field] in view.press(field) }
+        return true
+    }
+}

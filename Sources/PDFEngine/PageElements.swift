@@ -56,6 +56,9 @@ public struct PageElements: Sendable {
 
     /// Anotaciones de cualquier tipo que tiene la página, también enlaces y campos.
     let annotationCount: Int
+    /// Campos de formulario, en el orden del documento.
+    public var fields: [FormField] = []
+    public func field(at point: CGPoint) -> FormField? { fields.first { !$0.isReadOnly && $0.bounds.contains(point) } }
 
     /// La línea que contiene ahora el primer texto de otra: moverla o cambiar su color no altera los números.
     public func line(like old: PageElement) -> PageElement? {
@@ -196,7 +199,7 @@ extension PDFEngine {
         async let seen = scan(page: page)
         let counts = try? await Task.detached(priority: .userInitiated) { [self] in try instructionCounts(page: page) }.value
         let (fragments, images, groups, _) = try await seen
-        let notes = try await annotations(page: page)
+        let notes = try await annotations(page: page), fields = try await form().fields.filter { $0.page == page }
         try Task.checkCancellation()
         // Si PDFium y qpdf no ven lo mismo, no se sabe qué instrucción tocar.
         let editable = counts.map { $0.texts == fragments.count && $0.images == images.count } ?? false
@@ -225,7 +228,7 @@ extension PDFEngine {
                 item.bounds = $0.bounds.intersection(frame)
                 return item
             },
-            textCount: fragments.count, imageCount: images.count, isPicture: isPicture, isEditable: editable, annotationCount: notes.count)
+            textCount: fragments.count, imageCount: images.count, isPicture: isPicture, isEditable: editable, annotationCount: notes.count, fields: fields)
     }
 
     /// Cuántas instrucciones de texto e imagen encuentra qpdf en la página.
