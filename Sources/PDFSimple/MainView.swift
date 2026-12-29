@@ -100,7 +100,18 @@ struct MainView: View {
     }
 
     @ViewBuilder private var progress: some View {
-        if let split = model.splitProgress {
+        if let reading = model.recognition {
+            VStack(spacing: 12) {
+                if reading.total == 0 { ProgressView("Buscando páginas escaneadas…").frame(width: 220) } else {
+                    ProgressView("Leídas \(reading.done) de \(reading.total) páginas", value: Double(reading.done), total: Double(reading.total)).frame(width: 220)
+                }
+                if reading.total > 0, reading.done == 0 {
+                    Text("La primera vez puede tardar un minuto en empezar.").font(.callout).foregroundStyle(.secondary)
+                }
+                Button("Cancelar", role: .cancel) { model.cancelRecognition() }.keyboardShortcut(.cancelAction)
+            }
+            .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        } else if let split = model.splitProgress {
             VStack(spacing: 12) {
                 ProgressView("\(split.done) de \(split.total) archivos", value: Double(split.done), total: Double(split.total)).frame(width: 220)
                 Button("Cancelar", role: .cancel) { model.cancelSplit() }.keyboardShortcut(.cancelAction)
@@ -302,6 +313,13 @@ struct PageCommands: View {
         Button("Añadir PDF detrás…") { model.chooseFilesAndAdd(after: position) }.disabled(!model.canAdd || model.isAddingFiles)
         Button(several ? "Extraer \(count) páginas…" : "Extraer página…") { Task { await model.chooseFolderAndExtract(at: position) } }
             .disabled(count == 0 || model.isSaving || model.isEditing)
+        Divider()
+        // Desde las miniaturas la página puede no ser la que se ve: estas órdenes solo están en el menú de arriba.
+        if hasShortcuts {
+            Button(several ? "Reconocer texto en \(count) páginas" : "Reconocer texto en la página") { Task { await model.recognizeText() } }.disabled(!model.canAdd)
+            Button("Reconocer texto en todo el documento") { Task { await model.recognizeText(inWholeDocument: true) } }.disabled(!model.canAdd)
+        }
+        Button(several ? "Copiar el texto de \(count) páginas" : "Copiar el texto de la página") { Task { await model.copyText(at: position) } }.disabled(count == 0)
         Divider()
         Button(several ? "Borrar \(count) páginas" : "Borrar página") { model.deletePage(at: position) }.disabled(!model.canDeletePages(at: position))
     }

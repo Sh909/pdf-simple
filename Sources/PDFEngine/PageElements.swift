@@ -205,7 +205,7 @@ extension PDFEngine {
         let editable = counts.map { $0.texts == fragments.count && $0.images == images.count } ?? false
         let frame = CGRect(origin: .zero, size: pageSizes[page])
         // El texto invisible de una imagen no se ofrece para editar: el cambio no se vería. Se borra con la imagen.
-        let shown = LineGrouping.lines(fragments).filter { line in !line.allSatisfy { f in images.contains { f.isHidden(over: $0) } } }
+        let shown = LineGrouping.lines(fragments).filter { line in !line.allSatisfy { f in (images + groups).contains { f.isHidden(over: $0) } } }
         let visibleImages = images.map { $0.intersection(frame) }.filter { !$0.isNull }
         let covered = visibleImages.reduce(0) { $0 + $1.width * $1.height }
         let isPicture = covered >= 0.7 * frame.width * frame.height && groups.isEmpty

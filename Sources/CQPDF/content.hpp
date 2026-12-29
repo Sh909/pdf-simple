@@ -42,16 +42,21 @@ std::string fmt(double d) { return OH::newReal(d, 5).unparse(); }
 std::string times(std::string const &s, size_t n) { std::string r; while (n--) r += s; return r; }
 
 struct Content {
-    QPDF pdf; OH page, stream; std::string data;
+    std::unique_ptr<QPDF> own; QPDF &pdf; OH page, stream; std::string data;
     std::vector<Op> ops; std::vector<Show> shows; std::vector<Image> images;
     OH original; // recursos antes de cualquier cambio, quizá compartidos con otras páginas
 
-    Content(const uint8_t *p, size_t n, int index, const char *password = nullptr) {
+    Content(const uint8_t *p, size_t n, int index, const char *password = nullptr) : own(std::make_unique<QPDF>()), pdf(*own) {
         pdf.setSuppressWarnings(true);
         pdf.processMemoryFile("in", reinterpret_cast<const char *>(p), n, password);
         auto pages = QPDFPageDocumentHelper(pdf).getAllPages();
         if (index < 0 || size_t(index) >= pages.size()) throw std::runtime_error("página inexistente");
         page = pages[index].getObjectHandle();
+        read();
+    }
+    /// Una página de un documento ya abierto, para cambiar varias a la vez.
+    Content(QPDF &shared, OH page) : pdf(shared), page(page) { read(); }
+    void read() {
         Pl_Buffer b("contents"); page.pipePageContents(&b); data = b.getString();
         // Stream propio: el original puede estar compartido con otras páginas.
         stream = pdf.newStream(data);

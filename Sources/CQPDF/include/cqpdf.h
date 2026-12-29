@@ -97,6 +97,11 @@ int cq_fill_field(const uint8_t *pdf, size_t size, const char *password, int pag
 enum { cq_keep_protection = 0, cq_protect = 1, cq_unprotect = 2 };
 int cq_finish(const uint8_t *pdf, size_t size, const char *password, int reduceSize, double dpi, int quality, int protection, const char *newPassword, const char *ownerPassword,
               uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Palabra invisible encima de una imagen. `matrix`: del texto a la página, sin el tamaño; `stretch`: anchura en %.
+typedef struct { int page; double matrix[6], size, stretch; const uint16_t *codes; size_t length; } cq_word;
+/// Añade texto reconocido a varias páginas; las palabras van ordenadas por página. En `font`, `glyphs` son los códigos y todos se dibujan con `glyph`.
+int cq_add_hidden_text(const uint8_t *pdf, size_t size, const char *password, const cq_word *words, size_t count, const cq_new_font *font, uint16_t glyph,
+                       uint8_t **out, size_t *outSize, char *err, size_t errSize);
 void cq_free(uint8_t *p);
 #ifdef __cplusplus
 }

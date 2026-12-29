@@ -17,6 +17,7 @@
 - **Rellenar formularios:** escribir en los campos, marcar casillas y elegir opciones.
 - **Reducir** el tamaño de la copia y **protegerla** con contraseña (AES de 256 bits).
 - **Firmar** con tu firma manuscrita, dibujada o sacada de una foto.
+- **Reconocer el texto** de los escaneados (OCR) para buscarlo, copiarlo y resaltarlo, sin conexión.
 - **Buscar** texto en todo el documento, sin distinguir mayúsculas ni acentos.
 - **Deshacer y rehacer** todos los cambios, y uso con teclado.
 - PDF con contraseña, y avisos para los firmados y los escaneados.
@@ -52,7 +53,7 @@ El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple
 ## Límites conocidos
 
 - Se edita por líneas: el párrafo no se recoloca al alargar una.
-- El texto de una página escaneada es una imagen y no se puede editar (no hay OCR).
+- El texto de una página escaneada se puede reconocer y buscar, pero no editar: sigue siendo una imagen.
 - El contenido agrupado, como muchas fórmulas, se muestra pero no se edita.
 - Los subrayados y fondos no se mueven con el texto.
 - Al reducir, las imágenes en blanco y negro puro, JPEG 2000 o de paleta se quedan como están.

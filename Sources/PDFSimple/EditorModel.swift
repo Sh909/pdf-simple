@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Foundation
 import Observation
 import PDFEngine
@@ -174,6 +174,9 @@ enum TextEntry {
     /// Archivos escritos al dividir el PDF.
     private(set) var splitProgress: (done: Int, total: Int)?
     @ObservationIgnored private var splitTask: Task<URL, any Error>?
+    /// Páginas escaneadas leídas mientras se reconoce su texto. Total 0: aún se están buscando.
+    private(set) var recognition: (done: Int, total: Int)?
+    @ObservationIgnored private var recognitionTask: Task<PDFEngine.Recognition, any Error>?
     /// Se está eligiendo cómo dividirlo.
     var isChoosingSplit = false
     var savedCopy: URL?
@@ -233,6 +236,7 @@ enum TextEntry {
 
     func open(_ url: URL, adding others: [URL] = []) async {
         openID += 1
+        cancelRecognition()
         let id = openID
         isLoading = true
         filesToAdd = others
@@ -313,7 +317,7 @@ enum TextEntry {
     func explainPicture(asked: Bool = false) {
         guard asked || !hasExplainedPictures else { return }
         hasExplainedPictures = true
-        showHint("Esta página es una imagen, quizá escaneada: su texto no se puede editar.")
+        showHint("Esta página es una imagen, quizá escaneada: su texto no se puede editar. Para buscar en él, usa Página › Reconocer texto.")
     }
 
     private static func message(for error: Error, name: String) -> String {
@@ -327,6 +331,7 @@ enum TextEntry {
     /// Cierra el documento y descarta sus cambios.
     func close() {
         openID += 1
+        cancelRecognition()
         cancelPassword(passwordRequest)
         filesToAdd = []
         revision = nil
@@ -496,6 +501,7 @@ enum TextEntry {
             // Las añadidas no: la lista tarda en tener sus filas y no las mostraría seleccionadas.
             if changed.count > 1, !staying { selectedPages = Set(changed) }
             if let note { showHint(note) }
+        } catch is CancellationError {
         } catch {
             guard self.revision?.id == revision.id else { return }
             errorTitle = failure
@@ -706,6 +712,54 @@ enum TextEntry {
         case .fill(let field, let text, let file): write(text, in: field, file: file)
         }
         await fillTask?.value
+    }
+
+    // MARK: Reconocer texto
+
+    /// Lee las páginas escaneadas elegidas, o todas, y les añade su texto invisible. Se deshace de una vez.
+    func recognizeText(inWholeDocument: Bool = false) async {
+        await finishTextEditing()
+        guard canAdd, recognition == nil else { return }
+        let chosen = inWholeDocument ? pages : targets(at: currentPage).map { pages[$0] }, fonts = fonts
+        guard !chosen.isEmpty else { return }
+        tool = .none
+        recognition = (0, 0)
+        defer { recognition = nil; recognitionTask = nil }
+        await edit(pages: chosen, staying: true, failure: "No se ha podido reconocer el texto",
+                   reason: "Este PDF no permite añadir el texto reconocido con seguridad. El documento no ha cambiado.") { engine in
+            let task = Task {
+                try await engine.recognizingText(pages: chosen, fonts: fonts) { done, total in
+                    await MainActor.run { [weak self] in if self?.recognition != nil { self?.recognition = (done, total) } }
+                }
+            }
+            recognitionTask = task
+            let result = try await task.value
+            if result.read == 0 { showHint(chosen.count == 1 ? "Esta página no es un escaneado o ya tiene su texto." : "No hay páginas escaneadas sin su texto.") }
+            else if result.found.isEmpty { showHint("No se ha encontrado texto que reconocer.") }
+            let count = result.found.count
+            return (result.engine, "Texto reconocido en \(count) \(count == 1 ? "página" : "páginas"). Ya se puede buscar y copiar.")
+        }
+    }
+
+    func cancelRecognition() { recognitionTask?.cancel() }
+
+    /// Texto de las páginas elegidas, en orden de lectura.
+    func textOfPages(at position: Int) async -> String {
+        guard let document else { return "" }
+        var parts: [String] = []
+        for page in targets(at: position).map({ pages[$0] }) {
+            if let text = try? await document.engine.plainText(page: page), !text.isEmpty { parts.append(text) }
+        }
+        return parts.joined(separator: "\n\n")
+    }
+
+    func copyText(at position: Int) async {
+        await finishTextEditing()
+        let text = await textOfPages(at: position)
+        guard !text.isEmpty else { showHint("Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto."); return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        showHint("Texto copiado.")
     }
 
     // MARK: Formularios

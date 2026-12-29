@@ -200,7 +200,7 @@ final class PageScrollView: NSScrollView, PageArea {
 }
 
 /// Dibuja la página en puntos PDF, con el origen arriba a la izquierda, y permite seleccionar sus elementos.
-final class PageView: NSView, NSViewToolTipOwner {
+final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     enum Content { case loading, image(CGImage), failed }
 
     var content = Content.loading { didSet { if case .loading = content { isSharp = false }; if drag?.isApplying == true { drag = nil }; if marking?.isApplying == true { marking = nil }; needsDisplay = true } }
@@ -725,6 +725,19 @@ final class PageView: NSView, NSViewToolTipOwner {
         window?.makeFirstResponder(editor)
         editor.placeCursor(at: point)
         model.beginTextEditing(editor, isNew: isNew)
+    }
+
+    /// ⌘C con una línea seleccionada.
+    @objc func copy(_ sender: Any?) {
+        guard case .text(let text)? = selected?.kind else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        guard item.action == #selector(copy(_:)) else { return true }
+        if case .text? = selected?.kind { return true }
+        return false
     }
 
     override func keyDown(with event: NSEvent) {

@@ -312,11 +312,23 @@ Límites:
 - No se reducen las imágenes de 1 bit, JPEG 2000, con paleta o en espacio Lab.
 - La reducción no se ve antes de guardar.
 
-### Siguientes fases
-Funciones habituales en los editores más conocidos (Acrobat, PDF Expert, Vista Previa, Stirling PDF) que encajan con las reglas del proyecto, por orden propuesto:
+### Fase 16. Reconocer texto (OCR)
+- [x] Leer las páginas escaneadas, elegidas o todas, sin conexión, con progreso y cancelación.
+- [x] Buscar, copiar y resaltar el texto reconocido, en su sitio aunque la hoja esté torcida, girada o de lado.
+- [x] La página se ve exactamente igual, y al borrar la imagen desaparece también su texto.
 
-- **16. OCR local** para los escaneados, con Vision.
+**Resultado (28-12-2026): superada.** Con 20 páginas de los cinco libros convertidas en escaneados simulados (200 ppp, torcidas 1° y con ruido) se leyó bien entre el 94 y el 99 % de las palabras de más de tres letras, sin cambiar un solo píxel. En la app, con el modelo ya preparado, cuatro páginas tardaron menos de 2 s. No se ha probado con papel escaneado de verdad.
 
+Decisiones:
+- Lee Vision, el motor de macOS: nada sale del Mac. La primera vez, macOS prepara su modelo y puede tardar un minuto.
+- El texto va invisible encima de la imagen, palabra a palabra, con una fuente mínima que sirve para cualquier alfabeto.
+- Se saltan las páginas que ya tienen su texto.
+
+Límites:
+- El texto reconocido no se puede corregir ni editar.
+- Las fórmulas no se leen bien. La letra manuscrita no se ha probado.
+
+### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.
 
 ## 7. PDF de prueba
