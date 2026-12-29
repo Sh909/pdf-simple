@@ -21,7 +21,7 @@ final class ElementAccessibility: UIAccessibilityElement {
             accessibilityLabel = annotation.name
             accessibilityValue = annotation.text.isEmpty ? nil : annotation.text
         }
-        accessibilityHint = element.kind == .group ? L("Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo.") : element.isEditable ? L("Toca dos veces para seleccionar. En Acciones está lo que se puede hacer.") : L("No se puede editar")
+        accessibilityHint = element.kind == .group ? L("Toca dos veces para recorrer sus partes.") : element.isEditable ? L("Toca dos veces para seleccionar. En Acciones está lo que se puede hacer.") : L("No se puede editar")
     }
 
     override var accessibilityTraits: UIAccessibilityTraits {
@@ -33,7 +33,12 @@ final class ElementAccessibility: UIAccessibilityElement {
         set {}
     }
 
-    override func accessibilityActivate() -> Bool { view?.selectFromAccessibility(element); return view != nil }
+    override func accessibilityActivate() -> Bool {
+        guard let view else { return false }
+        if element.kind == .group { view.openGroup(element) } else { view.selectFromAccessibility(element) }
+        return true
+    }
+    override func accessibilityPerformEscape() -> Bool { view?.accessibilityPerformEscape() ?? false }
 
     override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
         get {

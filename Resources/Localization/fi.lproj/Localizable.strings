@@ -125,6 +125,9 @@
 "Para cambiar solo una parte, vuelve a hacer clic en ella." = "Jos haluat muuttaa vain yhtä osaa, klikkaa sitä uudelleen.";
 "Para cambiar solo una parte, tócala otra vez." = "Jos haluat muuttaa vain yhtä osaa, napauta sitä uudelleen.";
 "Desagrupar" = "Pura ryhmitys";
+"Abriendo el grupo…" = "Avataan ryhmää…";
+"Pulsa para recorrer sus partes." = "Paina, jos haluat käydä osat läpi.";
+"Toca dos veces para recorrer sus partes." = "Kaksoisnapauta, jos haluat käydä osat läpi.";
 "No se ha podido desagrupar" = "Ryhmityksen purkaminen ei onnistunut";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Sisältö ei ole enää ryhmitelty. Voit muokata jokaista osaa.";
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "Tätä ryhmitystä ei voi purkaa niin, että sivun ulkoasu säilyy samana. Dokumentti ei ole muuttunut.";

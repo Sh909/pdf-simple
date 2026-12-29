@@ -125,6 +125,9 @@
 "Para cambiar solo una parte, vuelve a hacer clic en ella." = "일부만 변경하려면 해당 부분을 다시 클릭하십시오.";
 "Para cambiar solo una parte, tócala otra vez." = "일부만 변경하려면 해당 부분을 다시 탭하십시오.";
 "Desagrupar" = "그룹화 해제";
+"Abriendo el grupo…" = "그룹 여는 중…";
+"Pulsa para recorrer sus partes." = "각 부분을 탐색하려면 누르십시오.";
+"Toca dos veces para recorrer sus partes." = "각 부분을 탐색하려면 이중 탭하십시오.";
 "No se ha podido desagrupar" = "그룹화를 해제할 수 없음";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "그룹이 해제되었습니다. 각 부분을 편집할 수 있습니다.";
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "페이지의 모양을 바꾸지 않고는 이 그룹을 해제할 수 없습니다. 문서는 변경되지 않았습니다.";

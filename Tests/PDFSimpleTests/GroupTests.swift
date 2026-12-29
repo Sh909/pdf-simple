@@ -431,6 +431,62 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         await model.finishTextEditing(cancel: true)
         #expect(page.editor == nil && !model.canUndo)
     }
+
+    /// Con VoiceOver o con el teclado: abrir el grupo, recorrer sus partes, cambiar una y salir.
+    @Test func voiceOverReachesTheParts() async throws {
+        let model = EditorModel(fonts: testFonts)
+        // Dentro queda un dibujo agrupado, que no se ofrece.
+        let file = try tempFile(onePage("BT /F 20 Tf 10 180 Td (suelto) Tj ET /G Do", resources: "\(helvetica)/XObject<</G 5 0 R>>",
+            more: [rawStream("/N Do BT /F 20 Tf 10 150 Td (dentro) Tj 0 -40 Td (tambien) Tj ET", "\(form)/BBox[0 0 300 200]/Resources<<\(helvetica)/XObject<</N 6 0 R>>>>"), rawStream("0 0 280 60 re S", "\(form)/BBox[0 0 280 60]")]), "grupo.pdf")
+        await model.open(file)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: MainView(model: model))
+        window.orderBack(nil)
+        defer { window.close() }
+        var page: PageView!
+        func canvas(_ view: NSView?) -> PageView? { (view as? PageView) ?? view?.subviews.lazy.compactMap(canvas).first }
+        func spoken() -> [ElementAccessibility] { page?.accessibilityChildren()?.compactMap { $0 as? ElementAccessibility } ?? [] }
+        func names() -> [String] { spoken().map { $0.accessibilityValue() as? String ?? $0.accessibilityLabel() ?? "" } }
+        func wait(_ line: Int = #line, _ ready: () -> Bool) async throws {
+            for _ in 0..<500 where !ready() {
+                window.contentView?.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try #require(ready(), "línea \(line): \(names()) \(String(describing: page?.selected?.kind)) \(model.errorMessage ?? "")")
+        }
+        try await wait { canvas(window.contentView)?.elements != nil }
+        page = canvas(window.contentView)
+        func press(_ code: UInt16, _ text: String) throws {
+            page.keyDown(with: try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)))
+        }
+        let whole = ["suelto", "Contenido agrupado"], parts = ["suelto", "dentro", "tambien"]
+        #expect(Set(names()) == Set(whole))
+        let group = try #require(spoken().first { $0.element.kind == .group })
+        #expect(group.accessibilityHelp() == "Pulsa para recorrer sus partes." && group.accessibilityPerformPress())
+        try await wait { names() == parts && page.selected != nil }
+        #expect(page.selected?.kind == .text("dentro") && (page.accessibilityFocusedUIElement as? ElementAccessibility)?.element == page.selected)
+        #expect(!model.hasUnsavedChanges && model.errorMessage == nil)
+        // Tab pasa a la parte siguiente sin cerrar el grupo.
+        try press(48, "\t")
+        try await wait { page.selected?.kind == .text("tambien") }
+        #expect(names() == parts)
+        try press(53, "\u{1b}")
+        try await wait { Set(names()) == Set(whole) }
+        // Lo mismo con Intro.
+        model.select(try #require(spoken().first { $0.element.kind == .group }).element)
+        try await wait { page.selected?.kind == .group }
+        try press(36, "\r")
+        try await wait { names() == parts && page.selected?.kind == .text("dentro") }
+        let remove = try #require(spoken().last?.accessibilityCustomActions()?.last)
+        #expect(remove.name == "Borrar" && remove.handler?() == true)
+        try await wait { model.canUndo && !model.isEditing && !names().isEmpty && !names().contains("tambien") }
+        // El dibujo que sigue agrupado ya es un elemento más de la página.
+        #expect(Set(names()) == ["suelto", "dentro", "Contenido agrupado"] && model.errorMessage == nil)
+        model.undo()
+        try await wait { Set(names()) == Set(whole) }
+        #expect(!model.canUndo)
+    }
     #endif
 
     @Test func explainsWhatItCannotOpen() async throws {
@@ -441,6 +497,9 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         model.select(try #require(try await model.document?.elements(0).items.first))
         await model.ungroupSelection()
         #expect(model.errorTitle == "No se ha podido desagrupar" && model.errorMessage?.contains("solo contiene dibujos") == true && !model.hasUnsavedChanges)
+        model.errorMessage = nil
+        await model.openGroup(try #require(try await model.document?.elements(0).items.first))
+        #expect(model.errorTitle == "No se ha podido desagrupar" && model.errorMessage?.contains("solo contiene dibujos") == true && model.selection?.group == nil)
     }
 }
 

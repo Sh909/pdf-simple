@@ -40,7 +40,7 @@ final class ElementAccessibility: NSAccessibilityElement {
         }
     }
     override func accessibilityHelp() -> String? {
-        if element.kind == .group { return L("Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo.") }
+        if element.kind == .group { return L("Pulsa para recorrer sus partes.") }
         if !element.isEditable { return L("No se puede editar") }
         if case .annotation = element.kind { return element.isMovable ? L("Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita.") : L("Pulsa para seleccionarla. Suprimir la quita.") }
         return element.kind == .image ? L("Pulsa para seleccionarla. Las flechas la mueven.") : L("Pulsa para seleccionarlo. Intro lo edita y las flechas lo mueven.")
@@ -50,7 +50,11 @@ final class ElementAccessibility: NSAccessibilityElement {
         guard let view, let window = view.window else { return .zero }
         return window.convertToScreen(view.convert(element.bounds, to: nil))
     }
-    override func accessibilityPerformPress() -> Bool { view?.selectFromKeyboard(element); return view != nil }
+    override func accessibilityPerformPress() -> Bool {
+        guard let view else { return false }
+        if element.kind == .group { view.openGroup(element) } else { view.selectFromKeyboard(element) }
+        return true
+    }
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
         guard element.isEditable || element.kind == .group else { return nil }

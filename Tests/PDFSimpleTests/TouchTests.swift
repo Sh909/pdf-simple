@@ -131,6 +131,32 @@ extension TouchInterface { @MainActor @Suite struct TouchTests {
         }
     }
 
+    /// VoiceOver abre un grupo, recorre sus partes, cambia una y vuelve atrás.
+    @Test func voiceOverReachesThePartsOfAGroup() async throws {
+        let data = rawPDF(["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 300 200]>>",
+                           "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources<</XObject<</G 5 0 R>>>>>>", rawStream("/G Do"),
+                           rawStream("BT /F 20 Tf 10 150 Td (dentro) Tj 0 -40 Td (tambien) Tj ET", "/Type/XObject/Subtype/Form/BBox[0 0 300 200]/Resources<<\(helvetica)>>")])
+        try await onScreen(data) { screen, page, _ in
+            let model = screen.model
+            func spoken() -> [ElementAccessibility] { page.accessibilityElements?.compactMap { $0 as? ElementAccessibility } ?? [] }
+            func names() -> [String?] { spoken().map { $0.accessibilityLabel } }
+            #expect(names() == ["Contenido agrupado"] && spoken()[0].accessibilityHint == "Toca dos veces para recorrer sus partes.")
+            #expect(spoken()[0].accessibilityActivate())
+            try await screen.wait { names() == ["dentro", "tambien"] && page.selected != nil }
+            #expect(page.selected?.kind == .text("dentro") && spoken()[0].accessibilityTraits.contains(.selected) && !model.hasUnsavedChanges)
+            // El gesto de volver atrás.
+            #expect(spoken()[1].accessibilityPerformEscape())
+            try await screen.wait { names() == ["Contenido agrupado"] }
+            #expect(spoken()[0].accessibilityActivate())
+            try await screen.wait { names().count == 2 }
+            let before = spoken()[1].element.bounds, right = try #require(spoken()[1].accessibilityCustomActions?.first { $0.name == "Mover a la derecha" })
+            #expect(right.actionHandler?(right) == true)
+            try await screen.wait { model.canUndo && !model.isEditing && model.selection != nil }
+            let moved = try #require(model.selection)
+            #expect(moved.element.kind == .text("tambien") && moved.group == nil && abs(moved.element.bounds.minX - before.minX - 10) < 0.1 && model.errorMessage == nil)
+        }
+    }
+
     @Test func cancellingLeavesTheDocumentAlone() async throws {
         try await onScreen(elementsPDF()) { screen, page, _ in
             let line = try item(page, "queda")

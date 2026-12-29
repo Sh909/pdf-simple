@@ -100,7 +100,7 @@ public final class OpenedGroup: Sendable, Equatable {
     public let page: Int
     /// Lo que hay en la página con el grupo abierto. Sus números solo valen en `engine`.
     public let elements: PageElements
-    let group: PageElement
+    public let group: PageElement
     /// Lo que ya estaba suelto: de su nombre en `engine` al elemento original.
     private let outside: [String: PageElement]
 
@@ -117,6 +117,12 @@ public final class OpenedGroup: Sendable, Equatable {
 
     /// El elemento del documento original, si no hace falta abrir el grupo para tocarlo. Un dibujo que sigue agrupado cuenta como el grupo entero.
     public func original(of element: PageElement) -> PageElement? { outside[element.id] ?? (element.kind == .group ? group : nil) }
+
+    /// Dibujos del grupo que siguen agrupados: no se pueden tocar por separado.
+    public func isRemainder(_ element: PageElement) -> Bool { element.kind == .group && outside[element.id] == nil }
+
+    /// La primera parte, de arriba abajo.
+    var firstPart: PageElement? { elements.items.filter { original(of: $0) == nil }.min { ($0.bounds.minY.rounded(), $0.bounds.minX) < ($1.bounds.minY.rounded(), $1.bounds.minX) } }
 
     /// Lo que se ve del grupo en un punto. El texto va antes que las imágenes.
     func part(at point: CGPoint) -> PageElement? { elements.element(at: point) { self.original(of: $0) == nil } }
@@ -465,6 +471,13 @@ extension PDFEngine {
         guard group.kind == .group, try await hasPart(at: point, page: page) else { return nil }
         let opened = try await opening(group, page: page, known: known)
         return opened.part(at: point).map { OpenedPart(element: $0, group: opened) }
+    }
+
+    /// La primera parte de un grupo, para recorrerlo sin ver la página.
+    public nonisolated func openingFirstPart(in group: PageElement, page: Int, known: OpenedGroup? = nil) async throws -> OpenedPart {
+        let opened = try await opening(group, page: page, known: known)
+        guard let part = opened.firstPart else { throw PDFError.onlyDrawings }
+        return OpenedPart(element: part, group: opened)
     }
 
     private nonisolated func opening(_ group: PageElement, page: Int, known: OpenedGroup?) async throws -> OpenedGroup {

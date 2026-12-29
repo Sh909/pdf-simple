@@ -125,6 +125,9 @@
 "Para cambiar solo una parte, vuelve a hacer clic en ella." = "Aby zmienić tylko jedną część, kliknij ją ponownie.";
 "Para cambiar solo una parte, tócala otra vez." = "Aby zmienić tylko jedną część, stuknij ją ponownie.";
 "Desagrupar" = "Rozgrupuj";
+"Abriendo el grupo…" = "Otwieranie grupy…";
+"Pulsa para recorrer sus partes." = "Naciśnij, aby przejść przez jej części.";
+"Toca dos veces para recorrer sus partes." = "Stuknij dwukrotnie, aby przejść przez jej części.";
 "No se ha podido desagrupar" = "Nie udało się rozgrupować";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Zawartość nie jest już zgrupowana. Możesz edytować każdą część.";
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "Tej grupy nie można rozgrupować bez zmiany wyglądu strony. Dokument nie został zmieniony.";

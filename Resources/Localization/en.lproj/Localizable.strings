@@ -125,6 +125,9 @@
 "Para cambiar solo una parte, vuelve a hacer clic en ella." = "To change just one part, click it again.";
 "Para cambiar solo una parte, tócala otra vez." = "To change just one part, tap it again.";
 "Desagrupar" = "Ungroup";
+"Abriendo el grupo…" = "Opening the group…";
+"Pulsa para recorrer sus partes." = "Press to go through its parts.";
+"Toca dos veces para recorrer sus partes." = "Double-tap to go through its parts.";
 "No se ha podido desagrupar" = "Couldn’t ungroup";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "The content is no longer grouped. You can edit each part.";
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "This group can’t be ungrouped without changing how the page looks. The document hasn’t changed.";

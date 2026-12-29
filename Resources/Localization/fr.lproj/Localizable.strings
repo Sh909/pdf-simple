@@ -125,6 +125,9 @@
 "Para cambiar solo una parte, vuelve a hacer clic en ella." = "Pour modifier une seule partie, cliquez à nouveau dessus.";
 "Para cambiar solo una parte, tócala otra vez." = "Pour modifier une seule partie, touchez-la à nouveau.";
 "Desagrupar" = "Dissocier";
+"Abriendo el grupo…" = "Ouverture du groupe…";
+"Pulsa para recorrer sus partes." = "Appuyez pour parcourir ses éléments.";
+"Toca dos veces para recorrer sus partes." = "Touchez deux fois pour parcourir ses éléments.";
 "No se ha podido desagrupar" = "Impossible de dissocier le groupe";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Le contenu n’est plus groupé. Vous pouvez modifier chaque partie.";
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "Ce groupe ne peut pas être dissocié sans changer l’aspect de la page. Le document n’a pas été modifié.";

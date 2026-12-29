@@ -125,6 +125,9 @@
 "Para cambiar solo una parte, vuelve a hacer clic en ella." = "Chcete-li změnit jen jednu část, klikněte na ni znovu.";
 "Para cambiar solo una parte, tócala otra vez." = "Chcete-li změnit jen jednu část, klepněte na ni znovu.";
 "Desagrupar" = "Zrušit seskupení";
+"Abriendo el grupo…" = "Otevírání skupiny…";
+"Pulsa para recorrer sus partes." = "Stisknutím můžete procházet její části.";
+"Toca dos veces para recorrer sus partes." = "Dvojitým klepnutím můžete procházet její části.";
 "No se ha podido desagrupar" = "Seskupení se nepodařilo zrušit";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Obsah už není seskupený. Každou část můžete upravit zvlášť.";
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "Toto seskupení nelze zrušit, aniž by se změnil vzhled stránky. Dokument se nezměnil.";

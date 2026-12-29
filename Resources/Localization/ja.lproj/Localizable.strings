@@ -125,6 +125,9 @@
 "Para cambiar solo una parte, vuelve a hacer clic en ella." = "一部だけを変更するには、その部分をもう一度クリックしてください。";
 "Para cambiar solo una parte, tócala otra vez." = "一部だけを変更するには、その部分をもう一度タップしてください。";
 "Desagrupar" = "グループ解除";
+"Abriendo el grupo…" = "グループを開いています…";
+"Pulsa para recorrer sus partes." = "押すと、中の項目を順に確認できます。";
+"Toca dos veces para recorrer sus partes." = "ダブルタップすると、中の項目を順に確認できます。";
 "No se ha podido desagrupar" = "グループを解除できませんでした";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "グループを解除しました。それぞれの部分を編集できます。";
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "ページの見た目を変えずにこのグループを解除することはできません。書類は変更されていません。";

@@ -25,7 +25,7 @@ struct PageCanvas: UIViewRepresentable {
     func makeUIView(context: Context) -> PageScrollView { PageScrollView(model: model) }
     func updateUIView(_ view: PageScrollView, context: Context) {
         view.show(document, page: page, label: label, zoom: zoom)
-        view.showGroup(selection?.page == page ? selection?.group : nil)
+        view.showGroup(selection?.page == page ? selection?.group : nil, selected: selection?.element)
         view.pageView.selected = selection?.page == page ? selection?.element : nil
         view.tool = tool
         view.pageView.markStyle = (mark, markColor)
@@ -257,14 +257,19 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
     private var foundElements: PageElements?
     private var openedGroup: OpenedGroup?
 
-    func showGroup(_ group: OpenedGroup?) {
+    func showGroup(_ group: OpenedGroup?, selected: PageElement?) {
         guard group != openedGroup else { return }
+        let last = openedGroup?.group
         openedGroup = group
+        pageView.openedGroup = group
         pageView.elements = group?.elements ?? foundElements
+        // VoiceOver sigue donde estaba: en la parte elegida o, al cerrar el grupo, en él.
+        if let element = selected ?? last { pageView.speak(element) }
     }
 
     private func loadElements(_ document: OpenDocument, _ page: Int) {
         (foundElements, openedGroup) = (nil, nil)
+        pageView.openedGroup = nil
         pageView.elements = nil
         elementsTask?.cancel()
         elementsTask = Task { [weak self] in
@@ -936,6 +941,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         var commands = [UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(escape)),
                         UIKeyCommand(input: UIKeyCommand.inputPageUp, modifierFlags: [], action: #selector(pageUp)),
                         UIKeyCommand(input: UIKeyCommand.inputPageDown, modifierFlags: [], action: #selector(pageDown))]
+        if selected?.kind == .group { commands.append(UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(enter))) }
         if selected?.isEditable == true {
             commands.append(UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(enter)))
             for key in ["\u{8}", UIKeyCommand.inputDelete] { commands.append(UIKeyCommand(input: key, modifierFlags: [], action: #selector(erase))) }
@@ -955,7 +961,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     }
     @objc private func pageUp() { model.turnPage(-1) }
     @objc private func pageDown() { model.turnPage(1) }
-    @objc private func enter() { if let selected { if selected.isNote { model.editNote() } else { beginEditing(selected) } } }
+    @objc private func enter() { if let selected { if selected.kind == .group { openGroup(selected) } else if selected.isNote { model.editNote() } else { beginEditing(selected) } } }
     @objc private func erase() { deleteSelection() }
     @objc private func arrow(_ command: UIKeyCommand) {
         guard let selected else { return }
@@ -990,8 +996,32 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         Task { _ = await model.move(selection, to: box.insetBy(dx: dx, dy: dy)) }
     }
 
+    /// Grupo del que se enseñan las partes.
+    var openedGroup: OpenedGroup?
+
+    /// Lleva VoiceOver a un elemento, si no se está escribiendo.
+    func speak(_ element: PageElement) {
+        guard scroll?.editor == nil, let found = accessibilityElements?.lazy.compactMap({ $0 as? ElementAccessibility }).first(where: { $0.element == element }) else { return }
+        UIAccessibility.post(notification: .layoutChanged, argument: found)
+    }
+
+    func openGroup(_ element: PageElement) {
+        AccessibilityNotification.Announcement(L("Abriendo el grupo…")).post()
+        Task {
+            await model.openGroup(element)
+            if let part = model.selection, part.group != nil { scroll?.reveal(part.element.bounds.insetBy(dx: -20, dy: -20)) }
+        }
+    }
+
+    /// El gesto de VoiceOver para volver atrás sale del grupo.
+    override func accessibilityPerformEscape() -> Bool {
+        guard openedGroup != nil, scroll?.editor == nil else { return super.accessibilityPerformEscape() }
+        model.select(nil)
+        return true
+    }
+
     func updateAccessibility() {
-        let items = (elements?.items ?? []).sorted { ($0.bounds.minY.rounded(), $0.bounds.minX) < ($1.bounds.minY.rounded(), $1.bounds.minX) }
+        let items = (elements?.items ?? []).filter { openedGroup?.isRemainder($0) != true }.sorted { ($0.bounds.minY.rounded(), $0.bounds.minX) < ($1.bounds.minY.rounded(), $1.bounds.minX) }
         accessibilityElements = fields.map { FieldAccessibility($0, in: self) } + items.map { ElementAccessibility($0, in: self) }
         UIAccessibility.post(notification: .layoutChanged, argument: nil)
     }

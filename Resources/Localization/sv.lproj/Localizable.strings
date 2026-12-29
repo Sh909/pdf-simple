@@ -125,6 +125,9 @@
 "Para cambiar solo una parte, vuelve a hacer clic en ella." = "Klicka på en del igen om du bara vill ändra den.";
 "Para cambiar solo una parte, tócala otra vez." = "Tryck på en del igen om du bara vill ändra den.";
 "Desagrupar" = "Avgruppera";
+"Abriendo el grupo…" = "Öppnar gruppen…";
+"Pulsa para recorrer sus partes." = "Tryck för att gå igenom delarna.";
+"Toca dos veces para recorrer sus partes." = "Tryck två gånger för att gå igenom delarna.";
 "No se ha podido desagrupar" = "Det gick inte att avgruppera";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Innehållet är inte längre grupperat. Du kan redigera varje del.";
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "Den här gruppen kan inte avgrupperas utan att sidan ser annorlunda ut. Dokumentet har inte ändrats.";

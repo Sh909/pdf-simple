@@ -25,7 +25,7 @@ struct PageCanvas: NSViewRepresentable {
     func makeNSView(context: Context) -> PageScrollView { PageScrollView(model: model) }
     func updateNSView(_ view: PageScrollView, context: Context) {
         view.show(document, page: page, label: label, zoom: zoom)
-        view.showGroup(selection?.page == page ? selection?.group : nil)
+        view.showGroup(selection?.page == page ? selection?.group : nil, selected: selection?.element)
         view.pageView.selected = selection?.page == page ? selection?.element : nil
         view.pageView.tool = tool
         view.pageView.markStyle = (mark, markColor)
@@ -145,14 +145,19 @@ final class PageScrollView: NSScrollView, PageArea {
     private var foundElements: PageElements?
     private var openedGroup: OpenedGroup?
 
-    func showGroup(_ group: OpenedGroup?) {
+    func showGroup(_ group: OpenedGroup?, selected: PageElement?) {
         guard group != openedGroup else { return }
+        let last = openedGroup?.group
         openedGroup = group
+        pageView.openedGroup = group
         pageView.elements = group?.elements ?? foundElements
+        // VoiceOver sigue donde estaba: en la parte elegida o, al cerrar el grupo, en él.
+        if let element = selected ?? last { pageView.speak(element) }
     }
 
     private func loadElements(_ document: OpenDocument, _ page: Int) {
         (foundElements, openedGroup) = (nil, nil)
+        pageView.openedGroup = nil
         pageView.elements = nil
         elementsTask?.cancel()
         elementsTask = Task { [weak self] in
@@ -644,10 +649,30 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     }
 
     private func updateAccessibility() {
-        spoken = (elements?.items ?? []).sorted { ($0.bounds.minY.rounded(), $0.bounds.minX) < ($1.bounds.minY.rounded(), $1.bounds.minX) }
+        spoken = (elements?.items ?? []).filter { openedGroup?.isRemainder($0) != true }.sorted { ($0.bounds.minY.rounded(), $0.bounds.minX) < ($1.bounds.minY.rounded(), $1.bounds.minX) }
             .map { ElementAccessibility($0, in: self) }
         NSAccessibility.post(element: self, notification: .layoutChanged)
     }
+
+    /// Grupo del que se enseñan las partes.
+    var openedGroup: OpenedGroup?
+
+    /// Lleva VoiceOver a un elemento, si no se está escribiendo.
+    func speak(_ element: PageElement) {
+        guard editor == nil, fieldEditor == nil, let found = spoken.first(where: { $0.element == element }) else { return }
+        NSAccessibility.post(element: found, notification: .focusedUIElementChanged)
+    }
+
+    func openGroup(_ element: PageElement) {
+        window?.makeFirstResponder(self)
+        AccessibilityNotification.Announcement(L("Abriendo el grupo…")).post()
+        Task {
+            await model.openGroup(element)
+            if let part = model.selection, part.group != nil { scrollToVisible(part.element.bounds.insetBy(dx: -20, dy: -20)) }
+        }
+    }
+
+    override var accessibilityFocusedUIElement: Any? { spoken.first { $0.element == selected } ?? super.accessibilityFocusedUIElement }
 
     override func accessibilityChildren() -> [Any]? { fields.map { FieldAccessibility($0, in: self) } + spoken + (editor.map { [$0] } ?? []) + (fieldEditor.map { [$0] } ?? []) }
 
@@ -892,6 +917,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         case .delete?, .deleteForward?, .backspace?: Task { await model.deleteSelection() }
         default:
             if event.keyCode == 36, let selected, selected.isEditable, case .text = selected.kind { beginEditing(selected) }
+            else if event.keyCode == 36, let selected, selected.kind == .group { openGroup(selected) }
             else if event.keyCode == 36, selected?.isNote == true { model.editNote() }
             else if event.keyCode == 53 { if let drag { if !drag.isApplying { nudgeTask?.cancel(); self.drag = nil } } else { model.select(nil) } } else { super.keyDown(with: event) }
         }

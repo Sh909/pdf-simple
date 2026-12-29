@@ -696,19 +696,29 @@ enum TextEntry {
         if isOpeningPart { opensToEdit = opensToEdit || editing; return }
         guard canUngroup, let selection else { return }
         opensToEdit = editing
-        await open(page: selection.page, from: selection) { try await $0.openingPart(at: point, in: selection.element, page: selection.page, known: $1) } orElse: { _ in }
+        await open(page: selection.page) { try await $0.openingPart(at: point, in: selection.element, page: selection.page, known: $1) } orElse: { _ in }
+    }
+
+    /// Abre un grupo y selecciona su primera parte, para recorrerlo con el teclado o con VoiceOver.
+    func openGroup(_ element: PageElement) async {
+        guard element.kind == .group, canAdd, pages.indices.contains(currentPage) else { return }
+        // Con otro grupo abierto, la página enseña los elementos de ese documento.
+        let group = selection?.group?.original(of: element) ?? element, page = pages[currentPage]
+        opensToEdit = false
+        await open(page: page) { try await $0.openingFirstPart(in: group, page: page, known: $1) } orElse: { _ in }
     }
 
     /// El documento no cambia: el grupo se abre en otro, y de ahí sale el resultado del primer cambio.
-    private func open(page: Int, from start: Selection? = nil, _ find: (PDFEngine, OpenedGroup?) async throws -> OpenedPart?, orElse: (PageElements?) -> Void) async {
+    private func open(page: Int, _ find: (PDFEngine, OpenedGroup?) async throws -> OpenedPart?, orElse: (PageElements?) -> Void) async {
         guard let revision else { return }
+        let start = selection
         (isEditing, isOpeningPart) = (true, true)
         let result: Result<OpenedPart?, Error>
         do { result = .success(try await find(revision.document.engine, knownGroup)) } catch { result = .failure(error) }
         let content = try? await revision.document.elements(page)
         (isEditing, isOpeningPart) = (false, false)
         // Mientras tanto se ha podido pasar de página, seleccionar otra cosa, abrir otro documento o empezar algo.
-        guard self.revision?.id == revision.id, pages.indices.contains(currentPage), pages[currentPage] == page, canAdd, !isReading, start == nil || selection == start else { return }
+        guard self.revision?.id == revision.id, pages.indices.contains(currentPage), pages[currentPage] == page, canAdd, !isReading, selection == start else { return }
         let failure = opensToEdit ? Self.cannotChange : L("No se ha podido desagrupar")
         switch result {
         case .failure(let error): explain(error, failure: failure)
