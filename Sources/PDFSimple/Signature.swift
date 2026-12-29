@@ -1,9 +1,8 @@
-import AppKit
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Firma guardada en este Mac, solo legible por el usuario.
+/// Firma guardada en este dispositivo, solo legible por el usuario.
 struct SignatureStore: Sendable {
     let folder: URL
     private var file: URL { folder.appendingPathComponent("firma.png") }
@@ -59,7 +58,7 @@ enum SignatureImage {
         guard let source = CGImageSourceCreateWithData(file as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options),
               let context = context(image.width, image.height) else { return nil }
         let width = image.width, height = image.height
-        context.setFillColor(.white)
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
@@ -107,6 +106,10 @@ enum SignatureImage {
         }
     }
 
+    static func decode(_ png: Data) -> CGImage? {
+        CGImageSourceCreateWithData(png as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+    }
+
     private static func encode(_ image: CGImage) -> Data? {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { return nil }
@@ -128,6 +131,7 @@ struct SignatureSheet: View {
     @ViewState private var ink = Ink.black
     @ViewState private var saves = true
     @ViewState private var problem: String?
+    @ViewState private var padSize = CGSize(width: 460, height: 170)
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -137,10 +141,10 @@ struct SignatureSheet: View {
             HStack {
                 Picker("Tinta", selection: $ink) { ForEach(Ink.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).fixedSize()
                 Spacer()
-                Button("Usar una foto…") { choosePhoto() }
+                Button("Usar una foto…") { Task { await choosePhoto() } }
                 Button("Borrar") { strokes = []; photo = nil; problem = nil }.disabled(isEmpty)
             }
-            Toggle("Guardarla en este Mac para la próxima vez", isOn: $saves)
+            Toggle("Guardarla en \(Platform.device) para la próxima vez", isOn: $saves)
             Text(problem ?? "Es la imagen de tu firma, no una firma digital con certificado.").font(.callout).foregroundStyle(problem == nil ? .secondary : Color.red)
             HStack {
                 Spacer()
@@ -153,7 +157,7 @@ struct SignatureSheet: View {
                 .keyboardShortcut(.defaultAction).disabled(isEmpty)
             }
         }
-        .padding(20).frame(width: 500)
+        .sheetBody(width: 500)
     }
 
     private var isEmpty: Bool { strokes.isEmpty && photo == nil }
@@ -165,7 +169,7 @@ struct SignatureSheet: View {
             RoundedRectangle(cornerRadius: 8).fill(.white)
             Rectangle().fill(Color.gray.opacity(0.4)).frame(height: 1).padding(.horizontal, 30).offset(y: 45)
             if photo != nil {
-                if let image = png.flatMap(NSImage.init(data:)) { Image(nsImage: image).resizable().scaledToFit().padding(12) }
+                if let image = png.flatMap(SignatureImage.decode) { Image(decorative: image, scale: 1).resizable().scaledToFit().padding(12) }
             } else {
                 Canvas { context, _ in
                     for stroke in strokes {
@@ -173,28 +177,25 @@ struct SignatureSheet: View {
                                        style: StrokeStyle(lineWidth: SignatureImage.lineWidth, lineCap: .round, lineJoin: .round))
                     }
                 }
-                if strokes.isEmpty { Text("Dibuja aquí con el ratón o el trackpad").foregroundStyle(.gray) }
+                if strokes.isEmpty { Text(Platform.drawingHint).foregroundStyle(.gray) }
             }
         }
         .frame(height: 170)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { padSize = $0 }
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.separator) }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local).onChanged { value in
             guard photo == nil else { return }
-            let point = CGPoint(x: min(max(value.location.x, 2), 458), y: min(max(value.location.y, 2), 168))
+            let point = CGPoint(x: min(max(value.location.x, 2), padSize.width - 2), y: min(max(value.location.y, 2), padSize.height - 2))
             if isDrawing { strokes[strokes.count - 1].append(point) } else { strokes.append([point]); isDrawing = true }
         }.onEnded { _ in isDrawing = false })
         .accessibilityElement()
         .accessibilityLabel("Zona para dibujar la firma")
     }
 
-    private func choosePhoto() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.png, .jpeg, .heic]
-        panel.message = "Elige una foto o un escaneado de tu firma sobre papel blanco."
-        panel.prompt = "Usar"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard let data = try? Data(contentsOf: url), SignatureImage.png(photo: data, color: ink.color) != nil else {
+    private func choosePhoto() async {
+        guard let data = await Platform.chooseSignaturePhoto() else { return }
+        guard SignatureImage.png(photo: data, color: ink.color) != nil else {
             problem = "No se distingue ninguna firma en esa imagen."
             return
         }

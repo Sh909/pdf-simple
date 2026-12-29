@@ -10,7 +10,7 @@ struct SearchBar: View {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             TextField("Buscar en el PDF", text: $search.query)
                 .textFieldStyle(.roundedBorder).frame(minWidth: 120, maxWidth: 260).focused($isFocused)
-                .onSubmit { search.step(NSApp.currentEvent?.modifierFlags.contains(.shift) == true ? -1 : 1); isFocused = true }
+                .onSubmit { search.step(Platform.isShiftPressed ? -1 : 1); isFocused = true }
             if let status = search.status {
                 Text(status).font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             }
@@ -23,12 +23,12 @@ struct SearchBar: View {
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(.bar)
         .overlay(alignment: .bottom) { Divider() }
-        .onExitCommand { search.close() }
+        .onEscape { search.close() }
         .onAppear { isFocused = true }
         .onChange(of: search.focusRequests) {
             isFocused = true
             // Con el cursor ya en el campo, ⌘F selecciona lo escrito para sustituirlo.
-            NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
+            Platform.selectAll()
         }
         .onChange(of: search.isRunning ? nil : search.status) { _, status in
             if let status { AccessibilityNotification.Announcement(status).post() }

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PDFEngine
 
@@ -78,3 +79,4 @@ final class FieldEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
         return .fill(field, with: text, file: file)
     }
 }
+#endif

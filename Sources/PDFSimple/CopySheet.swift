@@ -15,22 +15,20 @@ struct CopySheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Reducir o proteger la copia").font(.headline)
-            Picker("Tamaño", selection: $size) {
+            OptionPicker(title: "Tamaño", selection: $size) {
                 Text("Sin cambios (\(EditorModel.fileSize(engine.byteCount)))").tag(CopyOptions.Size.same)
                 Text("Reducir sin tocar las imágenes").tag(CopyOptions.Size.lossless)
                 Text("Reducir para pantalla e impresión normal").tag(CopyOptions.Size.medium)
                 Text("Lo más pequeño posible, para enviar").tag(CopyOptions.Size.small)
             }
-            .pickerStyle(.radioGroup)
             Text(sizeHelp).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             if engine.canChangeProtection {
-                Picker("Contraseña", selection: $protection) {
+                OptionPicker(title: "Contraseña", selection: $protection) {
                     Text(engine.isProtected ? "Mantener la actual" : "Sin contraseña").tag(Protection.keep)
                     Text(engine.isProtected ? "Cambiarla" : "Pedir una contraseña para abrirla").tag(Protection.password)
                     if engine.isProtected { Text("Quitarla").tag(Protection.none) }
                 }
-                .pickerStyle(.radioGroup)
                 if protection == .password {
                     Grid(alignment: .leadingFirstTextBaseline) {
                         GridRow { Text("Nueva").gridColumnAlignment(.trailing); SecureField("Contraseña nueva", text: $password) }
@@ -53,7 +51,7 @@ struct CopySheet: View {
                 .keyboardShortcut(.defaultAction).disabled(options == CopyOptions() || !isValid)
             }
         }
-        .padding(20).frame(width: 420)
+        .sheetBody(width: 420)
     }
 
     private var options: CopyOptions {

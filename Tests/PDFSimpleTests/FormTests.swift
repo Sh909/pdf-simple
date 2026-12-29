@@ -108,6 +108,23 @@ private func inked(_ engine: PDFEngine, _ field: FormField) async throws -> CGRe
         #expect(outside == 0)
     }
 
+    /// En iPhone y iPad, al ampliar solo se dibuja la parte que se ve.
+    @Test(arguments: [0, 90]) func partOfThePageMatchesTheWhole(rotate: Int) async throws {
+        let engine = try await fill(try await PDFEngine(data: formPDF(rotate: rotate)), "nombre", ["Ana María"])
+        let name = try await field(engine, "nombre"), scale: CGFloat = 4
+        let whole = try await engine.render(page: 0, scale: scale).image
+        for area in [name.bounds.insetBy(dx: -5, dy: -5), CGRect(x: 10, y: 10, width: 200, height: 150), CGRect(x: 100, y: 120, width: 200, height: 180)] {
+            let part = try await engine.render(page: 0, scale: scale, area: area).image
+            #expect(part.width == Int((area.width * scale).rounded()) && part.height == Int((area.height * scale).rounded()))
+            var different = 0
+            for x in stride(from: 0, to: part.width, by: 2) { for y in stride(from: 0, to: part.height, by: 2) {
+                let a = pixel(part, x, y), b = pixel(whole, x + Int((area.minX * scale).rounded()), y + Int((area.minY * scale).rounded()))
+                if zip(a, b).contains(where: { abs(Int($0) - Int($1)) > 60 }) { different += 1 }
+            } }
+            #expect(different == 0, "\(area)")
+        }
+    }
+
     @Test func sameNameIsTheSameField() async throws {
         let engine = try await PDFEngine(data: formPDF()), result = try await fill(engine, "repetido", ["igual"], 1)
         let pages = try await engine.current(try await field(engine, "repetido"))?.pages

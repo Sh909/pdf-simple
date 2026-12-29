@@ -162,17 +162,19 @@ public struct RenderedPage: @unchecked Sendable {
         })
     }
 
-    /// Dibuja una página. `scale` son píxeles por punto.
-    public func render(page index: Int, scale: CGFloat) throws -> RenderedPage {
+    /// Dibuja una página, o solo la parte `area`, en puntos y con el origen arriba. `scale` son píxeles por punto.
+    public func render(page index: Int, scale: CGFloat, area: CGRect? = nil) throws -> RenderedPage {
         // Las peticiones canceladas mientras esperaban turno no gastan tiempo.
         try Task.checkCancellation()
         guard pageSizes.indices.contains(index), let page = FPDF_LoadPage(handle.document, Int32(index))
         else { throw PDFError.page(index) }
         defer { FPDF_ClosePage(page) }
 
-        let size = pageSizes[index]
-        let scale = min(scale, (Self.maxPixels / (size.width * size.height)).squareRoot())
-        let width = max(1, Int((size.width * scale).rounded())), height = max(1, Int((size.height * scale).rounded()))
+        let size = pageSizes[index], area = area ?? CGRect(origin: .zero, size: size)
+        let scale = min(scale, (Self.maxPixels / max(1, area.width * area.height)).squareRoot())
+        let width = max(1, Int((area.width * scale).rounded())), height = max(1, Int((area.height * scale).rounded()))
+        let left = -Int32((area.minX * scale).rounded()), top = -Int32((area.minY * scale).rounded())
+        let fullWidth = max(1, Int32((size.width * scale).rounded())), fullHeight = max(1, Int32((size.height * scale).rounded()))
         guard let context = CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
@@ -183,11 +185,11 @@ public struct RenderedPage: @unchecked Sendable {
         else { throw PDFError.page(index) }
         defer { FPDFBitmap_Destroy(bitmap) }
         FPDFBitmap_FillRect(bitmap, 0, 0, Int32(width), Int32(height), 0xFFFF_FFFF)
-        FPDF_RenderPageBitmap(bitmap, page, 0, 0, Int32(width), Int32(height), 0, Int32(FPDF_ANNOT))
+        FPDF_RenderPageBitmap(bitmap, page, left, top, fullWidth, fullHeight, 0, Int32(FPDF_ANNOT))
         // Los campos de formulario los dibuja aparte otro módulo de PDFium.
         if let form = handle.form {
             FORM_OnAfterLoadPage(page, form)
-            FPDF_FFLDraw(form, bitmap, page, 0, 0, Int32(width), Int32(height), 0, Int32(FPDF_ANNOT))
+            FPDF_FFLDraw(form, bitmap, page, left, top, fullWidth, fullHeight, 0, Int32(FPDF_ANNOT))
             FORM_OnBeforeClosePage(page, form)
         }
         guard let image = context.makeImage() else { throw PDFError.page(index) }

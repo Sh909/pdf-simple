@@ -1,6 +1,6 @@
 # PDF Simple
 
-App nativa de macOS para editar PDF: abrir, borrar, girar y reordenar páginas, añadir, editar o borrar texto e imágenes, y guardar una copia en la carpeta que elija el usuario.
+App nativa de macOS, iPhone y iPad para editar PDF: abrir, borrar, girar y reordenar páginas, añadir, editar o borrar texto e imágenes, y guardar una copia en la carpeta que elija el usuario.
 
 Plan por fases y detalles técnicos: `GUIA.md`. Prompt de arranque: `PROMPT.md`.
 
@@ -13,11 +13,11 @@ Plan por fases y detalles técnicos: `GUIA.md`. Prompt de arranque: `PROMPT.md`.
 
 ## Stack
 
-- Swift 6, SwiftUI y AppKit donde haga falta. macOS 14 o posterior.
+- Swift 6, SwiftUI, con AppKit (Mac) o UIKit (iPhone y iPad) donde haga falta. macOS 14 e iOS 17 o posteriores.
 - PDFium para mostrar páginas y localizar elementos. Binario fijado en `chromium/8230`.
 - qpdf para todos los cambios, desde un módulo C++ con interfaz C (`Sources/CQPDF`). Versión 12.4.4 compilada por `build-qpdf.sh`, estática y sin OpenSSL.
 - PDFKit solo en los tests, como verificador independiente. No puede editar el contenido existente de una página.
-- Swift Package Manager. El equipo de desarrollo tiene Command Line Tools, no Xcode: no uses `xcodebuild` ni crees un `.xcodeproj`.
+- Swift Package Manager, sin `xcodebuild` ni `.xcodeproj`. La app de Mac se compila con las Command Line Tools. La de iOS usa el SDK de Xcode con `DEVELOPER_DIR`, sin cambiar `xcode-select`.
 
 ## Estructura
 
@@ -26,7 +26,8 @@ Package.swift
 Sources/CPDFium/      Cabeceras de PDFium y module.modulemap
 Sources/CQPDF/        Edición quirúrgica con qpdf
 Sources/PDFEngine/    Motor: única capa que importa CPDFium y CQPDF
-Sources/PDFSimple/    App: vistas, estado y paneles
+Sources/PDFSimple/    App: modelo y vistas comunes
+  Mac/  iOS/          Interfaz de cada plataforma, dentro de #if os(…)
 Sources/Phase0/       Prueba técnica; su código pasará a PDFEngine
 Tests/
 Resources/            Info.plist, icono y fuentes
@@ -44,6 +45,7 @@ swift test
 scripts/test-parallel.sh  # los mismos tests en 5 procesos, más rápido (PDF_SAMPLES y PDF_FORMS: carpetas con PDF y formularios reales)
 swift scripts/make-icon.swift  # vuelve a dibujar Resources/AppIcon.icns
 scripts/make-app.sh       # genera build/PDF Simple.app
+scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulador, o «dispositivo [perfil]»)
 ```
 
 ## Reglas de PDFium
@@ -88,6 +90,14 @@ scripts/make-app.sh       # genera build/PDF Simple.app
 - `onMove` puede avisar solo de la página arrastrada aunque haya varias seleccionadas: usa `targets(at:)`.
 - El campo de búsqueda convive con los menús: ⌘Z actúa sobre él si tiene el cursor (`isTyping`).
 - Un diálogo borra su petición al cerrarse, antes de ejecutar tareas del botón: pasa los datos al botón.
+
+## Particularidades de iPhone y iPad
+
+- `Platform`, `OptionPicker`, `sheetBody` y las órdenes `choose…` existen en `Mac/` y en `iOS/` con el mismo nombre: si cambias una, cambia la otra.
+- Los archivos elegidos necesitan permiso: lee con `FileAccess.read` y escribe dentro de `withChosenFolder`.
+- Los selectores se abren con `Chooser`, que espera a que se cierre el menú o la hoja anterior.
+- Un aviso no aparece desde debajo de una hoja: cada pantalla lleva su `ModelAlerts`.
+- SwiftPM anota mal la versión del SDK; `make-ios-app.sh` la corrige con `vtool` o iOS usa el diseño antiguo.
 
 ## Convenciones
 

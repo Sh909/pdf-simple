@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PDFEngine
 import SwiftUI
@@ -798,65 +799,16 @@ private final class CenteringClipView: NSClipView {
     }
 }
 
-private extension PageElement {
-    var isMovable: Bool {
-        switch kind {
-        case .text, .image: isEditable
-        case .group, .annotation: false
+private extension Drag.Corner {
+    @MainActor var cursor: NSCursor {
+        guard #available(macOS 15, *) else { return .crosshair }
+        let position: NSCursor.FrameResizePosition = switch self {
+        case .topLeft: .topLeft
+        case .topRight: .topRight
+        case .bottomLeft: .bottomLeft
+        case .bottomRight: .bottomRight
         }
-    }
-    var isResizable: Bool { kind == .image && isEditable }
-}
-private extension CGRect {
-    var area: CGFloat { width * height }
-}
-
-/// Texto o imagen que se está moviendo, o imagen que cambia de tamaño.
-struct Drag {
-    enum Corner: CaseIterable {
-        case topLeft, topRight, bottomLeft, bottomRight
-        var isLeft: Bool { self == .topLeft || self == .bottomLeft }
-        var isTop: Bool { self == .topLeft || self == .topRight }
-        func point(in box: CGRect) -> CGPoint { CGPoint(x: isLeft ? box.minX : box.maxX, y: isTop ? box.minY : box.maxY) }
-        @MainActor var cursor: NSCursor {
-            guard #available(macOS 15, *) else { return .crosshair }
-            let position: NSCursor.FrameResizePosition = switch self {
-            case .topLeft: .topLeft
-            case .topRight: .topRight
-            case .bottomLeft: .bottomLeft
-            case .bottomRight: .bottomRight
-            }
-            return .frameResize(position: position, directions: .all)
-        }
-    }
-    let element: PageElement
-    /// Esquina de la que se tira; sin ella, se mueve entera.
-    let corner: Corner?
-    let start: CGPoint
-    var target: CGRect
-    var hasMoved = false
-    var isApplying = false
-    var isFromKeyboard = false
-
-    static let minSide: CGFloat = 8
-
-    /// Al cambiar de tamaño se mantiene la proporción, salvo si `freely`. Siempre queda una parte dentro de la página.
-    mutating func update(to point: CGPoint, page: CGRect, freely: Bool) {
-        let old = element.bounds, dx = point.x - start.x, dy = point.y - start.y
-        guard let corner else {
-            let margin = min(Self.minSide, old.width, old.height)
-            target = old.offsetBy(dx: min(max(dx, page.minX + margin - old.maxX), page.maxX - margin - old.minX),
-                                  dy: min(max(dy, page.minY + margin - old.maxY), page.maxY - margin - old.minY))
-            return
-        }
-        var sx = (old.width + (corner.isLeft ? -dx : dx)) / old.width, sy = (old.height + (corner.isTop ? -dy : dy)) / old.height
-        let smallest = (x: min(1, Self.minSide / old.width), y: min(1, Self.minSide / old.height))
-        if freely { (sx, sy) = (max(sx, smallest.x), max(sy, smallest.y)) } else {
-            sx = max((sx + sy) / 2, smallest.x, smallest.y)
-            sy = sx
-        }
-        let size = CGSize(width: old.width * sx, height: old.height * sy)
-        target = CGRect(x: corner.isLeft ? old.maxX - size.width : old.minX, y: corner.isTop ? old.maxY - size.height : old.minY,
-                        width: size.width, height: size.height)
+        return .frameResize(position: position, directions: .all)
     }
 }
+#endif

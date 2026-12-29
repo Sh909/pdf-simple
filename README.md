@@ -2,8 +2,8 @@
 
 <h1 align="center">PDF Simple</h1>
 
-<p align="center">Editor de PDF nativo para Mac: cambia el texto y las imágenes de verdad, sin subir nada a internet.<br>
-<em>Native macOS PDF editor that really edits text and images, fully offline. <a href="#english">English summary</a></em></p>
+<p align="center">Editor de PDF nativo para Mac, iPhone y iPad: cambia el texto y las imágenes de verdad, sin subir nada a internet.<br>
+<em>Native macOS, iPhone and iPad PDF editor that really edits text and images, fully offline. <a href="#english">English summary</a></em></p>
 
 ![PDF Simple con una línea de texto seleccionada](docs/captura.png)
 
@@ -27,7 +27,7 @@
 - **El original nunca se modifica.** Siempre se guarda una copia.
 - **Edita el contenido real del PDF.** No tapa el texto con rectángulos blancos ni convierte la página en una imagen.
 - **Lo borrado desaparece.** El texto eliminado no se puede extraer de la copia.
-- **Todo ocurre en tu Mac.** Sin conexión, cuentas ni telemetría.
+- **Todo ocurre en tu dispositivo.** Sin conexión, cuentas ni telemetría.
 
 ## Instalación
 
@@ -50,6 +50,19 @@ open build
 
 El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple Silicon e Intel. Solo se ha probado en Apple Silicon con macOS 27.
 
+### En iPhone y iPad
+
+Tiene las mismas funciones, adaptadas al tacto: un toque selecciona, otro sobre lo mismo edita, y lo seleccionado se mueve arrastrándolo. Requiere iOS o iPadOS 17.
+
+No está en la App Store: hay que compilarla con Xcode instalado.
+
+```sh
+scripts/make-ios-app.sh                              # para el simulador
+scripts/make-ios-app.sh dispositivo mi.mobileprovision   # firmada para tu iPhone o iPad
+```
+
+Para instalarla en un dispositivo necesitas un perfil de Apple que lo incluya. Solo se ha probado en el simulador, con iOS 27.
+
 ## Límites conocidos
 
 - Se edita por líneas: el párrafo no se recoloca al alargar una.
@@ -63,7 +76,7 @@ El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple
 
 ## Cómo funciona
 
-[PDFium](https://pdfium.googlesource.com/pdfium/) muestra las páginas y localiza cada elemento; [qpdf](https://qpdf.org) cambia solo la instrucción afectada y deja igual el resto. La interfaz está hecha con SwiftUI y AppKit.
+[PDFium](https://pdfium.googlesource.com/pdfium/) muestra las páginas y localiza cada elemento; [qpdf](https://qpdf.org) cambia solo la instrucción afectada y deja igual el resto. La interfaz está hecha con SwiftUI, con AppKit en el Mac y UIKit en iPhone y iPad.
 
 - [GUIA.md](GUIA.md): diseño, decisiones técnicas y resultados de cada fase.
 - [CLAUDE.md](CLAUDE.md): reglas del proyecto. Se ha desarrollado con [Claude Code](https://claude.com/claude-code).
@@ -71,7 +84,7 @@ El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple
 
 ## English
 
-PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, reorders, rotates or deletes pages, merges, splits or extracts PDFs, searches text, highlights, adds notes and places your handwritten signature. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface is in Spanish. [Download the latest release](https://github.com/Sh909/pdf-simple/releases/latest); it is not notarized, so the first time allow it in System Settings › Privacy & Security. To build it yourself, install the Command Line Tools and CMake, then run `scripts/make-app.sh`.
+PDF Simple is a free, native PDF editor for macOS 14+ written in Swift (SwiftUI and AppKit), using PDFium for rendering and qpdf for editing. It edits, moves, adds and deletes real text and images inside the PDF, changes fonts, sizes and colors, reorders, rotates or deletes pages, merges, splits or extracts PDFs, searches text, highlights, adds notes and places your handwritten signature. The original file is never modified, deleted text cannot be recovered from the saved copy, and everything runs locally. The interface is in Spanish. [Download the latest release](https://github.com/Sh909/pdf-simple/releases/latest); it is not notarized, so the first time allow it in System Settings › Privacy & Security. To build it yourself, install the Command Line Tools and CMake, then run `scripts/make-app.sh`. The iPhone and iPad version (iOS 17+) has the same features and must be built from source with `scripts/make-ios-app.sh`; so far it has only been tested in the simulator.
 
 ## Licencia
 

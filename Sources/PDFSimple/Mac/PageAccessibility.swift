@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PDFEngine
 
@@ -120,3 +121,4 @@ final class FieldAccessibility: NSAccessibilityElement {
         return true
     }
 }
+#endif

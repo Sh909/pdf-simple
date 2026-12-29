@@ -1,25 +1,29 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-let pdfium = "\(Context.packageDirectory)/Vendor/PDFium"
-let qpdf = "\(Context.packageDirectory)/Vendor/QPDF"
+// make-ios-app.sh compila para iPhone y iPad con PDFSIMPLE_SDK=iphoneos o iphonesimulator.
+let vendor = "\(Context.packageDirectory)/Vendor", sdk = Context.environment["PDFSIMPLE_SDK"]
+let pdfium = sdk.map { "\(vendor)/\($0)/PDFium" } ?? "\(vendor)/PDFium"
+let qpdf = sdk.map { "\(vendor)/\($0)/QPDF" } ?? "\(vendor)/QPDF/lib"
+let headers = "\(vendor)/QPDF/include"
+// En el Mac, make-app.sh sustituye esta ruta por Contents/Frameworks.
+let runPath = sdk == nil ? pdfium : "@executable_path/Frameworks"
 
 let package = Package(
     name: "PDFSimple",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v14), .iOS(.v17)],
     targets: [
         .target(
             name: "CPDFium",
             linkerSettings: [
-                // make-app.sh sustituye esta ruta por Contents/Frameworks.
-                .unsafeFlags(["-L\(pdfium)", "-Xlinker", "-rpath", "-Xlinker", pdfium]),
+                .unsafeFlags(["-L\(pdfium)", "-Xlinker", "-rpath", "-Xlinker", runPath]),
                 .linkedLibrary("pdfium"),
             ]),
         .target(
             name: "CQPDF",
-            cxxSettings: [.unsafeFlags(["-I\(qpdf)/include"])],
+            cxxSettings: [.unsafeFlags(["-I\(headers)"])],
             linkerSettings: [
-                .unsafeFlags(["-L\(qpdf)/lib"]),
+                .unsafeFlags(["-L\(qpdf)"]),
                 .linkedLibrary("qpdf"), .linkedLibrary("jpeg"), .linkedLibrary("z"), .linkedLibrary("c++"),
             ]),
         .target(name: "PDFEngine", dependencies: ["CPDFium", "CQPDF"]),

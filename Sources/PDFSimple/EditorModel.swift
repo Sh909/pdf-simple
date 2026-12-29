@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 import Foundation
 import Observation
 import PDFEngine
@@ -200,6 +200,9 @@ enum TextEntry {
     var passwordRequest: PasswordRequest?
     @ObservationIgnored private var openID = 0
     @ObservationIgnored private var lastRevisionID = 0
+    /// Lo que se está abriendo son cambios que quedaron sin guardar.
+    @ObservationIgnored private var isRecovering = false
+    @ObservationIgnored private var keptRevision: Int?
     /// Hay una pregunta sobre cambios sin guardar en pantalla.
     @ObservationIgnored var isConfirming = false
     @ObservationIgnored var keyMonitor: Any?
@@ -237,11 +240,12 @@ enum TextEntry {
     func open(_ url: URL, adding others: [URL] = []) async {
         openID += 1
         cancelRecognition()
+        isRecovering = false
         let id = openID
         isLoading = true
         filesToAdd = others
         cancelPassword(passwordRequest)
-        let data = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: url) }.value
+        let data = await Task.detached(priority: .userInitiated) { try? FileAccess.read(url) }.value
         guard id == openID else { return }
         guard let data else {
             isLoading = false
@@ -266,6 +270,29 @@ enum TextEntry {
         request?.reply?(nil)
     }
 
+    // MARK: Recuperar
+
+    /// iOS puede cerrar la app en segundo plano: los cambios sin guardar se dejan en su carpeta privada.
+    func keepRecovery(in store: RecoveryStore) async {
+        await finishTextEditing()
+        guard let revision else { return }
+        guard hasUnsavedChanges else { store.clear(); keptRevision = nil; return }
+        guard keptRevision != revision.id, let data = try? await revision.document.engine.export(pages: revision.pages) else { return }
+        // Mientras tanto se ha podido guardar, cerrar o seguir editando.
+        guard self.revision?.id == revision.id, hasUnsavedChanges else { return }
+        let name = revision.document.name
+        if await Task.detached(operation: { (try? store.save(data, name: name)) != nil }).value { keptRevision = revision.id }
+    }
+
+    /// Vuelve a abrir lo que quedó sin guardar. Sigue pendiente de guardar.
+    func recover(from store: RecoveryStore) async {
+        guard document == nil, let (data, url) = store.load() else { return }
+        openID += 1
+        isLoading = true
+        isRecovering = true
+        await load(data, url: url, password: nil, id: openID)
+    }
+
     private func load(_ data: Data, url: URL, password: String?, id: Int) async {
         let result: Result<PDFEngine, Error>
         do { result = .success(try await PDFEngine(data: data, password: password)) } catch { result = .failure(error) }
@@ -278,10 +305,12 @@ enum TextEntry {
             selection = nil
             let opened = newRevision(OpenDocument(engine: engine, url: url), Array(engine.pageSizes.indices))
             revision = opened
-            savedID = opened.id
+            savedID = isRecovering ? 0 : opened.id
             currentPage = 0
             selectedPages = Set(opened.pages.prefix(1))
-            openNotice = Self.notice(for: engine)
+            openNotice = isRecovering ? OpenNotice(title: "Cambios recuperados", message: "PDF Simple se cerró antes de que guardaras una copia de «\(url.lastPathComponent)». Aquí están tus cambios.")
+                : Self.notice(for: engine)
+            isRecovering = false
             hasExplainedPictures = false
             hasExplainedCalculations = false
             tool = .none
@@ -317,7 +346,7 @@ enum TextEntry {
     func explainPicture(asked: Bool = false) {
         guard asked || !hasExplainedPictures else { return }
         hasExplainedPictures = true
-        showHint("Esta página es una imagen, quizá escaneada: su texto no se puede editar. Para buscar en él, usa Página › Reconocer texto.")
+        showHint("Esta página es una imagen, quizá escaneada: su texto no se puede editar. \(Platform.recognizeHint)")
     }
 
     private static func message(for error: Error, name: String) -> String {
@@ -448,10 +477,13 @@ enum TextEntry {
         }
     }
 
-    @discardableResult func replaceImage(with url: URL) async -> Bool {
+    @discardableResult func replaceImage(with url: URL) async -> Bool { await replaceImage { try await Self.readImage(url) } }
+    @discardableResult func replaceImage(with data: Data) async -> Bool { await replaceImage { try NewImage(data: data) } }
+
+    private func replaceImage(_ read: () async throws -> NewImage) async -> Bool {
         guard canReplaceImage, let selection else { return false }
         return await editImage(selection, failure: "No se ha podido reemplazar la imagen") { engine in
-            try await engine.replacingImage(selection.element, page: selection.page, with: Self.readImage(url))
+            try await engine.replacingImage(selection.element, page: selection.page, with: read())
         }
     }
 
@@ -579,6 +611,10 @@ enum TextEntry {
         await addImage({ try await Self.readImage(url) }) { $0.initialBox(around: $1, page: $2) }
     }
 
+    @discardableResult func addImage(data: Data) async -> Bool {
+        await addImage({ try NewImage(data: data) }) { $0.initialBox(around: $1, page: $2) }
+    }
+
     private func addImage(_ read: @escaping () async throws -> NewImage, box: @escaping (NewImage, CGPoint, CGSize) -> CGRect) async -> Bool {
         await finishTextEditing()
         guard canAdd, let document, pages.indices.contains(currentPage) else { return false }
@@ -594,7 +630,7 @@ enum TextEntry {
 
     private static func readImage(_ url: URL) async throws -> NewImage {
         try await Task.detached(priority: .userInitiated) {
-            guard let data = try? Data(contentsOf: url) else { throw PDFError.unreadableImage }
+            guard let data = try? FileAccess.read(url) else { throw PDFError.unreadableImage }
             return try NewImage(data: data)
         }.value
     }
@@ -757,8 +793,7 @@ enum TextEntry {
         await finishTextEditing()
         let text = await textOfPages(at: position)
         guard !text.isEmpty else { showHint("Aquí no hay texto que copiar. Si es un escaneado, reconoce antes su texto."); return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        Platform.copy(text)
         showHint("Texto copiado.")
     }
 
@@ -940,7 +975,7 @@ enum TextEntry {
 
     /// Lee un PDF y pide su contraseña las veces que haga falta. Cancelar devuelve CancellationError.
     private func readForAdding(_ url: URL) async -> Result<PDFEngine, any Error> {
-        guard let data = await Task.detached(priority: .userInitiated, operation: { try? Data(contentsOf: url) }).value else { return .failure(PDFError.damaged) }
+        guard let data = await Task.detached(priority: .userInitiated, operation: { try? FileAccess.read(url) }).value else { return .failure(PDFError.damaged) }
         var password: String?
         while true {
             do { return .success(try await PDFEngine(data: data, password: password)) }
@@ -1012,6 +1047,22 @@ enum TextEntry {
             errorTitle = "No se ha podido guardar"
             errorMessage = Self.saveMessage(for: error, folder: folder)
             return false
+        }
+    }
+
+    /// Copia para enviar a otra app. No cuenta como guardar los cambios: nadie asegura que se quede en algún sitio.
+    func copyToShare(in folder: URL) async -> URL? {
+        await finishTextEditing()
+        guard let revision, !isSaving, !isEditing else { return nil }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            let data = try await revision.document.engine.export(pages: revision.pages), name = revision.document.name
+            return try await Task.detached { try CopyWriter.write(data, copyOf: name, in: folder) }.value
+        } catch {
+            errorTitle = "No se ha podido preparar la copia"
+            errorMessage = Self.saveMessage(for: error, folder: folder)
+            return nil
         }
     }
 

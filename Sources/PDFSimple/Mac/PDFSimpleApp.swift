@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 @main struct PDFSimpleApp: App {
@@ -45,7 +46,7 @@ import SwiftUI
                 Button("Reemplazar imagen…") { Task { await model.chooseImageAndReplace() } }.disabled(!model.canReplaceImage)
             }
             CommandMenu("Anotar") { AnnotationCommands(model: model, hasShortcuts: true) }
-            CommandMenu("Página") { PageCommands(model: model, position: model.currentPage, hasShortcuts: true) }
+            CommandMenu("Página") { PageCommands(model: model, position: model.currentPage, hasShortcuts: true, isCurrentPage: true) }
             CommandGroup(before: .toolbar) {
                 Group {
                     Button("Acercar") { model.zoomIn() }.keyboardShortcut("+")
@@ -86,3 +87,4 @@ import SwiftUI
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
+#endif

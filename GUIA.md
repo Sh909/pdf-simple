@@ -328,6 +328,28 @@ Límites:
 - El texto reconocido no se puede corregir ni editar.
 - Las fórmulas no se leen bien. La letra manuscrita no se ha probado.
 
+### Fase 17. iPhone y iPad
+
+- [x] El motor y el modelo son los mismos en las tres plataformas; solo cambia la interfaz.
+- [x] Se edita, mueve, añade, marca, firma y rellena con el dedo, y se guarda una copia en la carpeta elegida.
+- [x] Los cambios sin guardar se recuperan si el sistema cierra la app en segundo plano.
+- [x] Los tests del Mac siguen pasando.
+- [ ] Probarla en un iPhone y un iPad de verdad.
+
+**Resultado (28-12-2026): superada en el simulador, sin probar en dispositivos.** En un iPhone 17 y un iPad Air con iOS 27.2 se probó tocando la pantalla: editar y añadir texto, mover una imagen, añadir una foto, resaltar, firmar, rellenar formularios, buscar, girar y reordenar páginas, reconocer un escaneado, dividir, guardar, compartir y recuperar cambios. La copia de un formulario se abrió después con PDFKit en el Mac: llevaba el campo escrito y la marca.
+
+Decisiones:
+- Se compila con SwiftPM y el SDK de Xcode, sin `.xcodeproj`. `make-ios-app.sh` monta la app.
+- Un toque selecciona y otro sobre lo mismo edita. Un dedo solo arrastra lo ya seleccionado; si no, desplaza la página.
+- El campo de texto vive fuera del zoom y acerca la página si la letra es muy pequeña.
+- La página entera se dibuja con 8 millones de píxeles como máximo; al ampliar, la parte visible se dibuja aparte.
+- Las fotos HEIC se convierten a JPEG antes de añadirlas.
+- Al pasar a segundo plano, lo no guardado se deja en la carpeta privada de la app. Se borra al guardar o descartar.
+
+Límites:
+- Un documento cada vez, también en el iPad.
+- Sin probar: Apple Pencil, teclado físico, VoiceOver, iCloud Drive y versiones anteriores a iOS 27.
+
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.
 
@@ -353,5 +375,7 @@ No añadas al repositorio documentos con datos personales.
 5. Comprobar que el original sigue intacto.
 
 ## 9. Distribución
+
+En iPhone y iPad hace falta un perfil de Apple para instalarla, y una cuenta de pago de Apple Developer para TestFlight o la App Store.
 
 La firma local basta para usar la app en tu Mac. Para que otras personas la abran sin avisos de seguridad hacen falta una cuenta de Apple Developer, firma Developer ID (también de `libpdfium.dylib`) y notarización. Queda fuera de esta versión.

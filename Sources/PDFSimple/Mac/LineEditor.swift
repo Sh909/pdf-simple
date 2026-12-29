@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PDFEngine
 
@@ -123,3 +124,4 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
         }
     }
 }
+#endif

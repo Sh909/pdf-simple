@@ -1,4 +1,4 @@
-// Dibuja Resources/AppIcon.icns. Uso: swift scripts/make-icon.swift (solo si cambia el diseño).
+// Dibuja Resources/AppIcon.icns y el icono de iPhone y iPad. Uso: swift scripts/make-icon.swift (solo si cambia el diseño).
 import AppKit
 
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -31,11 +31,13 @@ func outline(_ text: String, font name: String, width: CGFloat, center: CGPoint,
     return shape.copy(using: &fit)!
 }
 
-func draw(_ side: Int) -> Data {
+/// `full`: sin la placa redondeada ni transparencia, porque iOS recorta el icono él mismo.
+func draw(_ side: Int, full: Bool = false) -> Data {
     let c = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    let k = CGFloat(side) / 1024
+                      bitmapInfo: (full ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast).rawValue)!
+    let k = CGFloat(side) / 1024 * (full ? 1024 / 824 : 1)
     c.scaleBy(x: k, y: k)
+    if full { c.translateBy(x: -100, y: -100) }
     let all = CGRect(x: -200, y: -200, width: 1424, height: 1424)
     func gradient(_ stops: [CGColor], _ from: CGPoint, _ to: CGPoint) {
         c.drawLinearGradient(CGGradient(colorsSpace: space, colors: stops as CFArray, locations: nil)!, start: from, end: to, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
@@ -60,13 +62,14 @@ func draw(_ side: Int) -> Data {
         }
     }
     // Placa
-    let plate = CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 186, cornerHeight: 186, transform: nil)
-    shadow(plate, dy: -10, blur: 22, color(0x5A1016, 0.35))
+    let plate = full ? CGPath(rect: CGRect(x: 100, y: 100, width: 824, height: 824), transform: nil)
+        : CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 186, cornerHeight: 186, transform: nil)
+    if !full { shadow(plate, dy: -10, blur: 22, color(0x5A1016, 0.35)) }
     inside(plate) {
         gradient([color(0xFF9A92), color(0xF4544F), color(0xCF1B2B)], CGPoint(x: 400, y: 924), CGPoint(x: 620, y: 100))
         glow(300, 900, 520, 0xFFFFFF, 0.3); glow(860, 160, 460, 0xC01026, 0.5)
     }
-    edge(plate, dy: -6, blur: 10, color(0xFFFFFF, 1)); edge(plate, dy: 8, blur: 22, color(0xCF1B2B, 0.5))
+    if !full { edge(plate, dy: -6, blur: 10, color(0xFFFFFF, 1)); edge(plate, dy: 8, blur: 22, color(0xCF1B2B, 0.5)) }
     /// Filo de luz: brilla arriba a la izquierda y abajo a la derecha, como el vidrio de macOS.
     func rim(_ path: CGPath, _ width: CGFloat, _ strength: CGFloat) {
         let b = path.boundingBoxOfPath
@@ -112,6 +115,7 @@ for size in [16, 32, 128, 256, 512] {
     try draw(size).write(to: set.appendingPathComponent("icon_\(size)x\(size).png"))
     try draw(size * 2).write(to: set.appendingPathComponent("icon_\(size)x\(size)@2x.png"))
 }
+try draw(1024, full: true).write(to: root.appendingPathComponent("Resources/iOS/Assets.xcassets/AppIcon.appiconset/AppIcon.png"))
 let tool = Process()
 tool.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
 tool.arguments = ["-c", "icns", set.path, "-o", root.appendingPathComponent("Resources/AppIcon.icns").path]

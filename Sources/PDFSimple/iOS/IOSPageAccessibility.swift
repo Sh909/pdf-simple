@@ -1,0 +1,93 @@
+#if os(iOS)
+import PDFEngine
+import UIKit
+
+/// Texto o imagen de la página, tal como lo anuncia VoiceOver.
+final class ElementAccessibility: UIAccessibilityElement {
+    let element: PageElement
+    private weak var view: PageView?
+
+    init(_ element: PageElement, in view: PageView) {
+        self.element = element
+        self.view = view
+        super.init(accessibilityContainer: view)
+        accessibilityFrameInContainerSpace = element.bounds
+        accessibilityIdentifier = element.id
+        switch element.kind {
+        case .text(let text): accessibilityLabel = text
+        case .image: accessibilityLabel = "Imagen"
+        case .group: accessibilityLabel = "Contenido agrupado"
+        case .annotation(let annotation):
+            accessibilityLabel = annotation.name
+            accessibilityValue = annotation.text.isEmpty ? nil : annotation.text
+        }
+        accessibilityHint = element.isEditable ? "Toca dos veces para seleccionar. En Acciones está lo que se puede hacer." : "No se puede editar"
+    }
+
+    override var accessibilityTraits: UIAccessibilityTraits {
+        get {
+            var traits: UIAccessibilityTraits = element.kind == .image ? .image : .staticText
+            if view?.selected == element { traits.insert(.selected) }
+            return traits
+        }
+        set {}
+    }
+
+    override func accessibilityActivate() -> Bool { view?.selectFromAccessibility(element); return view != nil }
+
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get {
+            guard element.isEditable else { return nil }
+            func action(_ name: String, _ run: @escaping @MainActor (PageView, PageElement) -> Void) -> UIAccessibilityCustomAction {
+                UIAccessibilityCustomAction(name: name) { [weak view, element] _ in
+                    guard let view else { return false }
+                    view.selectFromAccessibility(element)
+                    run(view, element)
+                    return true
+                }
+            }
+            let remove = action("Borrar") { view, _ in view.deleteSelection() }
+            let moves = [("Mover a la izquierda", -10.0, 0.0), ("Mover a la derecha", 10, 0), ("Subir", 0, -10), ("Bajar", 0, 10)].map { name, dx, dy in
+                action(name) { $0.nudge($1, dx, dy) }
+            }
+            switch element.kind {
+            case .text: return [action("Editar") { $0.beginEditing($1) }, remove] + moves
+            case .image:
+                return [action("Reemplazar") { view, _ in view.replaceImage() },
+                        action("Ampliar") { $0.resize($1, by: 1.1) }, action("Reducir") { $0.resize($1, by: 0.9) }, remove] + moves
+            case .annotation(let annotation):
+                return annotation.type == .other ? [remove] : [action(annotation.type == .note ? "Editar" : "Comentar") { view, _ in view.editNote() }, remove]
+            case .group: return nil
+            }
+        }
+        set {}
+    }
+}
+
+/// Campo de formulario, tal como lo anuncia VoiceOver.
+final class FieldAccessibility: UIAccessibilityElement {
+    private let field: FormField
+    private weak var view: PageView?
+
+    init(_ field: FormField, in view: PageView) {
+        self.field = field
+        self.view = view
+        super.init(accessibilityContainer: view)
+        accessibilityFrameInContainerSpace = field.bounds
+        accessibilityIdentifier = field.id
+        accessibilityLabel = field.label.isEmpty ? field.name : field.label
+        accessibilityValue = switch field.kind {
+        case .check, .radio: field.isOn ? "Marcado" : "Sin marcar"
+        case .text, .choice, .list: field.shownText
+        }
+        accessibilityTraits = field.isReadOnly ? [.button, .notEnabled] : .button
+        accessibilityHint = field.isReadOnly ? "Solo lectura" : field.isRequired ? "Obligatorio" : nil
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard let view, !field.isReadOnly else { return false }
+        view.press(field)
+        return true
+    }
+}
+#endif

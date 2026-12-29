@@ -145,7 +145,9 @@ struct NoteSheet: View {
                 .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.separator) }
                 .accessibilityLabel("Texto de la nota")
             HStack {
+                #if os(macOS)
                 Text("⌘Intro para guardar").font(.caption).foregroundStyle(.secondary)
+                #endif
                 Spacer()
                 Button("Cancelar", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Guardar") { [text, request] in
@@ -155,7 +157,7 @@ struct NoteSheet: View {
                 .keyboardShortcut(.return, modifiers: .command).buttonStyle(.borderedProminent).disabled(isEmpty)
             }
         }
-        .padding(20).frame(width: 400)
+        .sheetBody(width: 400)
         .onAppear { isFocused = true }
     }
 
