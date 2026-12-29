@@ -28,6 +28,7 @@ struct PDFSimpleApp: App {
             CommandGroup(replacing: .newItem) {
                 Button(L("Abrir…")) { model.chooseFile() }.keyboardShortcut("o")
                 Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }.keyboardShortcut("o", modifiers: [.command, .shift])
+                PhotoPDFMenu(model: model)
             }
             CommandGroup(replacing: .saveItem) {
                 Button(L("Guardar copia…")) { Task { await model.chooseFolderAndSave() } }.keyboardShortcut("s").disabled(model.document == nil || model.isSaving || model.isEditing)

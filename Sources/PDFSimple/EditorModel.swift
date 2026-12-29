@@ -26,6 +26,8 @@ enum TextEntry {
 @MainActor final class OpenDocument {
     let engine: PDFEngine
     let url: URL
+    /// Creado en la app: todavía no hay ningún archivo con él, y `url` es solo un nombre y una carpeta.
+    let isNew: Bool
     var name: String { url.lastPathComponent }
     /// Lo comparten todas las versiones del mismo archivo abierto.
     let fileID: UUID
@@ -37,9 +39,10 @@ enum TextEntry {
 
     var pageSizes: [CGSize] { engine.pageSizes }
 
-    init(engine: PDFEngine, url: URL) {
+    init(engine: PDFEngine, url: URL, isNew: Bool = false) {
         self.engine = engine
         self.url = url
+        self.isNew = isNew
         fileID = UUID()
         pageVersions = [:]
         thumbnails = NSCache()
@@ -50,6 +53,7 @@ enum TextEntry {
     init(_ previous: OpenDocument, engine: PDFEngine, changedPages: [Int]) {
         self.engine = engine
         url = previous.url
+        isNew = previous.isNew
         fileID = previous.fileID
         pageVersions = previous.pageVersions.merging(changedPages.map { ($0, UUID()) }) { $1 }
         thumbnails = previous.thumbnails
@@ -178,6 +182,10 @@ enum TextEntry {
     /// Archivos escritos al dividir el PDF.
     private(set) var splitProgress: (done: Int, total: Int)?
     @ObservationIgnored private var splitTask: Task<URL, any Error>?
+    /// Fotos elegidas para un PDF nuevo, mientras se pregunta cómo hacerlo.
+    var photoRequest: PhotoRequest?
+    private(set) var photoProgress: (done: Int, total: Int)?
+    @ObservationIgnored private var photoTask: Task<Void, Never>?
     /// Páginas escaneadas leídas mientras se reconoce su texto. Total 0: aún se están buscando.
     private(set) var recognition: (done: Int, total: Int)?
     @ObservationIgnored private var recognitionTask: Task<PDFEngine.Recognition, any Error>?
@@ -304,24 +312,10 @@ enum TextEntry {
         isLoading = false
         switch result {
         case .success(let engine):
-            undoStack = []
-            redoStack = []
-            selection = nil
-            let opened = newRevision(OpenDocument(engine: engine, url: url), Array(engine.pageSizes.indices))
-            revision = opened
-            savedID = isRecovering ? 0 : opened.id
-            currentPage = 0
-            selectedPages = Set(opened.pages.prefix(1))
+            start(OpenDocument(engine: engine, url: url), isSaved: !isRecovering)
             openNotice = isRecovering ? OpenNotice(title: L("Cambios recuperados"), message: L("PDF Simple se cerró antes de que guardaras una copia de «\(url.lastPathComponent)». Aquí están tus cambios."))
                 : Self.notice(for: engine)
             isRecovering = false
-            hasExplainedPictures = false
-            hasExplainedCalculations = false
-            tool = .none
-            hasChosenStyle = false
-            newTextStyle = NewText.Style()
-            hint = nil
-            zoom = .fit
             let others = filesToAdd
             filesToAdd = []
             if await addPages(from: others), id == openID { goToPage(0) }
@@ -333,6 +327,25 @@ enum TextEntry {
             errorTitle = L("No se ha podido abrir el PDF")
             errorMessage = Self.message(for: error, name: url.lastPathComponent)
         }
+    }
+
+    /// Empieza a editar un documento, sin nada del anterior.
+    private func start(_ document: OpenDocument, isSaved: Bool) {
+        undoStack = []
+        redoStack = []
+        selection = nil
+        let opened = newRevision(document, Array(document.pageSizes.indices))
+        revision = opened
+        savedID = isSaved ? opened.id : 0
+        currentPage = 0
+        selectedPages = Set(opened.pages.prefix(1))
+        hasExplainedPictures = false
+        hasExplainedCalculations = false
+        tool = .none
+        hasChosenStyle = false
+        newTextStyle = NewText.Style()
+        hint = nil
+        zoom = .fit
     }
 
     private static func notice(for engine: PDFEngine) -> OpenNotice? {
@@ -953,6 +966,94 @@ enum TextEntry {
         }
     }
 
+    // MARK: Crear con fotos
+
+    /// Foto elegida. Se lee cuando le toca, para no tenerlas todas en memoria.
+    struct Photo: Sendable {
+        /// nil si solo se conoce su puesto.
+        var name: String?
+        let load: @Sendable () async -> Data?
+    }
+
+    struct PhotoRequest: Identifiable {
+        let id = UUID()
+        let photos: [Photo]
+        /// Donde proponer guardar el PDF.
+        let folder: URL
+    }
+
+    /// Fotos de archivos, por orden de nombre.
+    static func photos(from urls: [URL]) -> [Photo] {
+        urls.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }.map { url in
+            Photo(name: url.lastPathComponent) { await Task.detached(priority: .userInitiated) { try? FileAccess.read(url) }.value }
+        }
+    }
+
+    /// Pregunta cómo hacer un PDF con las fotos, después de resolver qué pasa con el documento abierto.
+    func confirmAndAskAboutPhotos(_ photos: [Photo], folder: URL) async {
+        guard !photos.isEmpty, photoProgress == nil, await confirmDiscardingChanges() else { return }
+        photoRequest = PhotoRequest(photos: photos, folder: folder)
+    }
+
+    /// Abre un PDF nuevo, sin guardar, con una foto por página. Las que no se pueden leer se saltan y se dice cuáles son.
+    func createPDF(from request: PhotoRequest, paper: PhotoPaper) async {
+        guard photoProgress == nil else { return }
+        let task = Task { await makePDF(from: request, paper: paper) }
+        photoTask = task
+        await task.value
+    }
+
+    func cancelPhotos() { photoTask?.cancel() }
+
+    private func makePDF(from request: PhotoRequest, paper: PhotoPaper) async {
+        let before = revision?.id, id = openID, total = request.photos.count
+        photoProgress = (0, total)
+        defer { photoProgress = nil; photoTask = nil }
+        var unread: [String] = []
+        do {
+            let book = try PhotoBook(paper: paper)
+            for (index, photo) in request.photos.enumerated() {
+                do {
+                    guard let data = await photo.load() else { throw PDFError.unreadableImage }
+                    try Task.checkCancellation()
+                    try await book.add(data)
+                } catch PDFError.unreadableImage { unread.append(photo.name ?? "\(index + 1)") }
+                try Task.checkCancellation()
+                photoProgress?.done = index + 1
+            }
+            guard unread.count < total else {
+                errorTitle = L("No se ha podido crear el PDF")
+                errorMessage = L("No se ha podido leer ninguna de las fotos.")
+                return
+            }
+            let engine = try await book.finish()
+            try Task.checkCancellation()
+            await finishTextEditing()
+            // Mientras tanto se ha podido abrir otro archivo o seguir editando el que había.
+            guard id == openID else { return }
+            if revision?.id != before { guard await confirmDiscardingChanges(), id == openID else { return } }
+            openID += 1
+            cancelRecognition()
+            start(OpenDocument(engine: engine, url: request.folder.appendingPathComponent(L("Fotos") + ".pdf"), isNew: true), isSaved: false)
+            openNotice = unread.isEmpty ? nil : OpenNotice(title: L("Faltan fotos"), message:
+                L("Estas fotos no se han podido leer y no están en el PDF: \(unread.prefix(10).joined(separator: ", ") + (unread.count > 10 ? "…" : ""))"))
+        } catch is CancellationError {
+        } catch {
+            errorTitle = L("No se ha podido crear el PDF")
+            errorMessage = L("Prueba con menos fotos o con otras.")
+        }
+    }
+
+    /// Pregunta al cerrar algo sin guardar.
+    var unsavedQuestion: (title: String, message: String) {
+        let name = document?.name ?? ""
+        return document?.isNew == true ? (L("¿Quieres guardar «\(name)»?"), L("Si no lo guardas, se perderá. Tus fotos no se modifican."))
+            : (L("¿Quieres guardar una copia de «\(name)» con los cambios?"), L("Si no la guardas, los cambios se perderán. El original no se modifica."))
+    }
+    var savedTitle: String { document?.isNew == true ? L("PDF guardado") : L("Copia guardada") }
+    /// Lo que sigue igual después de guardar.
+    var untouchedNote: String { document?.isNew == true ? L("Tus fotos no han cambiado.") : L("El original no ha cambiado.") }
+
     // MARK: Unir
 
     /// Abre el primero y le añade los demás al final.
@@ -1069,10 +1170,10 @@ enum TextEntry {
         guard let revision, !isSaving, !isEditing else { return false }
         isSaving = true
         defer { isSaving = false }
-        let document = revision.document, name = document.name
+        let document = revision.document, name = document.name, isNew = document.isNew
         do {
             let data = try await document.engine.export(pages: revision.pages, options: options)
-            let url = try await Task.detached { try CopyWriter.write(data, copyOf: name, mark: L("editado"), in: folder) }.value
+            let url = try await Task.detached { try Self.write(data, name: name, isNew: isNew, in: folder) }.value
             if document.fileID == self.document?.fileID { savedID = revision.id }
             savedNote = Self.note(for: options, before: document.engine.byteCount, after: data.count)
             savedCopy = url
@@ -1084,6 +1185,12 @@ enum TextEntry {
         }
     }
 
+    /// Un documento nuevo no es copia de nada: lleva su nombre tal cual.
+    private nonisolated static func write(_ data: Data, name: String, isNew: Bool, in folder: URL) throws -> URL {
+        isNew ? try CopyWriter.write(data, named: (name as NSString).deletingPathExtension, in: folder)
+            : try CopyWriter.write(data, copyOf: name, mark: L("editado"), in: folder)
+    }
+
     /// Copia para enviar a otra app. No cuenta como guardar los cambios: nadie asegura que se quede en algún sitio.
     func copyToShare(in folder: URL) async -> URL? {
         await finishTextEditing()
@@ -1091,8 +1198,8 @@ enum TextEntry {
         isSaving = true
         defer { isSaving = false }
         do {
-            let data = try await revision.document.engine.export(pages: revision.pages), name = revision.document.name
-            return try await Task.detached { try CopyWriter.write(data, copyOf: name, mark: L("editado"), in: folder) }.value
+            let data = try await revision.document.engine.export(pages: revision.pages), name = revision.document.name, isNew = revision.document.isNew
+            return try await Task.detached { try Self.write(data, name: name, isNew: isNew, in: folder) }.value
         } catch {
             errorTitle = L("No se ha podido preparar la copia")
             errorMessage = Self.saveMessage(for: error, folder: folder)

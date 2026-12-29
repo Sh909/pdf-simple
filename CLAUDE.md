@@ -80,6 +80,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - El texto reconocido (`ocr.cpp`) es invisible y pertenece a su imagen: no se ofrece para editar y se borra con ella.
 - Vision bloquea su hilo: se llama solo desde la cola de `TextRecognizer`, nunca directamente desde una tarea de Swift.
 - Las anotaciones no sirven para tapar ni sustituir contenido.
+- Un PDF hecho con fotos (`cq_book_…`, `PhotoBook`) es un documento nuevo (`isNew`): no tiene original, y los avisos no deben hablar de él.
 - Las páginas de otro PDF se añaden siempre al final del archivo interno (`cq_append_pages`); dónde se ven lo decide la lista de páginas.
 - Con páginas de otro PDF, los nombres de destinos, capas, campos y etiquetas son de su documento: hay que traducirlos (`appendPages`).
 - No llames a `getLabelsForPageRange` si el documento no tiene etiquetas: qpdf se cierra.

@@ -9,6 +9,7 @@
 | Acción | Cómo |
 |---|---|
 | Abrir | Cmd+O o arrastrar |
+| Crear un PDF con fotos | Cmd+N, el botón de la pantalla vacía o arrastrar las fotos a ella |
 | Borrar página | Seleccionar la miniatura y pulsar Supr o "Borrar página" |
 | Reordenar páginas | Arrastrar la miniatura, o ⌥⌘↑ y ⌥⌘↓ |
 | Girar página | ⌘L y ⌘R, el botón de la barra o el menú de la miniatura |
@@ -403,6 +404,24 @@ Límites:
 - No se aceptan zonas que cortan un relleno hecho con otra imagen o con letras.
 - La fuente incrustada conserva el dibujo de las letras que usaba el texto borrado, sin su orden.
 - JBIG2 no se ha probado: no había ningún archivo de muestra.
+
+### Fase 21. Crear un PDF con fotos
+- [x] Elegir varias fotos y obtener un PDF con una por página: en el Mac, desde el menú Archivo (⌘N), la pantalla vacía o soltándolas en ella; en iPhone y iPad, desde Fotos o Archivos.
+- [x] Página A4, Carta o del tamaño de cada foto. En papel, cada página se pone vertical o apaisada como su foto.
+- [x] Las fotos salen derechas, enteras y sin deformar. Se admiten HEIC, JPEG, PNG, TIFF y los demás formatos que lee el sistema.
+- [x] El lugar, la cámara y los comentarios de las fotos no pasan al PDF.
+- [x] Si una foto no se puede leer, se crea el PDF con las demás y se dice cuál falta. Se puede cancelar.
+- [ ] Probarlo en un iPhone de verdad, con fotos que haya que bajar de iCloud.
+
+Decisiones:
+- Un JPEG entra sin volver a comprimirse. HEIC y los formatos que un PDF no admite pasan a JPEG o, si tienen transparencia, a PNG.
+- Las fotos se leen de una en una y se guardan ya comprimidas (`cq_book_add`). El PDF se escribe en un solo bloque, sin copias intermedias: con 100 fotos de 12 megapíxeles (324 MB), el pico de memoria bajó de 2,2 a 1,2 GB.
+- El resultado es un documento nuevo sin guardar (`OpenDocument.isNew`): se guarda como «Fotos.pdf», sin el añadido «editado», y se puede editar como cualquier otro.
+- Orden: el de los toques si vienen de Fotos y el del nombre si son archivos. Después se cambia en las miniaturas.
+
+Límites:
+- De un TIFF con varias páginas solo entra la primera.
+- Las fotos no se pueden añadir como páginas a un PDF ya abierto, ni se corrige la perspectiva de un documento fotografiado.
 
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.

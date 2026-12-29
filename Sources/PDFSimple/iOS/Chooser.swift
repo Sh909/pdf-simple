@@ -1,5 +1,5 @@
 #if os(iOS)
-import ImageIO
+import os
 import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
@@ -25,20 +25,29 @@ import UniformTypeIdentifiers
         return folder
     }
 
-    /// Una foto de la fototeca, en un formato que se puede leer. No necesita permiso: solo se recibe la elegida.
-    static func photo() async -> Data? {
-        let found: PickedPhoto? = await ask(nil) { reply in
+    /// Fotos de la fototeca, en un formato que se puede leer. No necesita permiso: solo se reciben las elegidas.
+    private static func pick(limit: Int) async -> [PickedPhoto] {
+        await ask([PickedPhoto]()) { reply in
             var options = PHPickerConfiguration()
             options.filter = .images
             options.preferredAssetRepresentationMode = .compatible
+            options.selectionLimit = limit
+            // Con números, en el orden en que se tocan.
+            if limit != 1 { options.selection = .ordered }
             let picker = PHPickerViewController(configuration: options)
             picker.delegate = reply
             return picker
         }
-        guard let found else { return nil }
-        return await withCheckedContinuation { done in
-            _ = found.provider.loadDataRepresentation(for: .image) { data, _ in done.resume(returning: data ?? Data()) }
-        }
+    }
+
+    static func photo() async -> Data? {
+        guard let photo = await pick(limit: 1).first else { return nil }
+        return await photo.load() ?? Data()
+    }
+
+    /// Varias fotos, en el orden elegido. Cada una se lee, o se baja de iCloud, cuando se usa.
+    static func photos() async -> [EditorModel.Photo] {
+        await pick(limit: 0).map { photo in EditorModel.Photo(name: photo.provider.suggestedName) { await photo.load() } }
     }
 
     /// Una imagen de Archivos; vacía si no se puede leer.
@@ -131,7 +140,21 @@ import UniformTypeIdentifiers
 }
 
 /// Solo se lee una vez, al recibirla.
-private struct PickedPhoto: @unchecked Sendable { let provider: NSItemProvider }
+private struct PickedPhoto: @unchecked Sendable {
+    let provider: NSItemProvider
+
+    func load() async -> Data? {
+        // Bajarla de iCloud puede tardar: cancelar la tarea corta la descarga.
+        let download = OSAllocatedUnfairLock<Progress?>(uncheckedState: nil)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { done in
+                let progress = provider.loadDataRepresentation(for: .image) { data, _ in done.resume(returning: data) }
+                download.withLockUnchecked { $0 = progress }
+                if Task.isCancelled { progress.cancel() }
+            }
+        } onCancel: { download.withLockUnchecked { $0 }?.cancel() }
+    }
+}
 
 private nonisolated(unsafe) var replyKey = 0
 
@@ -154,20 +177,7 @@ private final class Reply<T: Sendable>: NSObject, UIDocumentPickerDelegate, PHPi
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { send(none) }
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
-        send(results.first.map { PickedPhoto(provider: $0.itemProvider) } as? T ?? none)
-    }
-}
-
-/// Las fotos del iPhone suelen ser HEIC, que un PDF no admite: se pasan a JPEG. PNG y JPEG quedan como están.
-enum PhotoFormat {
-    static func compatible(_ data: Data) -> Data {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let name = CGImageSourceGetType(source) as String?,
-              let type = UTType(name), type != .png, type != .jpeg else { return data }
-        let result = NSMutableData()
-        guard let target = CGImageDestinationCreateWithData(result, UTType.jpeg.identifier as CFString, 1, nil) else { return data }
-        // Conserva la orientación.
-        CGImageDestinationAddImageFromSource(target, source, 0, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
-        return CGImageDestinationFinalize(target) ? result as Data : data
+        send(results.map { PickedPhoto(provider: $0.itemProvider) } as? T ?? none)
     }
 }
 #endif

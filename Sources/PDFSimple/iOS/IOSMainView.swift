@@ -27,8 +27,14 @@ struct MainView: View {
         .sheet(isPresented: $model.isChoosingCopy) { if let document = model.document { CopySheet(model: model, engine: document.engine) } }
         .sheet(item: $model.noteRequest) { NoteSheet(model: model, request: $0) }
         .sheet(isPresented: $model.isCreatingSignature) { SignatureSheet(model: model) }
+        .sheet(item: $model.photoRequest) { PhotoSheet(model: model, request: $0) }
         .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first(where: \.isPDF) else { return false }
+            guard let url = urls.first(where: \.isPDF) else {
+                let photos = urls.filter(\.isPhoto)
+                guard model.document == nil, !photos.isEmpty else { return false }
+                Task { await model.confirmAndAskAboutPhotos(EditorModel.photos(from: photos), folder: .documentsDirectory) }
+                return true
+            }
             Task { await model.confirmAndOpen(url) }
             return true
         }
@@ -74,6 +80,7 @@ struct MainView: View {
             } actions: {
                 Button(L("Abrir PDF…")) { model.chooseFile() }.buttonStyle(.borderedProminent)
                 Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }
+                PhotoPDFMenu(model: model)
             }
         }
     }
@@ -188,6 +195,7 @@ struct MainView: View {
         Section {
             Button(L("Abrir otro PDF…"), systemImage: "folder") { model.chooseFile() }
             Button(L("Unir varios PDF…"), systemImage: "doc.on.doc") { model.chooseFilesAndMerge() }
+            PhotoPDFMenu(model: model)
             Button(L("Cerrar"), systemImage: "xmark") { Task { await model.confirmAndClose() } }
             LanguageMenu()
             Button(L("Acerca de PDF Simple"), systemImage: "info.circle") { showsAbout = true }
@@ -202,6 +210,14 @@ struct ImageSources: View {
     var body: some View {
         Button(L("Fotos"), systemImage: "photo.on.rectangle") { Task { await choose(.photos) } }
         Button(L("Archivos"), systemImage: "folder") { Task { await choose(.files) } }
+    }
+}
+
+struct PhotoPDFMenu: View {
+    let model: EditorModel
+
+    var body: some View {
+        Menu(L("Crear PDF con fotos"), systemImage: "photo.stack") { ImageSources { source in await model.choosePhotosAndCreate(from: source) } }
     }
 }
 
@@ -244,10 +260,10 @@ struct ModelAlerts: ViewModifier {
             .alert(model.openNotice?.title ?? "", isPresented: isPresent($model.openNotice), presenting: model.openNotice) { _ in
                 Button(L("Entendido")) {}
             } message: { Text($0.message) }
-            .alert(L("Copia guardada"), isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { _ in
+            .alert(model.savedTitle, isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { _ in
                 Button(L("Aceptar")) {}
             } message: { url in
-                Text(L("Se ha guardado «\(url.lastPathComponent)» en «\(EditorModel.shownName(of: url.deletingLastPathComponent()))».") + " " + (model.savedNote.map { $0 + " " } ?? "") + L("El original no ha cambiado."))
+                Text(L("Se ha guardado «\(url.lastPathComponent)» en «\(EditorModel.shownName(of: url.deletingLastPathComponent()))».") + " " + (model.savedNote.map { $0 + " " } ?? "") + model.untouchedNote)
             }
             .alert(L("PDF protegido"), isPresented: isPresent($model.passwordRequest), presenting: model.passwordRequest) { request in
                 SecureField(L("Contraseña"), text: $password)
@@ -285,6 +301,8 @@ struct ProgressPanel: View {
             }
         } else if let split = model.splitProgress {
             panel(cancel: model.cancelSplit) { ProgressView(L("\(split.done) de \(split.total) archivos"), value: Double(split.done), total: Double(split.total)) }
+        } else if let photos = model.photoProgress {
+            panel(cancel: model.cancelPhotos) { ProgressView(L("\(photos.done) de \(photos.total) fotos"), value: Double(photos.done), total: Double(photos.total)) }
         } else if model.isLoading || model.isSaving || (model.isAddingFiles && model.passwordRequest == nil) {
             ProgressView().controlSize(.large)
         }

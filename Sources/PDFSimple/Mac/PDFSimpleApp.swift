@@ -20,6 +20,7 @@ struct PDFSimpleApp: App {
             CommandGroup(replacing: .newItem) {
                 Button(L("Abrir…")) { model.chooseFile() }.keyboardShortcut("o")
                 Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }.keyboardShortcut("o", modifiers: [.command, .shift])
+                Button(L("Crear PDF con fotos…")) { model.choosePhotosAndCreate() }.keyboardShortcut("n")
             }
             CommandGroup(replacing: .saveItem) {
                 Button(L("Cerrar")) { closeKeyWindow() }.keyboardShortcut("w")

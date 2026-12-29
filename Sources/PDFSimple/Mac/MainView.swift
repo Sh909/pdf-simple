@@ -20,11 +20,15 @@ struct MainView: View {
             .sheet(isPresented: $model.isChoosingCopy) { if let document = model.document { CopySheet(model: model, engine: document.engine) } }
             .sheet(item: $model.noteRequest) { NoteSheet(model: model, request: $0) }
             .sheet(isPresented: $model.isCreatingSignature) { SignatureSheet(model: model) }
+            .sheet(item: $model.photoRequest) { PhotoSheet(model: model, request: $0) }
             .dropDestination(for: URL.self) { urls, _ in
                 guard let url = urls.first else { return false }
                 // Varios PDF a la vez se unen.
                 let pdfs = urls.filter(\.isPDF)
                 if pdfs.count > 1 { Task { await model.confirmAndMerge(pdfs) }; return true }
+                // Sin documento, las fotos forman uno nuevo.
+                let photos = urls.filter(\.isPhoto)
+                if model.document == nil, !photos.isEmpty { Task { await model.confirmAndAskAboutPhotos(photos) }; return true }
                 // Una imagen se añade a la página; cualquier otro archivo se abre.
                 let type = UTType(filenameExtension: url.pathExtension)
                 if model.canAdd || model.isEditingText, type == .png || type == .jpeg { Task { await model.addImage(from: url) } }
@@ -48,11 +52,11 @@ struct MainView: View {
                 // VoiceOver lee los avisos que aparecen sobre la página.
                 if let text { AccessibilityNotification.Announcement(text).post() }
             }
-            .alert(L("Copia guardada"), isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { url in
+            .alert(model.savedTitle, isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { url in
                 Button(L("Aceptar")) {}
                 Button(L("Mostrar en el Finder")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             } message: { url in
-                Text(L("Se ha guardado «\(url.lastPathComponent)» en «\(url.deletingLastPathComponent().lastPathComponent)».") + " " + (model.savedNote.map { $0 + " " } ?? "") + L("El original no ha cambiado."))
+                Text(L("Se ha guardado «\(url.lastPathComponent)» en «\(url.deletingLastPathComponent().lastPathComponent)».") + " " + (model.savedNote.map { $0 + " " } ?? "") + model.untouchedNote)
             }
             .alert(L("PDF protegido"), isPresented: isPresent($model.passwordRequest), presenting: model.passwordRequest) { request in
                 SecureField(L("Contraseña"), text: $password)
@@ -94,9 +98,11 @@ struct MainView: View {
             } description: {
                 Text(L("Arrastra un PDF aquí o ábrelo desde tu Mac."))
             } actions: {
-                HStack(spacing: 16) {
+                // Uno debajo de otro: en fila, los textos largos se cortan.
+                VStack(spacing: 12) {
                     Button(L("Abrir PDF…")) { model.chooseFile() }.buttonStyle(.borderedProminent)
                     Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }
+                    Button(L("Crear PDF con fotos…")) { model.choosePhotosAndCreate() }
                     LanguageMenu().menuStyle(.borderlessButton).fixedSize()
                 }
             }
@@ -119,6 +125,12 @@ struct MainView: View {
             VStack(spacing: 12) {
                 ProgressView(L("\(split.done) de \(split.total) archivos"), value: Double(split.done), total: Double(split.total)).frame(width: 220)
                 Button(L("Cancelar"), role: .cancel) { model.cancelSplit() }.keyboardShortcut(.cancelAction)
+            }
+            .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        } else if let photos = model.photoProgress {
+            VStack(spacing: 12) {
+                ProgressView(L("\(photos.done) de \(photos.total) fotos"), value: Double(photos.done), total: Double(photos.total)).frame(width: 220)
+                Button(L("Cancelar"), role: .cancel) { model.cancelPhotos() }.keyboardShortcut(.cancelAction)
             }
             .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         } else if model.isLoading || model.isSaving || (model.isAddingFiles && model.passwordRequest == nil) {
@@ -308,6 +320,21 @@ extension EditorModel {
         if !urls.isEmpty { Task { await addPages(from: urls, at: position + 1) } }
     }
 
+    func choosePhotosAndCreate() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = true
+        panel.message = L("Elige las fotos. Cada una será una página, por orden de nombre; después podrás reordenarlas.")
+        panel.prompt = L("Elegir")
+        guard panel.runModal() == .OK else { return }
+        Task { [urls = panel.urls] in await confirmAndAskAboutPhotos(urls) }
+    }
+
+    func confirmAndAskAboutPhotos(_ urls: [URL]) async {
+        guard let first = urls.first else { return }
+        await confirmAndAskAboutPhotos(Self.photos(from: urls), folder: first.deletingLastPathComponent())
+    }
+
     private func chooseImage(message: String, prompt: String) -> URL? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.png, .jpeg]
@@ -338,7 +365,7 @@ extension EditorModel {
     /// Pide la carpeta y guarda. Devuelve si la copia se ha guardado.
     @discardableResult func chooseFolderAndSave(options: CopyOptions = CopyOptions()) async -> Bool {
         await finishTextEditingBeforePanel()
-        guard !isSaving, let folder = chooseFolder(message: L("Elige la carpeta donde guardar la copia. El original no se modificará.")) else { return false }
+        guard !isSaving, let folder = chooseFolder(message: document?.isNew == true ? L("Elige la carpeta donde guardar el PDF.") : L("Elige la carpeta donde guardar la copia. El original no se modificará.")) else { return false }
         return await saveCopy(in: folder, options: options)
     }
 
@@ -374,13 +401,13 @@ extension EditorModel {
     /// Si hay cambios sin guardar, pregunta qué hacer. Devuelve si se puede continuar.
     func confirmDiscardingChanges() async -> Bool {
         await finishTextEditingBeforePanel()
-        guard hasUnsavedChanges, let document else { return true }
+        guard hasUnsavedChanges, document != nil else { return true }
         guard !isConfirming else { return false }
         isConfirming = true
         defer { isConfirming = false }
         let alert = NSAlert()
-        alert.messageText = L("¿Quieres guardar una copia de «\(document.name)» con los cambios?")
-        alert.informativeText = L("Si no la guardas, los cambios se perderán. El original no se modifica.")
+        alert.messageText = unsavedQuestion.title
+        alert.informativeText = unsavedQuestion.message
         alert.addButton(withTitle: L("Guardar copia…"))
         alert.addButton(withTitle: L("Cancelar"))
         let discard = alert.addButton(withTitle: L("No guardar"))

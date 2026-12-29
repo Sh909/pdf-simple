@@ -41,9 +41,15 @@ extension EditorModel {
         }
     }
 
+    /// De Fotos llegan en el orden en que se tocan; de Archivos, por orden de nombre.
+    func choosePhotosAndCreate(from source: ImageSource = .photos) async {
+        let photos = source == .photos ? await Chooser.photos() : Self.photos(from: await Chooser.files([.image], multiple: true))
+        await confirmAndAskAboutPhotos(photos, folder: .documentsDirectory)
+    }
+
     private func chooseImage(_ source: ImageSource) async -> Data? {
         guard let data = source == .photos ? await Chooser.photo() : await Chooser.imageFile() else { return nil }
-        return await Task.detached(priority: .userInitiated) { PhotoFormat.compatible(data) }.value
+        return await Task.detached(priority: .userInitiated) { NewImage.compatible(data) }.value
     }
 
     func chooseImageAndAdd(from source: ImageSource = .photos) async {
@@ -111,12 +117,12 @@ extension EditorModel {
     /// Si hay cambios sin guardar, pregunta qué hacer. Devuelve si se puede continuar.
     func confirmDiscardingChanges() async -> Bool {
         await finishTextEditing()
-        guard hasUnsavedChanges, let document else { return true }
+        guard hasUnsavedChanges, document != nil else { return true }
         guard !isConfirming else { return false }
         isConfirming = true
         defer { isConfirming = false }
-        let answer = await Chooser.ask(L("¿Quieres guardar una copia de «\(document.name)» con los cambios?"),
-                                       message: L("Si no la guardas, los cambios se perderán. El original no se modifica."),
+        let answer = await Chooser.ask(unsavedQuestion.title,
+                                       message: unsavedQuestion.message,
                                        options: [(L("Guardar copia…"), .default), (L("No guardar"), .destructive), (L("Cancelar"), .cancel)])
         switch answer {
         case 0:

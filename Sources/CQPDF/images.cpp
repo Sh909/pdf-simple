@@ -2,6 +2,7 @@
 #include "matrix.hpp"
 #include <cmath>
 #include <map>
+#include <qpdf/Pl_Flate.hh>
 
 namespace {
 /// Un nivel de `q`: las instrucciones que cambian el estado gráfico, para poder repetirlas.
@@ -72,6 +73,14 @@ Image &find(Content &c, int index, int texts, int images) {
 }
 OH bytes(Content &c, const uint8_t *p, size_t n) { return c.pdf.newStream(std::string(reinterpret_cast<const char *>(p), n)); }
 
+/// Píxeles comprimidos sin pérdida.
+OH packed(Content &c, const uint8_t *p, size_t n) {
+    Pl_Buffer all("comprimido"); Pl_Flate flate("flate", &all, Pl_Flate::a_deflate);
+    flate.write(p, n); flate.finish();
+    auto x = c.pdf.newStream(all.getString()); x.getDict().replaceKey("/Filter", OH::newName("/FlateDecode"));
+    return x;
+}
+
 /// Guarda la imagen entre los recursos de la página y devuelve su nombre.
 std::string addImage(Content &c, cq_new_image const &image) {
     auto header = [&](OH stream, int components) {
@@ -81,7 +90,7 @@ std::string addImage(Content &c, cq_new_image const &image) {
         d.replaceKey("/BitsPerComponent", OH::newInteger(8));
         d.replaceKey("/ColorSpace", OH::newName(components == 1 ? "/DeviceGray" : "/DeviceRGB"));
     };
-    auto x = bytes(c, image.data, image.size); header(x, image.components);
+    auto x = image.jpeg ? bytes(c, image.data, image.size) : packed(c, image.data, image.size); header(x, image.components);
     if (image.jpeg) x.getDict().replaceKey("/Filter", OH::newName("/DCTDecode"));
     if (image.iccSize) {
         auto icc = bytes(c, image.icc, image.iccSize); icc.getDict().replaceKey("/N", OH::newInteger(image.components));
@@ -89,7 +98,7 @@ std::string addImage(Content &c, cq_new_image const &image) {
         x.getDict().replaceKey("/ColorSpace", OH::newArray(std::vector<OH>{OH::newName("/ICCBased"), icc}));
     }
     if (image.alphaSize) {
-        auto mask = bytes(c, image.alpha, image.alphaSize); header(mask, 1); x.getDict().replaceKey("/SMask", mask);
+        auto mask = packed(c, image.alpha, image.alphaSize); header(mask, 1); x.getDict().replaceKey("/SMask", mask);
     }
     auto all = c.ownResource("/XObject"); std::string name;
     for (int i = 1; all.hasKey(name = "/PSI" + std::to_string(i)); ++i) {}
@@ -135,3 +144,58 @@ int cq_add_image(const uint8_t *p, size_t n, const char *password, int page, con
         c.write(out, on);
     });
 }
+
+namespace {
+/// Recoge el PDF en un único bloque: con muchas fotos, cada copia de más son cientos de megas.
+class Sink : public Pipeline {
+    uint8_t *data = nullptr; size_t size = 0, capacity = 0;
+public:
+    explicit Sink(size_t expected) : Pipeline("salida", nullptr) { grow(expected); }
+    ~Sink() override { free(data); }
+    void grow(size_t to) {
+        auto more = static_cast<uint8_t *>(realloc(data, to));
+        if (!more) throw std::bad_alloc();
+        data = more; capacity = to;
+    }
+    void write(unsigned char const *p, size_t n) override {
+        if (size + n > capacity) grow(size + n + capacity / 4);
+        memcpy(data + size, p, n); size += n;
+    }
+    void finish() override {}
+    uint8_t *take(size_t *n) { *n = size; auto all = data; data = nullptr; size = capacity = 0; return all; }
+};
+} // namespace
+
+struct cq_book { std::unique_ptr<QPDF> pdf = std::make_unique<QPDF>(); size_t expected = 1 << 16; };
+
+
+cq_book *cq_book_new(void) {
+    try { auto book = std::make_unique<cq_book>(); book->pdf->emptyPDF(); return book.release(); } catch (std::exception &) { return nullptr; }
+}
+
+int cq_book_add(cq_book *book, const cq_new_image *image, const double *m, double width, double height, char *err, size_t en) {
+    return guard(err, en, [&] {
+        if (!book->pdf) throw std::runtime_error("PDF ya terminado");
+        auto &pdf = *book->pdf;
+        auto page = pdf.makeIndirectObject(OH::parse("<< /Type /Page /Resources << >> >>"));
+        page.replaceKey("/MediaBox", OH::newArray(std::vector<OH>{OH::newInteger(0), OH::newInteger(0), OH::newReal(width, 3), OH::newReal(height, 3)}));
+        page.replaceKey("/Contents", pdf.newStream(""));
+        Content c(pdf, page);
+        c.append(cm({m[0], m[1], m[2], m[3], m[4], m[5]}) + addImage(c, *image) + " Do ");
+        QPDFPageDocumentHelper(pdf).addPage(page, false);
+        book->expected += image->jpeg ? image->size + image->iccSize + 4096 : 0;
+    });
+}
+
+int cq_book_write(cq_book *book, uint8_t **out, size_t *on, char *err, size_t en) {
+    return guard(err, en, [&] {
+        if (!book->pdf) throw std::runtime_error("PDF ya terminado");
+        Sink sink(book->expected);
+        { QPDFWriter w(*book->pdf); w.setOutputPipeline(&sink); w.write(); }
+        // Las fotos ya están en el resultado.
+        book->pdf.reset();
+        *out = sink.take(on);
+    });
+}
+
+void cq_book_free(cq_book *book) { delete book; }

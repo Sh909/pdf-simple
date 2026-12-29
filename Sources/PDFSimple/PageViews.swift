@@ -126,6 +126,39 @@ struct SplitSheet: View {
     private var isValid: Bool { size >= 1 && size < pageCount }
 }
 
+/// Pregunta cómo hacer el PDF con las fotos elegidas.
+struct PhotoSheet: View {
+    let model: EditorModel
+    let request: EditorModel.PhotoRequest
+    /// El papel de cada país.
+    @ViewState private var paper: PhotoPaper = Locale.current.measurementSystem == .us ? .letter : .a4
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(L("Crear PDF con fotos")).font(.headline)
+            Text(L("Fotos: \(request.photos.count)")).monospacedDigit()
+            OptionPicker(title: L("Tamaño de página"), selection: $paper) {
+                Text(L("A4")).tag(PhotoPaper.a4)
+                Text(L("Carta")).tag(PhotoPaper.letter)
+                Text(L("El de cada foto")).tag(PhotoPaper.photo)
+            }
+            Text(L("Cada foto ocupa una página, entera y sin deformar. El PDF no incluye el lugar donde se hicieron.")).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("Crear")) { [paper] in
+                    dismiss()
+                    Task { await model.createPDF(from: request, paper: paper) }
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .sheetBody(width: 380)
+    }
+}
+
 struct Thumbnail: View {
     static let width: CGFloat = 110
     let document: OpenDocument
@@ -162,4 +195,5 @@ typealias ViewState = SwiftUI.State
 
 extension URL {
     var isPDF: Bool { UTType(filenameExtension: pathExtension) == .pdf }
+    var isPhoto: Bool { UTType(filenameExtension: pathExtension)?.conforms(to: .image) == true }
 }

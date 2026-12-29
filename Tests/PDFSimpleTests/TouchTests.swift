@@ -371,6 +371,30 @@ extension TouchInterface { @MainActor @Suite struct TouchViewTests {
     }
 } }
 
+extension TouchInterface { @MainActor @Suite struct PhotoScreenTests {
+    /// Sin documento: la pregunta sale sobre la pantalla vacía y al crear aparece el PDF, listo para tocarlo.
+    @Test func createsAPDFFromPhotos() async throws {
+        let model = EditorModel(fonts: testFonts), screen = try Screen(model)
+        defer { screen.close() }
+        let photos = [picture(.heic, orientation: 6, size: (160, 80)), picture(.png, size: (160, 80))].map { file in EditorModel.Photo { file } }
+        await model.confirmAndAskAboutPhotos(photos, folder: .documentsDirectory)
+        try await screen.wait("no sale la pregunta") { screen.window.rootViewController?.presentedViewController != nil }
+        let request = try #require(model.photoRequest)
+        model.photoRequest = nil
+        try await screen.wait("no se cierra la pregunta") { screen.window.rootViewController?.presentedViewController == nil }
+        await model.createPDF(from: request, paper: .a4)
+        let page = try await screen.ready()
+        #expect(model.pageCount == 2 && model.document?.name == "Fotos.pdf" && model.hasUnsavedChanges)
+        #expect(try image(page).bounds.height > 800)
+        // Si iOS cierra la app, no se pierde.
+        let store = RecoveryStore(folder: URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)), again = EditorModel(fonts: testFonts)
+        await model.keepRecovery(in: store)
+        await again.recover(from: store)
+        #expect(again.pageCount == 2 && again.hasUnsavedChanges)
+        store.clear()
+    }
+} }
+
 @MainActor @Suite struct IOSFileTests {
     /// Las fotos del iPhone son HEIC: se añaden como JPEG, sin perder la orientación.
     @Test func heicPhotosBecomeJPEG() throws {
@@ -379,13 +403,13 @@ extension TouchInterface { @MainActor @Suite struct TouchViewTests {
         context.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
         let picture = try #require(context.makeImage()), heic = try #require(encoded(picture, as: .heic, orientation: 6))
         #expect(throws: (any Error).self) { try NewImage(data: heic) }
-        let jpeg = PhotoFormat.compatible(heic), image = try NewImage(data: jpeg)
+        let jpeg = NewImage.compatible(heic), image = try NewImage(data: jpeg)
         #expect(image.width == 64 && image.height == 32)
         let source = try #require(CGImageSourceCreateWithData(jpeg as CFData, nil))
         #expect(CGImageSourceGetType(source) as String? == UTType.jpeg.identifier)
         #expect((CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])?[kCGImagePropertyOrientation] as? Int == 6)
         // PNG y JPEG no se tocan, y lo que no es una imagen tampoco.
-        for data in [try #require(encoded(picture, as: .png)), jpeg, Data("no".utf8)] { #expect(PhotoFormat.compatible(data) == data) }
+        for data in [try #require(encoded(picture, as: .png)), jpeg, Data("no".utf8)] { #expect(NewImage.compatible(data) == data) }
     }
 
     @Test func readsChosenFilesAndNamesFolders() throws {

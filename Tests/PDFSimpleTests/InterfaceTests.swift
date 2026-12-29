@@ -2,6 +2,7 @@
 import AppKit
 import SwiftUI
 import Testing
+import UniformTypeIdentifiers
 @testable import PDFSimple
 
 @MainActor @Suite struct InterfaceTests {
@@ -44,6 +45,29 @@ import Testing
         window.endSheet(panel, returnCode: .cancel)
         try await settle(window)
         #expect(model.pageCount == 3 && !model.hasUnsavedChanges && model.canPrint && model.errorMessage == nil)
+    }
+
+    /// Las fotos elegidas abren la pregunta, y al crearlo aparece el PDF en la ventana.
+    @Test func asksAboutThePhotos() async throws {
+        let model = EditorModel()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: MainView(model: model))
+        window.orderBack(nil)
+        defer { window.close() }
+        try await settle(window)
+        await model.confirmAndAskAboutPhotos([try tempFile(picture(.png), "b.png"), try tempFile(picture(.heic), "a.heic")])
+        let request = try #require(model.photoRequest)
+        #expect(request.photos.map(\.name) == ["a.heic", "b.png"])
+        for _ in 0..<200 where window.attachedSheet == nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(window.attachedSheet != nil)
+        model.photoRequest = nil
+        for _ in 0..<200 where window.attachedSheet != nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(window.attachedSheet == nil && model.document == nil)
+        await model.createPDF(from: request, paper: .letter)
+        try await settle(window)
+        #expect(model.pageCount == 2 && window.title == "Fotos.pdf")
+        model.close()
     }
 
     private func settle(_ window: NSWindow) async throws {
