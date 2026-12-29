@@ -121,7 +121,12 @@
 "Este PDF no tiene texto que buscar" = "Αυτό το PDF δεν έχει κείμενο για αναζήτηση";
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "Αυτό το PDF έχει ψηφιακή υπογραφή. Αν αλλάξετε κάτι, η υπογραφή δεν θα ισχύει πλέον στο αντίγραφο. Το πρωτότυπο δεν τροποποιείται.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "Αυτό το πεδίο δεν μπορεί να συμπληρωθεί με ασφάλεια. Το έγγραφο δεν άλλαξε.";
-"Este contenido está agrupado dentro del PDF y esta versión no puede editarlo." = "Αυτό το περιεχόμενο είναι ομαδοποιημένο μέσα στο PDF και αυτή η έκδοση δεν μπορεί να το επεξεργαστεί.";
+"Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "Αυτό το περιεχόμενο είναι ομαδοποιημένο μέσα στο PDF. Καταργήστε την ομαδοποίηση για να το επεξεργαστείτε.";
+"Desagrupar" = "Κατάργηση ομαδοποίησης";
+"No se ha podido desagrupar" = "Δεν ήταν δυνατή η κατάργηση της ομαδοποίησης";
+"El contenido ya no está agrupado. Puedes editar cada parte." = "Το περιεχόμενο δεν είναι πλέον ομαδοποιημένο. Μπορείτε να επεξεργαστείτε κάθε τμήμα.";
+"Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "Δεν είναι δυνατή η κατάργηση αυτής της ομαδοποίησης χωρίς να αλλάξει η εμφάνιση της σελίδας. Το έγγραφο δεν άλλαξε.";
+"Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado." = "Αυτή η ομάδα περιέχει μόνο σχέδια, τα οποία η εφαρμογή δεν μπορεί να επεξεργαστεί. Το έγγραφο δεν άλλαξε.";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "Αυτό το στοιχείο δεν μπορεί να αλλάξει χωρίς να επηρεαστεί η υπόλοιπη σελίδα. Το έγγραφο δεν άλλαξε.";
 "Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "Αυτή η φόρμα υπολογίζει ορισμένα πεδία και το PDF Simple δεν το κάνει. Ελέγξτε τα σύνολα.";
 "Extraer %lld páginas…" = "Εξαγωγή %lld σελίδων…";

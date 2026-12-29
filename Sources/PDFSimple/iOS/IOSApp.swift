@@ -50,6 +50,7 @@ struct PDFSimpleApp: App {
                     .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo && !model.isEditingText)
                 Divider()
                 Button(L("Duplicar selección")) { Task { await model.duplicateSelection() } }.keyboardShortcut("d").disabled(!model.canDuplicateSelection)
+                Button(L("Desagrupar")) { Task { await model.ungroupSelection() } }.keyboardShortcut("g", modifiers: [.command, .option]).disabled(!model.canUngroup)
                 Divider()
                 Button(L("Buscar…")) { Task { await model.startSearch() } }.keyboardShortcut("f").disabled(model.document == nil)
                 Button(L("Resultado siguiente")) { model.search.step(1) }.keyboardShortcut("g").disabled(model.search.results.isEmpty)

@@ -121,7 +121,12 @@
 "Este PDF no tiene texto que buscar" = "이 PDF에는 검색할 텍스트가 없음";
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "이 PDF에는 디지털 서명이 있습니다. 내용을 변경하면 사본에서 서명이 더 이상 유효하지 않습니다. 원본은 수정되지 않습니다.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "이 필드는 안전하게 채울 수 없습니다. 문서는 변경되지 않았습니다.";
-"Este contenido está agrupado dentro del PDF y esta versión no puede editarlo." = "이 콘텐츠는 PDF 안에서 그룹으로 묶여 있어 이 버전에서는 편집할 수 없습니다.";
+"Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "이 콘텐츠는 PDF 안에서 그룹으로 묶여 있습니다. 편집하려면 그룹을 해제하십시오.";
+"Desagrupar" = "그룹화 해제";
+"No se ha podido desagrupar" = "그룹화를 해제할 수 없음";
+"El contenido ya no está agrupado. Puedes editar cada parte." = "그룹이 해제되었습니다. 각 부분을 편집할 수 있습니다.";
+"Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "페이지의 모양을 바꾸지 않고는 이 그룹을 해제할 수 없습니다. 문서는 변경되지 않았습니다.";
+"Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado." = "이 그룹에는 앱에서 편집할 수 없는 그림만 있습니다. 문서는 변경되지 않았습니다.";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "이 항목을 수정하면 페이지의 나머지 부분에 영향을 줍니다. 문서는 변경되지 않았습니다.";
 "Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "이 양식에는 자동으로 계산되는 필드가 있지만 PDF Simple은 계산하지 않습니다. 합계를 확인하십시오.";
 "Extraer %lld páginas…" = "선택한 페이지 %lld개 추출…";

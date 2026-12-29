@@ -144,6 +144,7 @@ struct MainView: View {
                 HStack(spacing: 12) {
                     Label(text, systemImage: model.selectionNotice == nil ? "info.circle" : "lock").font(.callout)
                     if model.tool == .text || model.tool == .note { Button(L("Cancelar")) { model.cancelTool() }.font(.callout.bold()) }
+                    if model.selection?.element.kind == .group { Button(L("Desagrupar")) { Task { await model.ungroupSelection() } }.font(.callout.bold()).disabled(!model.canUngroup) }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18)).padding(.bottom, 10)

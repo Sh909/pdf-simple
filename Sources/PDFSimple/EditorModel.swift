@@ -304,6 +304,7 @@ enum TextEntry {
     var canRotatePage: Bool { document != nil && !isEditing }
     var canDeleteSelection: Bool { selection?.element.isEditable == true && !isEditing && !isEditingText }
     var canDuplicateSelection: Bool { canDeleteSelection && selection?.element.isMovable == true }
+    var canUngroup: Bool { selection?.element.kind == .group && !isEditing && !isEditingText }
     var canReplaceImage: Bool { canDeleteSelection && selection?.element.kind == .image }
     var canAdd: Bool { document != nil && !isEditing && !isEditingText }
     var canUndo: Bool { (!undoStack.isEmpty || drafts.contains(where: \.isOpen)) && !isEditing }
@@ -608,7 +609,7 @@ enum TextEntry {
     var selectionNotice: String? {
         guard let element = selection?.element, !element.isEditable else { return nil }
         return element.kind == .group
-            ? L("Este contenido está agrupado dentro del PDF y esta versión no puede editarlo.")
+            ? L("Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo.")
             : L("La estructura de esta página no permite editarla con seguridad.")
     }
 
@@ -628,6 +629,14 @@ enum TextEntry {
             copy = result.element
             return (result.engine, nil)
         }) { _ in copy }
+    }
+
+    /// Saca a la página lo que hay en el grupo seleccionado, para poder editarlo.
+    func ungroupSelection() async {
+        guard canUngroup, let selection else { return }
+        await edit(page: selection.page, failure: L("No se ha podido desagrupar")) { engine in
+            (try await engine.ungrouping(selection.element, page: selection.page), L("El contenido ya no está agrupado. Puedes editar cada parte."))
+        }
     }
 
     func replaceText(_ selection: Selection, with text: String) async {
@@ -747,6 +756,8 @@ enum TextEntry {
             errorMessage = switch error as? PDFError {
             case .missingGlyphs: L("Ninguna fuente disponible tiene todas esas letras o símbolos. El documento no ha cambiado.")
             case .unreadableImage: L("No se puede leer esa imagen. Elige un archivo PNG o JPEG. El documento no ha cambiado.")
+            case .cannotUngroup: L("Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado.")
+            case .onlyDrawings: L("Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado.")
             default: reason ?? L("Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado.")
             }
         }

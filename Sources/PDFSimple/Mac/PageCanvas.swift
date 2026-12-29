@@ -595,6 +595,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     }
     func deleteSelection() { Task { await model.deleteSelection() } }
     func duplicateSelection() { Task { await model.duplicateSelection() } }
+    func ungroupSelection() { Task { await model.ungroupSelection() } }
     func editNote() { model.editNote() }
     func replaceImage() { Task { await model.chooseImageAndReplace() } }
     func resize(_ element: PageElement, by factor: CGFloat) {

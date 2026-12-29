@@ -1,5 +1,6 @@
 // Censura: quita del archivo todo lo que toca una zona de la página y deja un recuadro negro en su lugar.
 #include "blank.hpp"
+#include "purge.hpp"
 #include "removal.hpp"
 #include <map>
 
@@ -499,27 +500,6 @@ void dropUnused(QPDF &pdf, OH page) {
     keep("/Pattern", used); keep("/ExtGState", states);
     for (auto &[name, edit] : choices) if (!used.count(name)) edits.push_back(edit);
     if (!edits.empty()) c.apply(edits, {});
-}
-
-/// Borra los objetos sustituidos que solo sigue citando la estructura de accesibilidad o una página que no los dibuja.
-void purge(QPDF &pdf, OH page, std::set<QPDFObjGen> const &gone) {
-    if (gone.empty()) return;
-    for (auto &other : QPDFPageDocumentHelper(pdf).getAllPages()) {
-        auto r = other.getAttribute("/Resources", false), x = r.isDictionary() ? r.getKey("/XObject") : OH::newNull();
-        if (!x.isDictionary() || other.getObjectHandle().getObjGen() == page.getObjGen()) continue;
-        for (auto &k : x.getKeys()) if (gone.count(x.getKey(k).getObjGen())) { Content::dropUnusedObjects(pdf, other.getObjectHandle()); break; }
-    }
-    std::set<QPDFObjGen> seen; std::vector<OH> pending{pdf.getTrailer()};
-    while (!pending.empty()) {
-        auto o = pending.back(); pending.pop_back();
-        if (o.isIndirect() && !seen.insert(o.getObjGen()).second) continue;
-        if (o.isStream()) o = o.getDict();
-        if (o.isArray()) { for (auto &x : o.getArrayAsVector()) if (x.isIndirect() || x.isArray() || x.isDictionary()) pending.push_back(x); }
-        else if (o.isDictionary()) for (auto &k : o.getKeys()) if (k != "/StructTreeRoot") {
-            auto x = o.getKey(k); if (x.isIndirect() || x.isArray() || x.isDictionary()) pending.push_back(x);
-        }
-    }
-    for (auto &id : gone) if (id.isIndirect() && !seen.count(id)) pdf.replaceObject(id, OH::newNull());
 }
 
 /// Datos que los programas de diseño guardan para sí: pueden llevar una copia de la página entera.

@@ -21,7 +21,7 @@ final class ElementAccessibility: UIAccessibilityElement {
             accessibilityLabel = annotation.name
             accessibilityValue = annotation.text.isEmpty ? nil : annotation.text
         }
-        accessibilityHint = element.isEditable ? L("Toca dos veces para seleccionar. En Acciones está lo que se puede hacer.") : L("No se puede editar")
+        accessibilityHint = element.kind == .group ? L("Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo.") : element.isEditable ? L("Toca dos veces para seleccionar. En Acciones está lo que se puede hacer.") : L("No se puede editar")
     }
 
     override var accessibilityTraits: UIAccessibilityTraits {
@@ -37,7 +37,7 @@ final class ElementAccessibility: UIAccessibilityElement {
 
     override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
         get {
-            guard element.isEditable else { return nil }
+            guard element.isEditable || element.kind == .group else { return nil }
             func action(_ name: String, _ run: @escaping @MainActor (PageView, PageElement) -> Void) -> UIAccessibilityCustomAction {
                 UIAccessibilityCustomAction(name: name) { [weak view, element] _ in
                     guard let view else { return false }
@@ -59,7 +59,7 @@ final class ElementAccessibility: UIAccessibilityElement {
             case .annotation(let annotation):
                 if annotation.isResizable { return [action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, remove] + copy + moves }
                 return (annotation.hasComment ? [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }] : []) + [remove] + copy + (annotation.isMovable ? moves : [])
-            case .group: return nil
+            case .group: return [action(L("Desagrupar")) { view, _ in view.ungroupSelection() }]
             }
         }
         set {}

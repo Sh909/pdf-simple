@@ -52,6 +52,7 @@ struct PDFSimpleApp: App {
                 Button(L("Añadir imagen…")) { Task { await model.chooseImageAndAdd() } }.keyboardShortcut("i", modifiers: [.command, .control]).disabled(!model.canAdd)
                 Divider()
                 Button(L("Duplicar selección")) { Task { await model.duplicateSelection() } }.keyboardShortcut("d").disabled(!model.canDuplicateSelection)
+                Button(L("Desagrupar")) { Task { await model.ungroupSelection() } }.keyboardShortcut("g", modifiers: [.command, .option]).disabled(!model.canUngroup)
                 Button(L("Borrar selección")) { Task { await model.deleteSelection() } }.disabled(!model.canDeleteSelection)
                 Button(L("Reemplazar imagen…")) { Task { await model.chooseImageAndReplace() } }.disabled(!model.canReplaceImage)
             }

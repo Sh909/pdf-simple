@@ -22,6 +22,10 @@ int cq_count_range(const uint8_t *pdf, size_t size, const char *password, int fi
 int cq_delete(const uint8_t *pdf, size_t size, const char *password, int page, const int *texts, size_t textCount,
               const int *images, size_t imageCount, int expectedTexts, int expectedImages,
               uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Saca a la página el contenido del objeto agrupado número `index`, sin cambiar su aspecto. Los que lleve dentro con texto o imágenes
+/// también se abren. Devuelve 2 si no se puede sin que se vea distinto, y 3 si solo contiene dibujos.
+int cq_ungroup(const uint8_t *pdf, size_t size, const char *password, int page, int index, int expectedTexts, int expectedImages, int expectedGroups,
+               uint8_t **out, size_t *outSize, char *err, size_t errSize);
 /// Fragmento de una línea. Posiciones a lo largo de ella, en unidades de la página.
 typedef struct { int index; double origin, end; /* unidades de página por unidad de texto */ double scale; int role; } cq_fragment;
 enum { cq_shift = 0, cq_write = 1, cq_remove = 2 }; // qué hacer con el fragmento

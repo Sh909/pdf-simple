@@ -370,6 +370,69 @@ extension PDFEngine {
         return try await deleting(texts: texts, images: [], before: before, page: page)
     }
 
+    /// Saca a la página lo que hay en un grupo, para poder editarlo. La página se ve igual.
+    public nonisolated func ungrouping(_ element: PageElement, page: Int) async throws -> PDFEngine {
+        let before = try await elements(page: page), seen = try await scan(page: page)
+        guard element.kind == .group, let index = element.objects.first, before.items.contains(element) else { throw PDFError.edit("El elemento ya no está en la página.") }
+        let work = Task.detached(priority: .userInitiated) { [self] in
+            var special: Int32 = 0
+            let data = Result { try output { bytes, size, password, out, outSize, error, capacity in
+                let status = cq_ungroup(bytes, size, password, Int32(page), Int32(index), Int32(before.textCount), Int32(before.imageCount), Int32(seen.groups.count),
+                                        out, outSize, error, capacity)
+                if status > 1 { special = status }
+                return status
+            } }
+            switch special {
+            case 2: throw PDFError.cannotUngroup
+            case 3: throw PDFError.onlyDrawings
+            default: return try data.get()
+            }
+        }
+        let result = try await PDFEngine(data: work.value, password: password)
+        let after = try await result.elements(page: page)
+        // Una página que se podía editar no puede dejar de poderse, ni verse distinta.
+        guard result.pageSizes == pageSizes, after.isEditable, after.textCount + after.imageCount > before.textCount + before.imageCount,
+              try await looksSame(as: result, page: page) else { throw PDFError.cannotUngroup }
+        return result
+    }
+
+    /// Compara el dibujo de una página. Los bordes de las letras pueden variar un poco: un grupo se dibuja aparte.
+    private nonisolated func looksSame(as other: PDFEngine, page: Int) async throws -> Bool {
+        let size = pageSizes[page], scale = min(2, 2000 / max(size.width, size.height, 1))
+        let a = try await render(page: page, scale: scale).image, b = try await other.render(page: page, scale: scale).image
+        return await Task.detached(priority: .userInitiated) { Self.differs(a, b) <= 0.0002 }.value
+    }
+
+    /// Parte de la imagen que cambia de verdad: píxeles que no se parecen a los de alrededor en la otra.
+    nonisolated static func differs(_ a: CGImage, _ b: CGImage) -> Double {
+        guard a.width == b.width, a.height == b.height, a.bytesPerRow == b.bytesPerRow, let da = a.dataProvider?.data as Data?, let db = b.dataProvider?.data as Data? else { return 1 }
+        let row = a.bytesPerRow, width = a.width, height = a.height
+        return da.withUnsafeBytes { pa in db.withUnsafeBytes { pb in
+            // Un borde suavizado puede caer en otro punto: vale cualquier tono entre los de alrededor.
+            func near(_ p: UnsafeRawBufferPointer, _ i: Int, _ q: UnsafeRawBufferPointer, _ x: Int, _ y: Int) -> Bool {
+                for channel in 0..<3 {
+                    var least = 255, most = 0
+                    for v in max(0, y - 1)...min(height - 1, y + 1) { for u in max(0, x - 1)...min(width - 1, x + 1) {
+                        let value = Int(q[v * row + u * 4 + channel])
+                        least = min(least, value)
+                        most = max(most, value)
+                    } }
+                    let own = Int(p[i + channel])
+                    if own < least - 32 || own > most + 32 { return false }
+                }
+                return true
+            }
+            var count = 0
+            for y in 0..<height where !pa[y * row ..< y * row + width * 4].elementsEqual(pb[y * row ..< y * row + width * 4]) {
+                for x in 0..<width {
+                    let i = y * row + x * 4
+                    if (0..<3).contains(where: { abs(Int(pa[i + $0]) - Int(pb[i + $0])) > 32 }), !near(pa, i, pb, x, y) || !near(pb, i, pa, x, y) { count += 1 }
+                }
+            }
+            return Double(count) / Double(max(1, width * height))
+        } }
+    }
+
     /// Documento nuevo sin ese elemento, ya comprobado.
     public nonisolated func deleting(_ element: PageElement, page: Int) async throws -> PDFEngine {
         let before = try await elements(page: page)

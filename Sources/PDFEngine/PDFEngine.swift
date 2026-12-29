@@ -18,6 +18,10 @@ public enum PDFError: Error, Equatable, Sendable {
     case unreadableImage
     /// Hay algo en la zona que no se puede quitar por separado.
     case cannotRedact
+    /// El grupo no se puede abrir sin que la página se vea distinta.
+    case cannotUngroup
+    /// El grupo no contiene texto ni imágenes.
+    case onlyDrawings
 }
 
 /// Imagen ya dibujada. CGImage es inmutable, así que puede cruzar hilos.

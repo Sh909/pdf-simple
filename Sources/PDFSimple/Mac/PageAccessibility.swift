@@ -40,6 +40,7 @@ final class ElementAccessibility: NSAccessibilityElement {
         }
     }
     override func accessibilityHelp() -> String? {
+        if element.kind == .group { return L("Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo.") }
         if !element.isEditable { return L("No se puede editar") }
         if case .annotation = element.kind { return element.isMovable ? L("Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita.") : L("Pulsa para seleccionarla. Suprimir la quita.") }
         return element.kind == .image ? L("Pulsa para seleccionarla. Las flechas la mueven.") : L("Pulsa para seleccionarlo. Intro lo edita y las flechas lo mueven.")
@@ -52,7 +53,7 @@ final class ElementAccessibility: NSAccessibilityElement {
     override func accessibilityPerformPress() -> Bool { view?.selectFromKeyboard(element); return view != nil }
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-        guard element.isEditable else { return nil }
+        guard element.isEditable || element.kind == .group else { return nil }
         func action(_ name: String, _ run: @escaping @MainActor (PageView, PageElement) -> Void) -> NSAccessibilityCustomAction {
             NSAccessibilityCustomAction(name: name) { [weak view, element] in
                 guard let view else { return false }
@@ -74,7 +75,7 @@ final class ElementAccessibility: NSAccessibilityElement {
             let copy = annotation.isMovable ? [action(L("Duplicar")) { view, _ in view.duplicateSelection() }] : []
             if annotation.isResizable { return [action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }] + copy + [remove] }
                 return (annotation.hasComment ? [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }] : []) + copy + [remove]
-        case .group: return nil
+        case .group: return [action(L("Desagrupar")) { view, _ in view.ungroupSelection() }]
         }
     }
 }

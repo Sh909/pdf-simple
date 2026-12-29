@@ -121,7 +121,12 @@
 "Este PDF no tiene texto que buscar" = "Ce PDF ne contient pas de texte à rechercher";
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "Ce PDF comporte une signature numérique. Si vous modifiez quelque chose, la signature ne sera plus valide dans la copie. L’original n’est pas modifié.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "Ce champ ne peut pas être rempli en toute sécurité. Le document n’a pas changé.";
-"Este contenido está agrupado dentro del PDF y esta versión no puede editarlo." = "Ce contenu est groupé dans le PDF et cette version ne peut pas le modifier.";
+"Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "Ce contenu est groupé dans le PDF. Dissociez-le pour pouvoir le modifier.";
+"Desagrupar" = "Dissocier";
+"No se ha podido desagrupar" = "Impossible de dissocier le groupe";
+"El contenido ya no está agrupado. Puedes editar cada parte." = "Le contenu n’est plus groupé. Vous pouvez modifier chaque partie.";
+"Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "Ce groupe ne peut pas être dissocié sans changer l’aspect de la page. Le document n’a pas été modifié.";
+"Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado." = "Ce groupe ne contient que des dessins, que l’app ne peut pas modifier. Le document n’a pas été modifié.";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "Cet élément ne peut pas être modifié sans affecter le reste de la page. Le document n’a pas changé.";
 "Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "Ce formulaire calcule certains champs, ce que PDF Simple ne fait pas. Vérifiez les totaux.";
 "Extraer %lld páginas…" = "Extraire %lld pages…";

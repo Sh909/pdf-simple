@@ -121,7 +121,12 @@
 "Este PDF no tiene texto que buscar" = "This PDF has no text to search";
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "This PDF has a digital signature. If you change anything, the signature will no longer be valid in the copy. The original isn’t modified.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "This field can’t be filled in safely. The document hasn’t changed.";
-"Este contenido está agrupado dentro del PDF y esta versión no puede editarlo." = "This content is grouped inside the PDF and this version can’t edit it.";
+"Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "This content is grouped inside the PDF. Ungroup it to edit it.";
+"Desagrupar" = "Ungroup";
+"No se ha podido desagrupar" = "Couldn’t ungroup";
+"El contenido ya no está agrupado. Puedes editar cada parte." = "The content is no longer grouped. You can edit each part.";
+"Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "This group can’t be ungrouped without changing how the page looks. The document hasn’t changed.";
+"Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado." = "This group only contains drawings, which the app can’t edit. The document hasn’t changed.";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "This item can’t be modified without affecting the rest of the page. The document hasn’t changed.";
 "Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "This form calculates some fields and PDF Simple doesn’t. Check the totals.";
 "Extraer %lld páginas…" = "Extract %lld Pages…";

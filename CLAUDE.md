@@ -75,6 +75,8 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Lo nuevo se dibuja al final con `Content::append`, nunca pegando instrucciones a mano: la página puede acabar con el estado gráfico cambiado.
 - Un fragmento sin texto puede ser un símbolo que PDFium no sabe leer: consérvalo, no lo des por vacío.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
+- El contenido de un grupo (formulario XObject) no se edita dentro: antes se saca a la página con `cq_ungroup` (`ungroup.cpp`). Si puede verse distinto, lanza `CannotOpen`. Compruébalo también con el motor del sistema: mezcla los grupos de otra forma que PDFium.
+- `ownResource` copia todos los diccionarios de recursos: no guardes el de una clase mientras haces propia otra. Y `copyStream` puede dejar la copia sin datos.
 - Las marcas y notas son anotaciones (`annotations.cpp`), con su propio dibujo y sin autor. PDFium y qpdf las numeran por su puesto en `/Annots`; esa lista puede estar compartida entre páginas.
 - Las formas y los sellos (`Drawing.swift`) llevan su dibujo y sus coordenadas. Al moverlos cambian las dos cosas: `cq_move_annotation`.
 - Lo dibujado espera en `drafts`: antes de guardar o cambiar de tarea, `finishTextEditing` (o `finishDrawing`) lo añade al documento.

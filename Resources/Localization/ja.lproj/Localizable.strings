@@ -121,7 +121,12 @@
 "Este PDF no tiene texto que buscar" = "このPDFには検索できるテキストがありません";
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "このPDFにはデジタル署名があります。変更を加えると、コピーの署名は無効になります。元のファイルは変更されません。";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "このフィールドには安全に入力できません。書類は変更されていません。";
-"Este contenido está agrupado dentro del PDF y esta versión no puede editarlo." = "この内容はPDF内でグループ化されているため、このバージョンでは編集できません。";
+"Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "この内容はPDF内でグループ化されています。編集するには、グループを解除してください。";
+"Desagrupar" = "グループ解除";
+"No se ha podido desagrupar" = "グループを解除できませんでした";
+"El contenido ya no está agrupado. Puedes editar cada parte." = "グループを解除しました。それぞれの部分を編集できます。";
+"Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "ページの見た目を変えずにこのグループを解除することはできません。書類は変更されていません。";
+"Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado." = "このグループには図形しか含まれておらず、このアプリでは編集できません。書類は変更されていません。";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "この項目を変更すると、ページのほかの部分に影響します。書類は変更されていません。";
 "Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "このフォームには自動計算のフィールドがありますが、PDF Simpleは計算を行いません。合計を確認してください。";
 "Extraer %lld páginas…" = "選択した%lldページを取り出す…";

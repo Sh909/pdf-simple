@@ -121,7 +121,12 @@
 "Este PDF no tiene texto que buscar" = "Ten PDF nie ma tekstu do przeszukania";
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "Ten PDF ma podpis cyfrowy. Jeśli coś zmienisz, podpis w kopii przestanie być ważny. Oryginał nie jest modyfikowany.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "Tego pola nie można bezpiecznie wypełnić. Dokument nie został zmieniony.";
-"Este contenido está agrupado dentro del PDF y esta versión no puede editarlo." = "Ta zawartość jest zgrupowana w PDF i ta wersja nie może jej edytować.";
+"Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "Ta zawartość jest zgrupowana w PDF. Rozgrupuj ją, aby ją edytować.";
+"Desagrupar" = "Rozgrupuj";
+"No se ha podido desagrupar" = "Nie udało się rozgrupować";
+"El contenido ya no está agrupado. Puedes editar cada parte." = "Zawartość nie jest już zgrupowana. Możesz edytować każdą część.";
+"Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "Tej grupy nie można rozgrupować bez zmiany wyglądu strony. Dokument nie został zmieniony.";
+"Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado." = "Ta grupa zawiera tylko rysunki, których aplikacja nie może edytować. Dokument nie został zmieniony.";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "Tego elementu nie można zmienić bez wpływu na resztę strony. Dokument nie został zmieniony.";
 "Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "Ten formularz oblicza niektóre pola, a PDF Simple tego nie robi. Sprawdź sumy.";
 "Extraer %lld páginas…" = "Wyodrębnij strony (%lld)…";

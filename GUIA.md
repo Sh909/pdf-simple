@@ -532,7 +532,26 @@ Límites:
 - Antes de macOS 26 e iOS 26, las columnas de un escaneado no se reconocen.
 - En libros antiguos (probado con uno de 1893) el reconocimiento se equivoca mucho.
 - En un escaneado en horizontal, la lectura pequeña que va encima no se censura con su palabra: hay que censurar la zona.
-- Si toda la página está metida en un grupo (formulario XObject), su texto no se puede editar. Pasa en algún documento de InDesign.
+
+### Fase 27. Contenido agrupado
+- [x] Desagrupar: sacar a la página lo que hay dentro de un grupo (formulario XObject), para editarlo como lo demás.
+- [x] Que la página se vea igual, con PDFium y con el motor del sistema.
+- [x] Que lo borrado después no quede en el archivo, tampoco dentro del grupo original.
+- [x] Conservar la estructura de accesibilidad.
+- [x] Probarlo con documentos de verdad: un boletín de InDesign con cada página en un grupo (16 páginas), otros dos boletines y cinco libros.
+
+Decisiones:
+- Se hace a petición, con un botón, y se puede deshacer. Un documento que solo se lee no cambia.
+- Se abren también los grupos de dentro, pero solo si tienen texto o imágenes. Los dibujos siguen agrupados.
+- Los recursos conservan su nombre si está libre. Un motivo se copia con la matriz del grupo incluida, porque se coloca según quien lo usa.
+- Un grupo que usan otras páginas se abre solo en la elegida.
+- Un grupo con mezclas (`/BM`) sobre otro contenido no se abre: PDFium y Vista Previa no lo dibujan igual. Un fondo blanco no cuenta como contenido.
+- Antes de aceptar el cambio se comparan los dos dibujos de la página.
+
+Límites:
+- Un grupo con transparencia propia, o que se mezcla con lo de debajo, no se puede desagrupar.
+- No se puede volver a agrupar, salvo con Deshacer.
+- La búsqueda no encuentra el texto de un grupo hasta que se desagrupa.
 
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.

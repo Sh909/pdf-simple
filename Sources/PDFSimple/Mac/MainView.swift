@@ -171,7 +171,11 @@ struct MainView: View {
     @ViewBuilder private var notice: some View {
         if let element = model.selection?.element, case .annotation(let annotation) = element.kind { AnnotationBar(model: model, annotation: annotation) }
         if let text = noticeText {
-            Label(text, systemImage: model.selectionNotice == nil ? "info.circle" : "lock").padding(.horizontal, 14).padding(.vertical, 8)
+            HStack(spacing: 12) {
+                Label(text, systemImage: model.selectionNotice == nil ? "info.circle" : "lock")
+                if model.selection?.element.kind == .group { Button(L("Desagrupar")) { Task { await model.ungroupSelection() } }.disabled(!model.canUngroup) }
+            }
+                .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(.regularMaterial, in: Capsule()).padding(.bottom, 16)
         }
     }
