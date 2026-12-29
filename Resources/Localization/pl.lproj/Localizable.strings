@@ -381,3 +381,6 @@
 "Leer" = "Czytaj";
 "Leer sin editar: los enlaces funcionan y se pueden ver dos páginas" = "Czytaj bez edytowania: łącza działają i można widzieć dwie strony";
 "Opciones de lectura" = "Opcje czytania";
+"No se han podido recuperar los cambios" = "Nie udało się odzyskać zmian";
+"Los cambios de «%@» no se pueden abrir. Se han dejado aparte, y el archivo se muestra en el Finder." = "Nie można otworzyć zmian w pliku „%@”. Zostały odłożone, a plik jest pokazany w Finderze.";
+"Cambios sin abrir" = "Nieotwarte zmiany";

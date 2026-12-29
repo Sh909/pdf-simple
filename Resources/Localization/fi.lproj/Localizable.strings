@@ -381,3 +381,6 @@
 "Leer" = "Lue";
 "Leer sin editar: los enlaces funcionan y se pueden ver dos páginas" = "Lue muokkaamatta: linkit toimivat ja voit katsoa kahta sivua";
 "Opciones de lectura" = "Lukuvalinnat";
+"No se han podido recuperar los cambios" = "Muutoksia ei voitu palauttaa";
+"Los cambios de «%@» no se pueden abrir. Se han dejado aparte, y el archivo se muestra en el Finder." = "Tiedoston ”%@” muutoksia ei voi avata. Ne on siirretty sivuun, ja tiedosto näytetään Finderissa.";
+"Cambios sin abrir" = "Avaamattomat muutokset";

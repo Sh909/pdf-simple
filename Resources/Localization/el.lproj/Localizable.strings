@@ -381,3 +381,6 @@
 "Leer" = "Ανάγνωση";
 "Leer sin editar: los enlaces funcionan y se pueden ver dos páginas" = "Ανάγνωση χωρίς επεξεργασία: οι σύνδεσμοι λειτουργούν και μπορείτε να βλέπετε δύο σελίδες";
 "Opciones de lectura" = "Επιλογές ανάγνωσης";
+"No se han podido recuperar los cambios" = "Δεν ήταν δυνατή η ανάκτηση των αλλαγών";
+"Los cambios de «%@» no se pueden abrir. Se han dejado aparte, y el archivo se muestra en el Finder." = "Δεν είναι δυνατό το άνοιγμα των αλλαγών του «%@». Φυλάχτηκαν ξεχωριστά και το αρχείο εμφανίζεται στο Finder.";
+"Cambios sin abrir" = "Αλλαγές που δεν άνοιξαν";

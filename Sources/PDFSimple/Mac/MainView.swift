@@ -422,6 +422,8 @@ extension EditorModel {
 
     /// Si hay cambios sin guardar, pregunta qué hacer. Devuelve si se puede continuar.
     func confirmDiscardingChanges() async -> Bool {
+        // Un archivo abierto desde el Finder llega a la vez que se recuperan los cambios de antes.
+        if recoversChanges { await startRecovery(in: .standard) }
         await finishTextEditingBeforePanel()
         guard hasUnsavedChanges, document != nil else { return true }
         guard !isConfirming else { return false }

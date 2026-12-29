@@ -381,3 +381,6 @@
 "Leer" = "Citește";
 "Leer sin editar: los enlaces funcionan y se pueden ver dos páginas" = "Citește fără să editezi: linkurile funcționează și poți vedea două pagini";
 "Opciones de lectura" = "Opțiuni de citire";
+"No se han podido recuperar los cambios" = "Modificările nu au putut fi recuperate";
+"Los cambios de «%@» no se pueden abrir. Se han dejado aparte, y el archivo se muestra en el Finder." = "Modificările din „%@” nu pot fi deschise. Au fost puse deoparte, iar fișierul este afișat în Finder.";
+"Cambios sin abrir" = "Modificări nedeschise";

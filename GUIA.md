@@ -444,6 +444,25 @@ Límites:
 - En los PDF marcados «de derecha a izquierda», PDFium lee las palabras de una línea en orden inverso. Buscar una frase con espacios en ellos puede fallar.
 - En iPhone y iPad, con mucho zoom, la página se ve con menos detalle que al editar.
 
+### Fase 23. Recuperar los cambios en el Mac
+- [x] Si la app se cierra de golpe, al volver a abrirla aparece el documento con los cambios, pendiente de guardar.
+- [x] Al guardar, descartar o deshacerlo todo, la copia de recuperación se borra.
+- [x] Un PDF protegido sigue protegido en esa copia. Si no se escribe la contraseña, se vuelve a ofrecer la próxima vez.
+- [x] Un PDF hecho con fotos se recupera como documento nuevo.
+- [x] Si lo recuperado no se puede abrir, o la app se cierra dos veces al intentarlo, se aparta en «Cambios sin abrir» y se enseña en el Finder.
+
+Decisiones:
+- iOS avisa antes de cerrar la app; el Mac, no. Por eso aquí se copia mientras se trabaja: 2 segundos después de un cambio, sin volver a empezar la espera con el siguiente. Si copiar tarda, se espera cinco veces ese tiempo, con un máximo de 60 segundos.
+- La copia está en `~/Library/Application Support/PDF Simple/Recuperación`, solo para el usuario. El original no se toca.
+- Un bloqueo (`flock`) impide que otra copia de la app abierta a la vez tome esos cambios por perdidos. El sistema lo suelta aunque la app se cierre de golpe.
+
+**Resultado (29-12-2026).** Con la app real se cerró el proceso con `kill -9`: los cambios preparados en la carpeta se conservaron, una segunda app abierta no los tocó y, tras dos cierres al abrirlos, se apartaron. El recorrido completo, editar, cerrar y recuperar, se comprueba en los tests. Preparar la copia de un libro de 36 MB tarda unos 30 ms.
+
+Límites:
+- Se pueden perder los últimos segundos, y lo que se esté escribiendo en una línea sin confirmar.
+- No se recupera el historial de deshacer.
+- Si se abren dos copias de la app a la vez, solo la primera guarda sus cambios.
+
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.
 

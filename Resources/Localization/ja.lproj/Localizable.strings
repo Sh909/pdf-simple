@@ -381,3 +381,6 @@
 "Leer" = "読む";
 "Leer sin editar: los enlaces funcionan y se pueden ver dos páginas" = "編集せずに読む: リンクを開いたり、2ページを並べて表示したりできます";
 "Opciones de lectura" = "読書オプション";
+"No se han podido recuperar los cambios" = "変更を復元できませんでした";
+"Los cambios de «%@» no se pueden abrir. Se han dejado aparte, y el archivo se muestra en el Finder." = "“%@”の変更内容を開けません。別の場所に保管し、ファイルをFinderに表示しています。";
+"Cambios sin abrir" = "開けなかった変更";

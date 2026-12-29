@@ -381,3 +381,6 @@
 "Leer" = "읽기";
 "Leer sin editar: los enlaces funcionan y se pueden ver dos páginas" = "편집하지 않고 읽기: 링크를 열고 두 페이지를 함께 볼 수 있습니다";
 "Opciones de lectura" = "읽기 옵션";
+"No se han podido recuperar los cambios" = "변경사항을 복구할 수 없음";
+"Los cambios de «%@» no se pueden abrir. Se han dejado aparte, y el archivo se muestra en el Finder." = "‘%@’의 변경사항을 열 수 없습니다. 따로 보관했으며 파일이 Finder에 표시됩니다.";
+"Cambios sin abrir" = "열지 못한 변경사항";

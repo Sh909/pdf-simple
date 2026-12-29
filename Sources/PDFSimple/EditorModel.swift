@@ -136,7 +136,10 @@ enum TextEntry {
     }
 
     private var revision: Revision? {
-        didSet { search.update(revision?.document, pages: revision?.pages ?? []) }
+        didSet {
+            search.update(revision?.document, pages: revision?.pages ?? [])
+            scheduleRecovery()
+        }
     }
     let search = SearchModel()
     var document: OpenDocument? { revision?.document }
@@ -197,7 +200,7 @@ enum TextEntry {
     @ObservationIgnored var historyLimit = 2_000_000_000
     private var undoStack: [Revision] = []
     private var redoStack: [Revision] = []
-    private var savedID = 0
+    private var savedID = 0 { didSet { scheduleRecovery() } }
     private(set) var isSaving = false
     /// Archivos escritos al dividir el PDF.
     private(set) var splitProgress: (done: Int, total: Int)?
@@ -246,7 +249,18 @@ enum TextEntry {
     @ObservationIgnored private var lastRevisionID = 0
     /// Lo que se está abriendo son cambios que quedaron sin guardar.
     @ObservationIgnored private var isRecovering = false
+    @ObservationIgnored private var recoversNewDocument = false
     @ObservationIgnored private var keptRevision: Int?
+    /// En el Mac, guarda los cambios mientras se trabaja.
+    @ObservationIgnored private var keeper: RecoveryKeeper?
+    @ObservationIgnored private var recoveryTask: Task<Void, Never>?
+    @ObservationIgnored private var firstRecovery: Task<URL?, Never>?
+    /// Antes de abrir nada hay que recuperar lo que quedó sin guardar. Los tests no tocan la carpeta de la app.
+    @ObservationIgnored var recoversChanges = false
+    /// Espera entre copias: agrupa los cambios seguidos y, en un PDF enorme, no está siempre copiando.
+    @ObservationIgnored var recoveryDelay = Duration.seconds(2)
+    @ObservationIgnored private var recoveryPause = Duration.zero
+    @ObservationIgnored private var recoveryIsWaiting = false
     /// Hay una pregunta sobre cambios sin guardar en pantalla.
     @ObservationIgnored var isConfirming = false
     @ObservationIgnored var keyMonitor: Any?
@@ -327,16 +341,97 @@ enum TextEntry {
         guard keptRevision != revision.id, let data = try? await revision.document.engine.export(pages: revision.pages) else { return }
         // Mientras tanto se ha podido guardar, cerrar o seguir editando.
         guard self.revision?.id == revision.id, hasUnsavedChanges else { return }
-        let name = revision.document.name
-        if await Task.detached(operation: { (try? store.save(data, name: name)) != nil }).value { keptRevision = revision.id }
+        let name = revision.document.name, origin = Self.origin(of: revision.document)
+        if await Task.detached(operation: { (try? store.save(data, name: name, origin: origin)) != nil }).value { keptRevision = revision.id }
+    }
+
+    private static func origin(of document: OpenDocument) -> RecoveryStore.Origin {
+        RecoveryStore.Origin(folder: document.url.deletingLastPathComponent().path, isNew: document.isNew)
+    }
+
+    /// Empieza a guardar los cambios por si la app se cierra de golpe, y abre los que quedaron de la última vez.
+    /// Devuelve el archivo que se ha apartado, si no se podían abrir. Se puede llamar varias veces: solo cuenta la primera.
+    @discardableResult func startRecovery(in store: RecoveryStore) async -> URL? {
+        if let firstRecovery { return await firstRecovery.value }
+        let task = Task { await openRecovery(in: store) }
+        firstRecovery = task
+        return await task.value
+    }
+
+    private func openRecovery(in store: RecoveryStore) async -> URL? {
+        guard let keeper = RecoveryKeeper(store: store) else { return nil }
+        var aside: URL?
+        switch keeper.find() {
+        case .none: break
+        case .setAside(let url): aside = url
+        case .changes(let data, let url, let isNew):
+            await recover(data, url: url, isNew: isNew)
+            if document == nil, passwordRequest == nil { aside = keeper.setAside() }
+        }
+        self.keeper = keeper
+        if let aside {
+            errorTitle = L("No se han podido recuperar los cambios")
+            errorMessage = L("Los cambios de «\(aside.lastPathComponent)» no se pueden abrir. Se han dejado aparte, y el archivo se muestra en el Finder.")
+        } else { scheduleRecovery() }
+        return aside
+    }
+
+    /// Prepara una copia dentro de un momento, o borra la que hay si ya no queda nada pendiente.
+    private func scheduleRecovery() {
+        // La espera no vuelve a empezar con cada cambio: editando sin parar, la copia no llegaría nunca.
+        // Borrarla sí es urgente: lo ya guardado no se puede volver a ofrecer.
+        let isDone = revision == nil || revision?.id == savedID
+        guard keeper != nil, isDone || !recoveryIsWaiting else { return }
+        if isDone { recoveryTask?.cancel() }
+        recoveryIsWaiting = true
+        let wait = isDone ? recoveryDelay : max(recoveryDelay, recoveryPause)
+        recoveryTask = Task { [weak self, previous = recoveryTask] in
+            try? await Task.sleep(for: wait)
+            // De una en una: una copia anterior no puede acabar encima de esta.
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            self?.recoveryIsWaiting = false
+            await self?.updateRecovery()
+        }
+    }
+
+    private func updateRecovery() async {
+        // Lo recuperado aún no se ha abierto: quizá espera su contraseña.
+        guard let keeper, !isRecovering else { return }
+        guard let revision, revision.id != savedID else {
+            keptRevision = nil
+            keeper.clear()
+            return
+        }
+        keeper.confirm()
+        guard keptRevision != revision.id else { return }
+        let ticket = keeper.ticket, start = ContinuousClock.now, name = revision.document.name, origin = Self.origin(of: revision.document)
+        guard let data = try? await revision.document.engine.export(pages: revision.pages),
+              // Mientras tanto se ha podido guardar o cerrar. Si se ha seguido editando, esta copia sirve hasta la siguiente.
+              hasUnsavedChanges, document?.fileID == revision.document.fileID else { return }
+        if await Task.detached(priority: .utility, operation: { keeper.save(data, name: name, origin: origin, ticket: ticket) }).value { keptRevision = revision.id }
+        recoveryPause = min((ContinuousClock.now - start) * 5, .seconds(60))
+    }
+
+    /// La app se cierra con todo resuelto: no hay nada que recuperar.
+    func endRecovery() {
+        recoveryTask?.cancel()
+        // Si no se llegó a escribir la contraseña de lo recuperado, se volverá a ofrecer.
+        if !isRecovering { keeper?.clear() }
+        keeper = nil
     }
 
     /// Vuelve a abrir lo que quedó sin guardar. Sigue pendiente de guardar.
     func recover(from store: RecoveryStore) async {
-        guard document == nil, let (data, url) = store.load() else { return }
+        guard document == nil, let (data, url, isNew) = store.load() else { return }
+        await recover(data, url: url, isNew: isNew)
+    }
+
+    private func recover(_ data: Data, url: URL, isNew: Bool) async {
         openID += 1
         isLoading = true
         isRecovering = true
+        recoversNewDocument = isNew
         await load(data, url: url, password: nil, id: openID)
     }
 
@@ -347,7 +442,7 @@ enum TextEntry {
         isLoading = false
         switch result {
         case .success(let engine):
-            start(OpenDocument(engine: engine, url: url), isSaved: !isRecovering)
+            start(OpenDocument(engine: engine, url: url, isNew: isRecovering && recoversNewDocument), isSaved: !isRecovering)
             openNotice = isRecovering ? OpenNotice(title: L("Cambios recuperados"), message: L("PDF Simple se cerró antes de que guardaras una copia de «\(url.lastPathComponent)». Aquí están tus cambios."))
                 : Self.notice(for: engine)
             isRecovering = false

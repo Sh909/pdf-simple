@@ -381,3 +381,6 @@
 "Leer" = "Lesen";
 "Leer sin editar: los enlaces funcionan y se pueden ver dos páginas" = "Lesen ohne zu bearbeiten: Links funktionieren und zwei Seiten sind gleichzeitig sichtbar";
 "Opciones de lectura" = "Leseoptionen";
+"No se han podido recuperar los cambios" = "Änderungen konnten nicht wiederhergestellt werden";
+"Los cambios de «%@» no se pueden abrir. Se han dejado aparte, y el archivo se muestra en el Finder." = "Die Änderungen an „%@“ können nicht geöffnet werden. Sie wurden separat abgelegt, und die Datei wird im Finder angezeigt.";
+"Cambios sin abrir" = "Nicht geöffnete Änderungen";

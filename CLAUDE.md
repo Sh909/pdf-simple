@@ -90,6 +90,8 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 
 - Usa `@ViewState` en lugar de `@State`: en el SDK 27, `@State` es una macro que solo funciona con Xcode.
 - No sustituyas el delegado de la ventana: SwiftUI deja de abrir archivos. Para interceptar el cierre, usa `WindowGuard`.
+- La app del Mac no está en un sandbox: sus archivos van en `Application Support/PDF Simple`, nunca en `Application Support` a secas.
+- Los cambios sin guardar se copian solos (`RecoveryKeeper`): al cerrar la app con todo resuelto hay que llamar a `endRecovery`. En los tests, usa `startRecovery(in:)` con una carpeta temporal.
 - La página se dibuja a mano: cada elemento necesita su `ElementAccessibility` para existir en VoiceOver.
 - Las ventanas auxiliares son `NSPanel`: Cmd+W en una ventana normal pregunta por el documento.
 - Pasa a cada vista el documento y sus páginas juntos. Si una vista lee uno del modelo y recibe el otro, puede mezclar dos PDF y cerrar la app.

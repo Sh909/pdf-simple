@@ -8,6 +8,10 @@ struct PDFSimpleApp: App {
     var body: some Scene {
         Window("PDF Simple", id: "main") {
             MainView(model: model).frame(minWidth: 700, minHeight: 480)
+                .task {
+                    // Se enseña para que se pueda abrir con otro programa.
+                    if let file = await model.startRecovery(in: .standard) { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                }
         }
         .defaultSize(width: 1000, height: 720)
         .commands {
@@ -85,7 +89,11 @@ struct PDFSimpleApp: App {
 }
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
-    private(set) lazy var model = EditorModel()
+    private(set) lazy var model: EditorModel = {
+        let model = EditorModel()
+        model.recoversChanges = true
+        return model
+    }()
     let about = AboutPanel()
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -93,6 +101,9 @@ struct PDFSimpleApp: App {
         Task { sender.reply(toApplicationShouldTerminate: await model.confirmDiscardingChanges()) }
         return .terminateLater
     }
+
+    /// Los cambios que quedaban ya se han guardado o descartado.
+    func applicationWillTerminate(_ notification: Notification) { model.endRecovery() }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
