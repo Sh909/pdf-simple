@@ -259,7 +259,7 @@ extension PDFEngine {
         defer { FPDF_ClosePage(page) }
         let textPage = FPDFText_LoadPage(page)
         defer { FPDFText_ClosePage(textPage) }
-        let letters = PageLetters(page, textPage)
+        let letters = PageLetters(page, textPage, isRightToLeft: isRightToLeft)
 
         func toView(_ box: CGRect) -> CGRect { self.toView(box, page: page, index: index) }
         func box(_ object: FPDF_PAGEOBJECT) -> CGRect {
@@ -292,9 +292,10 @@ extension PDFEngine {
                 let deep = [(bounds.minX, bounds.minY), (bounds.maxX, bounds.minY), (bounds.minX, bounds.maxY), (bounds.maxX, bounds.maxY)].map { $0.0 * sine - $0.1 * cosine }
                 texts[texts.count - 1].ink = (deep.min() ?? 0)...(deep.max() ?? 0)
                 if let own = letters.objects[object], own.visible.count == 1, Script.isEastAsian(own.visible[0].scalar) { texts[texts.count - 1].hangs = own.hangs }
-                if let own = letters.objects[object], own.isVertical, let first = own.visible.first, let last = own.visible.last,
+                if let own = letters.objects[object], own.isVertical, let first = own.visible.first(where: { letters.cells[$0.index] != nil }), let last = own.visible.last(where: { letters.cells[$0.index] != nil }),
                    let cell = letters.cells[first.index], let end = letters.cells[last.index] {
                     let size = texts[texts.count - 1].size, middle = CGPoint(x: cell.box.midX, y: cell.box.midY), final = CGPoint(x: end.box.midX, y: end.box.midY)
+                    if own.isTurned { texts[texts.count - 1].angle += .pi / 2 }
                     texts[texts.count - 1].standUp(top: CGPoint(x: middle.x - cell.down.dx * size / 2, y: middle.y - cell.down.dy * size / 2),
                                                    height: hypot(final.x - middle.x, final.y - middle.y) + size)
                     texts[texts.count - 1].pitch = own.pitch

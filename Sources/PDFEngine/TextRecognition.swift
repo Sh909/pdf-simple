@@ -223,7 +223,16 @@ extension PDFEngine {
 
     /// Texto de la página en orden de lectura, para copiarlo.
     public func plainText(page: Int) throws -> String {
-        try withText(page: page) { _, text in
+        try withText(page: page) { loaded, text in
+            let letters = try self.letters(loaded, text, index: page)
+            if let order = letters.order {
+                var result = ""
+                for i in order {
+                    let read = i < 0 ? 0 : FPDFText_GetUnicode(text, i), value = i == -2 ? 10 : i == -1 ? 32 : letters.fixed[i] ?? Script.verticalForms[read] ?? read
+                    if value != 0, let scalar = Unicode.Scalar(value == 2 ? 45 : value) { result.unicodeScalars.append(scalar) }
+                }
+                return result.trimmingCharacters(in: .newlines)
+            }
             var units = [UInt16](repeating: 0, count: Int(max(0, FPDFText_CountChars(text))) + 1)
             let written = FPDFText_GetText(text, 0, Int32(units.count - 1), &units)
             // PDFium marca así el guion que parte una palabra.

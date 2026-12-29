@@ -5,11 +5,11 @@ import Foundation
 /// Texto de una página preparado para buscar: sin mayúsculas ni acentos y con un solo espacio entre palabras.
 public struct PageText: Sendable {
     private let letters: [UInt32]
-    /// Carácter de la página del que sale cada letra.
+    /// Puesto en la página del carácter del que sale cada letra.
     private let sources: [Int32]
     public var isEmpty: Bool { letters.isEmpty }
 
-    /// Letras seguidas de una página, por su número en PDFium.
+    /// Letras seguidas de una página, por su puesto en el orden de lectura (`PageLetters.order`).
     public typealias Match = Range<Int>
 
     init(_ characters: [(scalar: Unicode.Scalar, source: Int32)]) {
@@ -66,8 +66,11 @@ extension PDFEngine {
         try withText(page: index) { page, text in
             let frame = CGRect(origin: .zero, size: pageSizes[index])
             var characters: [(scalar: Unicode.Scalar, source: Int32)] = [], isBroken = false
-            for i in 0..<max(0, FPDFText_CountChars(text)) {
-                let value = FPDFText_GetUnicode(text, i)
+            let letters = try self.letters(page, text, index: index)
+            for position in 0..<(letters.order?.count ?? Int(max(0, FPDFText_CountChars(text)))) {
+                let i = letters.source(position)
+                if i < 0 { characters.append((" ", Int32(position))); continue }
+                let value = letters.fixed[i] ?? FPDFText_GetUnicode(text, i)
                 // Una palabra partida al final de la línea se busca entera: sobran el guion y el salto.
                 if value == 2 { isBroken = true; continue }
                 // Una letra que PDFium no sabe leer separa lo que tiene a los lados.
@@ -80,7 +83,7 @@ extension PDFEngine {
                     if FPDFText_GetCharBox(text, i, &l, &r, &b, &t) != 0, r > l, t > b,
                        !toView(CGRect(x: l, y: b, width: r - l, height: t - b), page: page, index: index).intersects(frame) { continue }
                 }
-                characters.append((scalar, i))
+                characters.append((scalar, Int32(position)))
             }
             return PageText(characters)
         }
@@ -89,9 +92,16 @@ extension PDFEngine {
     /// Recuadros de cada resultado, en puntos de la página: uno por línea.
     public func boxes(of matches: [PageText.Match], page index: Int) throws -> [[CGRect]] {
         try withText(page: index) { page, text in
-            let letters = PageLetters(page, text)
+            let letters = try self.letters(page, text, index: index)
             return matches.map { letters.boxes(of: $0, in: text).map { toView($0.box, page: page, index: index) } }
         }
+    }
+
+    /// Las letras de una página, en el orden en que se leen si tiene columnas.
+    func letters(_ page: FPDF_PAGE, _ text: FPDF_TEXTPAGE, index: Int) throws -> PageLetters {
+        var letters = PageLetters(page, text, isRightToLeft: isRightToLeft)
+        if !letters.cells.isEmpty || (isRightToLeft && letters.hasEastAsian) { letters.arrange(try scan(page: index).texts, on: page) }
+        return letters
     }
 
     func withText<T>(page index: Int, _ body: (FPDF_PAGE, FPDF_TEXTPAGE) throws -> T) throws -> T {

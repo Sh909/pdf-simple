@@ -108,6 +108,8 @@ struct Writer {
     }
     static std::string code(uint32_t k, bool cid) { std::string s; if (cid) s += char(k >> 8); return s + char(k & 255); }
 
+    bool isTurned() { auto all = c.resources().getKey("/Font"); return all.isDictionary() && !original.empty() && hasTurnedLetters(all.getKey(original)); }
+
     /// Los códigos de un tramo en la fuente original. Falso si le falta alguna letra.
     bool find(std::vector<uint32_t> const &text, bool upright, std::vector<uint32_t> &codes, Content::Metrics const *&m) {
         auto all = c.resources().getKey("/Font"); auto f = all.isDictionary() && !original.empty() ? all.getKey(original) : OH::newNull();
@@ -123,7 +125,7 @@ struct Writer {
                     auto s = x.getStringValue(); size_t step = m->cid ? 2 : 1;
                     for (size_t k = 0; k + step <= s.size(); k += step) {
                         uint32_t n = uint8_t(s[k]); if (m->cid) n = n << 8 | uint8_t(s[k + 1]);
-                        if (byCode.count(n)) seen.emplace(byCode[n], n);
+                        if (byCode.count(n)) seen.emplace(plainForm(byCode[n]), n);
                     }
                 }
             }
@@ -132,7 +134,7 @@ struct Writer {
         for (auto u : text) {
             auto a = seen.find(u), b = known.find(u);
             if (a != seen.end()) { codes.push_back(a->second); continue; }
-            if (b == known.end() || (upright && !m->vertical && changesShape(u))) return false;
+            if (b == known.end() || (upright && !m->vertical && !hasTurnedLetters(f) && changesShape(u))) return false;
             codes.push_back(b->second); needed.insert(b->second);
         }
         if (needed.empty() || !isEmbedded(f)) return true;
@@ -166,6 +168,8 @@ struct Writer {
                 s += at(false, 0, 0) + hexString(all) + " Tj ";
                 if (!isPlain) { s += "0 Tc "; isPlain = true; }
                 length += pitch * place.em * double(codes.size());
+            } else if (kind == cq_upright && isTurned()) {
+                for (auto k : codes) { s += at(true, -0.38, 0) + hexString(code(k, cid)) + " Tj "; length += pitch * place.em; }
             } else if (kind == cq_upright || kind == cq_stacked) {
                 for (size_t k = 0; k < codes.size(); ++k) { s += at(false, -widths[k] / 2, 0.88) + hexString(code(codes[k], cid)) + " Tj "; length += pitch * place.em; }
             } else if (kind == cq_sideways) {

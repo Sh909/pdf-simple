@@ -16,6 +16,15 @@ uint32_t single(std::string const &s) {
     if (s.size() == 4 && u(0) >= 0xD800 && u(0) < 0xDC00 && u(2) >= 0xDC00) return 0x10000 + ((u(0) - 0xD800) << 10) + (u(2) - 0xDC00);
     return 0;
 }
+/// Los signos aparte que tiene Unicode para el texto vertical, como «︒», son los normales. La misma lista está en `VerticalText.swift`.
+uint32_t plainForm(uint32_t u) {
+    static const std::map<uint32_t, uint32_t> forms = {
+        {0xFE10, 0xFF0C}, {0xFE11, 0x3001}, {0xFE12, 0x3002}, {0xFE13, 0xFF1A}, {0xFE14, 0xFF1B}, {0xFE15, 0xFF01}, {0xFE16, 0xFF1F}, {0xFE17, 0x3016}, {0xFE18, 0x3017},
+        {0xFE19, 0x2026}, {0xFE30, 0x2025}, {0xFE31, 0x2014}, {0xFE35, 0xFF08}, {0xFE36, 0xFF09}, {0xFE37, 0xFF5B}, {0xFE38, 0xFF5D}, {0xFE39, 0x3014}, {0xFE3A, 0x3015},
+        {0xFE3B, 0x3010}, {0xFE3C, 0x3011}, {0xFE3D, 0x300A}, {0xFE3E, 0x300B}, {0xFE3F, 0x3008}, {0xFE40, 0x3009}, {0xFE41, 0x300C}, {0xFE42, 0x300D}, {0xFE43, 0x300E},
+        {0xFE44, 0x300F}, {0xFE47, 0xFF3B}, {0xFE48, 0xFF3D}};
+    auto it = forms.find(u); return it == forms.end() ? u : it->second;
+}
 uint32_t number(std::string const &s) { uint32_t n = 0; for (uint8_t c : s) n = n << 8 | c; return n; }
 
 /// Lee bfchar y bfrange de un ToUnicode.
@@ -111,6 +120,12 @@ CodeMap codesFor(OH font) {
     }
     for (int c = 0; c < 256; ++c) if (table[size_t(c)]) map.emplace(table[size_t(c)], uint32_t(c));
     return map;
+}
+
+/// Windows pone «@» delante del nombre de las fuentes con las letras ya giradas para el texto vertical.
+bool hasTurnedLetters(OH font) {
+    auto n = font.getKey("/BaseFont"); if (!n.isName()) return false;
+    auto s = n.getName(); return s.rfind("/@", 0) == 0 || (s.size() > 8 && s[7] == '+' && s[8] == '@');
 }
 
 bool isEmbedded(OH font) {

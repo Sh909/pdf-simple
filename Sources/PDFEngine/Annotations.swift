@@ -121,19 +121,20 @@ extension PDFEngine {
     public func span(from start: CGPoint, to end: CGPoint, page index: Int) throws -> TextSpan? {
         let range = try withText(page: index) { page, text -> PageText.Match? in
             var best: [(index: Int, distance: CGFloat)] = [(-1, .infinity), (-1, .infinity)]
-            let pageTurns = Int(FPDFPage_GetRotation(page)), letters = PageLetters(page, text)
-            for i in 0..<max(0, FPDFText_CountChars(text)) {
+            let pageTurns = Int(FPDFPage_GetRotation(page)), letters = try self.letters(page, text, index: index)
+            for position in 0..<(letters.order?.count ?? Int(max(0, FPDFText_CountChars(text)))) {
+                let i = letters.source(position)
                 var (l, r, b, t) = (0.0, 0.0, 0.0, 0.0), matrix = FS_MATRIX()
-                guard FPDFText_GetCharBox(text, i, &l, &r, &b, &t) != 0, r > l, t > b else { continue }
+                guard i >= 0, FPDFText_GetCharBox(text, i, &l, &r, &b, &t) != 0, r > l, t > b else { continue }
                 let cell = letters.cells[i], box = toView(cell?.box ?? CGRect(x: l, y: b, width: r - l, height: t - b), page: page, index: index)
                 // En pantalla, la línea puede ir de arriba abajo por el giro de la página o del propio texto.
                 let turns = FPDFText_GetMatrix(text, i, &matrix) != 0 ? Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) : 0
-                let isVertical = ((turns + pageTurns) % 2 != 0) != (cell != nil)
+                let isVertical = cell.map { PageLetters.isTall($0.down, pageTurns: pageTurns) } ?? ((turns + pageTurns) % 2 != 0)
                 for (k, point) in [start, end].enumerated() {
                     let dx = max(box.minX - point.x, 0, point.x - box.maxX), dy = max(box.minY - point.y, 0, point.y - box.maxY)
                     // Antes una letra de la misma línea, aunque esté más lejos.
                     let distance = isVertical ? 4 * dx + dy : dx + 4 * dy
-                    if distance < best[k].distance { best[k] = (Int(i), distance) }
+                    if distance < best[k].distance { best[k] = (position, distance) }
                 }
             }
             guard best[0].index >= 0, best[1].index >= 0, best[0].distance < 60 else { return nil }
@@ -154,8 +155,10 @@ extension PDFEngine {
                 number += 1
             }
             var ranges: [PageText.Match] = []
-            for i in 0..<Int(max(0, FPDFText_CountChars(text))) {
-                guard let object = FPDFText_GetTextObject(text, Int32(i)), objects.contains(object) else { continue }
+            let letters = try self.letters(page, text, index: index)
+            for i in 0..<(letters.order?.count ?? Int(max(0, FPDFText_CountChars(text)))) {
+                let source = letters.source(i)
+                guard source >= 0, let object = FPDFText_GetTextObject(text, source), objects.contains(object) else { continue }
                 if let last = ranges.last, last.upperBound == i { ranges[ranges.count - 1] = last.lowerBound..<i + 1 } else { ranges.append(i..<i + 1) }
             }
             return ranges
@@ -166,11 +169,11 @@ extension PDFEngine {
     /// Esquinas de cada tramo, en coordenadas del PDF y según se lee el texto: arriba izquierda y derecha, abajo izquierda y derecha.
     private func quads(of ranges: [PageText.Match], page index: Int) throws -> [Double] {
         try withText(page: index) { page, text in
-            let letters = PageLetters(page, text)
+            let letters = try self.letters(page, text, index: index), count = letters.order?.count ?? Int(FPDFText_CountChars(text))
             return ranges.flatMap { range -> [Double] in
-                guard range.lowerBound >= 0, range.upperBound <= Int(FPDFText_CountChars(text)) else { return [] }
+                guard range.lowerBound >= 0, range.upperBound <= count else { return [] }
                 var matrix = FS_MATRIX()
-                let hasMatrix = range.contains { FPDFText_IsGenerated(text, Int32($0)) == 0 && FPDFText_GetMatrix(text, Int32($0), &matrix) != 0 }
+                let hasMatrix = range.map(letters.source).contains { $0 >= 0 && FPDFText_IsGenerated(text, $0) == 0 && FPDFText_GetMatrix(text, $0, &matrix) != 0 }
                 let turns = hasMatrix ? (Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) + 4) % 4 : 0
                 return letters.boxes(of: range, in: text).flatMap { part -> [Double] in
                     let l = Double(part.box.minX), r = Double(part.box.maxX), b = Double(part.box.minY), t = Double(part.box.maxY)

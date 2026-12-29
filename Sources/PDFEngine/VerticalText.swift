@@ -7,7 +7,7 @@ enum Script {
     /// Kanji, kana, signos japoneses o chinos y letras de ancho completo. No se separan con espacios.
     static func isIdeographic(_ u: UInt32) -> Bool {
         switch u {
-        case 0x2E80...0x312F, 0x3190...0x9FFF, 0xF900...0xFAFF, 0xFE30...0xFE4F, 0xFF01...0xFFEF, 0x20000...0x3FFFF: true
+        case 0x2E80...0x312F, 0x3190...0x9FFF, 0xF900...0xFAFF, 0xFE10...0xFE1F, 0xFE30...0xFE4F, 0xFF01...0xFFEF, 0x20000...0x3FFFF: true
         default: false
         }
     }
@@ -19,6 +19,20 @@ enum Script {
     }
     static func isEastAsian(_ u: UInt32) -> Bool { isIdeographic(u) || isHangul(u) }
     static func isIdeographic(_ c: Character?) -> Bool { c?.unicodeScalars.first.map { isIdeographic($0.value) } ?? false }
+
+    /// Unicode tiene signos aparte para el texto vertical, como «︒». Se leen como los normales. La misma lista está en `codes.hpp`.
+    static let verticalForms: [UInt32: UInt32] = [
+        0xFE10: 0xFF0C, 0xFE11: 0x3001, 0xFE12: 0x3002, 0xFE13: 0xFF1A, 0xFE14: 0xFF1B, 0xFE15: 0xFF01, 0xFE16: 0xFF1F, 0xFE17: 0x3016, 0xFE18: 0x3017, 0xFE19: 0x2026,
+        0xFE30: 0x2025, 0xFE31: 0x2014, 0xFE35: 0xFF08, 0xFE36: 0xFF09, 0xFE37: 0xFF5B, 0xFE38: 0xFF5D, 0xFE39: 0x3014, 0xFE3A: 0x3015, 0xFE3B: 0x3010, 0xFE3C: 0x3011,
+        0xFE3D: 0x300A, 0xFE3E: 0x300B, 0xFE3F: 0x3008, 0xFE40: 0x3009, 0xFE41: 0x300C, 0xFE42: 0x300D, 0xFE43: 0x300E, 0xFE44: 0x300F, 0xFE47: 0xFF3B, 0xFE48: 0xFF3D]
+
+    static func isRightToLeft(_ u: UInt32) -> Bool { (0x590...0x8FF).contains(u) || (0xFB1D...0xFDFF).contains(u) || (0xFE70...0xFEFC).contains(u) }
+
+    /// Cada corchete con su pareja.
+    static let mirrored: [UInt32: UInt32] = {
+        let pairs = Array("「」『』（）〔〕【】《》〈〉［］｛｝〖〗｢｣()[]{}<>«»".unicodeScalars.map(\.value))
+        return Dictionary(uniqueKeysWithValues: pairs.indices.map { (pairs[$0], pairs[$0 ^ 1]) })
+    }()
 
     /// Cómo va cada letra en una columna. `isLying`: los números sueltos también van tumbados, como los de al lado; `isStacked`: todo va derecho.
     static func kinds(_ text: [UInt32], isLying: Bool = false, isStacked: Bool = false) -> [UInt8] {
@@ -42,12 +56,17 @@ enum Script {
 /// Lo que dice PDFium de las letras de una página.
 struct PageLetters {
     struct Object {
-        var text = ""
-        /// Letras que se ven y dónde está cada una.
-        var visible: [(index: Int32, scalar: UInt32, origin: CGPoint)] = []
+        typealias Letter = (index: Int32, scalar: UInt32, origin: CGPoint)
+        /// Todas sus letras, también los espacios, y dónde está cada una.
+        var letters: [Letter] = []
+        /// Las que se ven.
+        var visible: [Letter] = []
+        var text: String { String(String.UnicodeScalarView(letters.compactMap { Unicode.Scalar($0.scalar) })) }
         var isLinked = false, isDownward = false
+        /// Su fuente trae las letras ya giradas y la línea entera va tumbada: vistas juntas, son una columna.
+        var isTurned = false
         /// Va de arriba abajo: por su fuente, o porque es una letra derecha encima o debajo de otra.
-        var isVertical: Bool { isDownward || (isLinked && visible.count == 1) }
+        var isVertical: Bool { isTurned || isDownward || (isLinked && visible.count == 1) }
         /// El punto donde está queda encima de la letra, y no en su base: la fuente es vertical.
         var hangs = false
         /// De una letra a la siguiente, si hay varias.
@@ -57,7 +76,50 @@ struct PageLetters {
     /// Hueco que ocupa cada letra de una columna y dirección de lectura, en coordenadas de la página.
     var cells: [Int32: (box: CGRect, center: CGFloat, down: CGVector)] = [:]
 
-    init(_ sheet: FPDF_PAGE, _ page: FPDF_TEXTPAGE?) {
+    /// Orden de lectura en una página con columnas: el número de cada letra en PDFium, -1 donde hay un hueco y -2 al final de una línea. Nil: el de PDFium.
+    var order: [Int32]?
+    /// Letras que PDFium da cambiadas, y cuáles son.
+    var fixed: [Int32: UInt32] = [:]
+    var hasEastAsian = false
+    func source(_ position: Int) -> Int32 { order.map { $0.indices.contains(position) ? $0[position] : -1 } ?? Int32(position) }
+
+    /// Windows pone «@» delante del nombre de las fuentes con las letras giradas para el texto vertical.
+    private static func hasTurnedLetters(_ font: FPDF_FONT) -> Bool {
+        var name = [CChar](repeating: 0, count: 128)
+        _ = FPDFFont_GetBaseFontName(font, &name, name.count)
+        let bytes = name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+        return bytes.first == 0x40 || (bytes.count > 7 && bytes[6] == 0x2B && bytes[7] == 0x40)
+    }
+
+    /// `isRightToLeft`: el documento lo dice en sus preferencias, como muchos libros japoneses. PDFium invierte entonces los trozos de cada línea
+    /// y cambia por su pareja los corchetes que van antes de la primera letra.
+    init(_ sheet: FPDF_PAGE, _ page: FPDF_TEXTPAGE?, isRightToLeft: Bool) {
+        if isRightToLeft {
+            var line: [(index: Int32, scalar: UInt32)] = []
+            func isWide(_ i: Int32) -> Bool {
+                var box = FS_RECTF(), m = FS_MATRIX()
+                guard FPDFText_GetLooseCharBox(page, i, &box) != 0, FPDFText_GetMatrix(page, i, &m) != 0 else { return false }
+                let length = abs(m.b) > abs(m.a) ? abs(box.top - box.bottom) : abs(box.right - box.left)
+                return Double(length) > 0.8 * FPDFText_GetFontSize(page, i) * Double(hypot(m.a, m.b))
+            }
+            func finish() {
+                defer { line = [] }
+                guard line.contains(where: { Script.isEastAsian($0.scalar) }), !line.contains(where: { Script.isRightToLeft($0.scalar) }) else { return }
+                for (index, scalar) in line {
+                    if Unicode.Scalar(scalar)?.properties.isAlphabetic == true { break }
+                    let own = Script.mirrored[scalar] ?? scalar
+                    // También pasa a latinos los signos de ancho japonés: se distinguen por el hueco que ocupan.
+                    let isWide = (0x21...0x7E).contains(own) && !(48...57).contains(own) && isWide(index)
+                    if own != scalar || isWide { fixed[index] = isWide ? own + 0xFEE0 : own }
+                }
+            }
+            for i in 0..<max(0, FPDFText_CountChars(page)) {
+                let value = FPDFText_GetUnicode(page, i)
+                if value == 10 || value == 13 { finish() } else { line.append((i, Script.verticalForms[value] ?? value)) }
+            }
+            finish()
+        }
+        var turned: [FPDF_FONT: Bool] = [:]
         var last: (object: FPDF_PAGEOBJECT, scalar: UInt32, origin: CGPoint)?, shapes: [FPDF_PAGEOBJECT: (angle: CGFloat, size: CGFloat, position: CGPoint)] = [:]
         func shape(_ object: FPDF_PAGEOBJECT) -> (angle: CGFloat, size: CGFloat, position: CGPoint) {
             if let known = shapes[object] { return known }
@@ -70,19 +132,52 @@ struct PageLetters {
         }
         for i in 0..<max(0, FPDFText_CountChars(page)) where FPDFText_IsGenerated(page, i) != 1 {
             guard let object = FPDFText_GetTextObject(page, i) else { continue }
-            let value = FPDFText_GetUnicode(page, i)
+            let read = FPDFText_GetUnicode(page, i), value = fixed[i] ?? Script.verticalForms[read] ?? read
             // PDFium marca con 2 el guion que parte una palabra al final de la línea.
             guard let scalar = Unicode.Scalar(value == 2 ? 45 : value), value != 0 else { continue }
-            objects[object, default: Object()].text.unicodeScalars.append(scalar)
-            guard !scalar.properties.isWhitespace else { continue }
             var x = 0.0, y = 0.0
             FPDFText_GetCharOrigin(page, i, &x, &y)
-            let origin = CGPoint(x: x, y: y)
-            objects[object]?.visible.append((i, scalar.value, origin))
+            objects[object, default: Object()].letters.append((i, scalar.value, CGPoint(x: x, y: y)))
+            if !scalar.properties.isWhitespace { objects[object]?.visible.append((i, scalar.value, CGPoint(x: x, y: y))) }
+        }
+        for (object, one) in objects {
+            let isEastAsian = one.visible.contains { Script.isEastAsian($0.scalar) }
+            guard isEastAsian || (isRightToLeft && !one.visible.contains { Script.isRightToLeft($0.scalar) }) else { continue }
+            hasEastAsian = hasEastAsian || isEastAsian
+            guard let font = FPDFTextObj_GetFont(object) else { continue }
+            let isMarked = turned[font] ?? Self.hasTurnedLetters(font), isTurned = isMarked && isEastAsian
+            turned[font] = isMarked
+            objects[object]?.isTurned = isTurned
+            // PDFium desordena a veces las letras de una columna: van según su sitio.
+            guard one.visible.count > 1 else { continue }
+            let (angle, size, _) = shape(object), (c, s) = (cos(angle), sin(angle)), first = one.visible[0].origin
+            func along(_ p: CGPoint) -> CGFloat { p.x * c + p.y * s }
+            func down(_ p: CGPoint) -> CGFloat { p.x * s - p.y * c }
+            let isDownward = !isTurned && one.visible.allSatisfy { abs(along($0.origin) - along(first)) < 0.25 * size }
+            guard isTurned || isDownward || isRightToLeft else { continue }
+            let place = isDownward ? down : along
+            objects[object]?.letters.sort { (place($0.origin), $0.index) < (place($1.origin), $1.index) }
+            objects[object]?.visible.sort { (place($0.origin), $0.index) < (place($1.origin), $1.index) }
+        }
+        // Con esas fuentes, un signo suelto puede ir derecho dentro de la columna.
+        var before: FPDF_PAGEOBJECT?
+        for k in 0..<max(0, FPDFPage_CountObjects(sheet)) {
+            guard let object = FPDFPage_GetObject(sheet, k), let one = objects[object], one.isTurned else { continue }
+            defer { before = object }
+            guard let last = before, let old = objects[last] else { continue }
+            func follows(_ up: FPDF_PAGEOBJECT, _ other: FPDF_PAGEOBJECT) -> Bool {
+                let (a, b) = (shape(up), shape(other)), turn = a.angle - .pi / 2 - b.angle
+                return abs(atan2(sin(turn), cos(turn))) < 0.05 && hypot(a.position.x - b.position.x, a.position.y - b.position.y) < 2.5 * max(a.size, b.size)
+            }
+            for (up, other, letter) in [(object, last, one), (last, object, old)] where letter.visible.count == 1 && objects[other]?.isTurned == true && follows(up, other) {
+                objects[up]?.isTurned = false
+                objects[up]?.isLinked = true
+            }
         }
         // En el orden del dibujo: el de PDFium cambia si la página está girada.
         for k in 0..<max(0, FPDFPage_CountObjects(sheet)) {
             guard let object = FPDFPage_GetObject(sheet, k), let visible = objects[object]?.visible, !visible.isEmpty else { continue }
+            if objects[object]?.isTurned == true { last = nil; continue }
             for letter in visible {
                 defer { last = (object, letter.scalar, letter.origin) }
                 guard Script.isEastAsian(letter.scalar), let before = last, Script.isEastAsian(before.scalar) else { continue }
@@ -98,9 +193,9 @@ struct PageLetters {
             }
         }
         for (object, var one) in objects where one.isVertical || (one.visible.count == 1 && Script.isEastAsian(one.visible[0].scalar)) {
-            let (angle, size, position) = shape(object), up = CGVector(dx: -sin(angle), dy: cos(angle)), right = CGVector(dx: cos(angle), dy: sin(angle))
+            let (drawn, size, position) = shape(object), angle = one.isTurned ? drawn + .pi / 2 : drawn, up = CGVector(dx: -sin(angle), dy: cos(angle)), right = CGVector(dx: cos(angle), dy: sin(angle))
             var (l, r, b, t) = (0.0, 0.0, 0.0, 0.0)
-            one.hangs = one.isDownward
+            one.hangs = one.isDownward || one.isTurned
             if !one.hangs, FPDFText_GetCharBox(page, one.visible[0].index, &l, &r, &b, &t) != 0 {
                 one.hangs = ((l + r) / 2 - position.x) * up.dx + ((b + t) / 2 - position.y) * up.dy < 0
             }
@@ -109,9 +204,9 @@ struct PageLetters {
             objects[object] = one
             guard one.isVertical else { continue }
             // El centro del borde superior de cada letra.
-            for letter in one.visible {
+            for letter in one.visible where !one.isTurned || Script.isEastAsian(letter.scalar) {
                 let moved = CGPoint(x: position.x + letter.origin.x - one.visible[0].origin.x, y: position.y + letter.origin.y - one.visible[0].origin.y)
-                let rise = one.hangs ? 0 : 0.88 * size, side = one.hangs ? 0 : 0.5 * size
+                let rise = one.hangs ? 0 : 0.88 * size, side = one.isTurned ? 0.38 * size : one.hangs ? 0 : 0.5 * size
                 let top = CGPoint(x: moved.x + up.dx * rise + right.dx * side, y: moved.y + up.dy * rise + right.dy * side)
                 // El cuadrado de una letra, girado lo que haga falta.
                 let turn = CGAffineTransform(a: right.dx, b: right.dy, c: up.dx, d: up.dy, tx: top.x, ty: top.y)
@@ -120,6 +215,40 @@ struct PageLetters {
             }
         }
     }
+
+    /// Pone las letras en el orden en que se leen: PDFium mezcla las de algunas columnas y mete en medio las lecturas pequeñas del margen.
+    mutating func arrange(_ texts: [TextFragment], on sheet: FPDF_PAGE) {
+        var own: [[Int32]] = []
+        for k in 0..<max(0, FPDFPage_CountObjects(sheet)) {
+            guard let object = FPDFPage_GetObject(sheet, k), FPDFPageObj_GetType(object) == FPDF_PAGEOBJ_TEXT else { continue }
+            own.append(objects[object]?.letters.map(\.index) ?? [])
+        }
+        guard own.count == texts.count else { return }
+        let lines = LineGrouping.lines(texts), columns = lines.filter { $0.contains(where: \.isVertical) }
+        func isSmall(_ line: [TextFragment]) -> Bool {
+            let size = line[0].size, center = line[0].baseline
+            return line[0].isVertical && columns.contains { other in
+                let big = other[0]
+                return size < 0.7 * big.size && abs(big.angle - line[0].angle) < 0.05 && abs(center - big.baseline) < 1.3 * big.size
+                    && other.contains { $0.start < (line.last?.end ?? 0) && $0.end > line[0].start }
+            }
+        }
+        let sorted = lines.map { (line: $0, isSmall: isSmall($0), first: $0.map(\.index).min() ?? 0) }.sorted { ($0.isSmall ? 1 : 0, $0.first) < ($1.isSmall ? 1 : 0, $1.first) }
+        var result: [Int32] = []
+        for (line, _, _) in sorted {
+            let (once, copies) = LineGrouping.separateCopies(line), composed = LineGrouping.compose(once)
+            for (k, fragment) in once.enumerated() {
+                if k > 0, composed.ranges[k].lowerBound > composed.ranges[k - 1].upperBound { result.append(-1) }
+                result += own[fragment.index]
+            }
+            result.append(-2)
+            for copy in copies { result += own[copy.fragment.index] + [-2] }
+        }
+        order = result
+    }
+
+    /// Si se ve de arriba abajo en la pantalla, con la página girada `pageTurns` cuartos de vuelta.
+    static func isTall(_ down: CGVector, pageTurns: Int) -> Bool { (abs(down.dy) > abs(down.dx)) == (pageTurns % 2 == 0) }
 
     /// Recuadros de unas letras seguidas, uno por línea o columna, en coordenadas de la página. `down` es nil si no es una columna.
     func boxes(of range: Range<Int>, in page: FPDF_TEXTPAGE) -> [(box: CGRect, down: CGVector?)] {
@@ -133,12 +262,13 @@ struct PageLetters {
             }
             rest = nil
         }
-        if cells.isEmpty { rest = Int32(range.lowerBound)..<Int32(range.upperBound); flush(); return result }
-        for i in range.map({ Int32($0) }) {
+        if cells.isEmpty, order == nil { rest = Int32(range.lowerBound)..<Int32(range.upperBound); flush(); return result }
+        for i in range.map(source) where i >= 0 {
             guard let cell = cells[i] else {
                 // Los saltos que PDFium pone entre letras apiladas no parten la columna.
                 if center != nil, FPDFText_IsGenerated(page, i) == 1 { continue }
                 center = nil
+                if let old = rest, old.upperBound != i { flush() }
                 rest = (rest?.lowerBound ?? i)..<i + 1
                 continue
             }
@@ -200,7 +330,8 @@ extension TextFragment {
         guard all.contains(where: { $0.isVertical || $0.hangs != nil }) else { return }
         func isNear(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(atan2(sin(a - b), cos(a - b))) < 0.05 }
         /// Pone derecho el fragmento `k` si sigue o precede, en el orden del dibujo, a otro de una columna.
-        func join(_ k: Int, _ j: Int) -> Bool {
+        /// `isAfter`: `k` va debajo de `j`.
+        func join(_ k: Int, _ j: Int, isAfter: Bool? = nil) -> Bool {
             guard all.indices.contains(j), !all[k].isVertical, isNear(all[k].angle - .pi / 2, all[j].angle), !all[k].text.isEmpty, all[k].text.count <= 4 else { return false }
             let me = all[k], other = all[j], size = other.size
             let otherCenter = other.isVertical ? other.baseline : other.baseline + 0.35 * size
@@ -211,18 +342,28 @@ extension TextFragment {
             let (c, s) = (cos(me.angle), sin(me.angle)), height = me.baseline + (me.hangs == true ? 0 : 0.88 * me.size)
             // `start` y `end` miden a lo ancho de la columna, y `baseline`, hacia arriba. Los signos no están en el centro de su hueco.
             let center = me.hangs.map { $0 ? me.origin : me.origin + 0.5 * me.size } ?? (me.start + me.end) / 2
-            let gap = j < k ? -height - other.end : other.start - (-height + me.size)
+            let gap = isAfter ?? (j < k) ? -height - other.end : other.start - (-height + me.size)
             guard me.end - me.start < 1.3 * size, abs(center - otherCenter) < 0.25 * size, abs(gap) < 0.6 * size, me.size > 0.5 * size else { return false }
             all[k].standUp(top: CGPoint(x: center * c - height * s, y: center * s + height * c), height: me.size)
             // El mismo centro que la columna, aunque el número sea algo asimétrico.
             if other.isVertical { all[k].baseline = other.baseline }
             return true
         }
+        /// Si está justo encima o debajo, y en su centro.
+        func isInside(_ k: Int, _ j: Int) -> Bool {
+            let me = all[k], other = all[j], top = -(me.baseline + 0.88 * me.size)
+            return abs((me.start + me.end) / 2 - other.baseline) < 0.15 * other.size && me.size > 0.8 * other.size && me.size < 1.2 * other.size
+                && (abs(top - other.end) < 0.3 * other.size || abs(other.start - top - me.size) < 0.3 * other.size)
+        }
         while true {
             var isDone = true
             for k in all.indices where join(k, k - 1) { isDone = false }
             for k in all.indices.reversed() where join(k, k + 1) { isDone = false }
             if isDone { break }
+        }
+        // Hay programas que dibujan los números aparte, después de todo lo demás.
+        for k in all.indices where !all[k].isVertical && all[k].hangs == nil && !all[k].text.isEmpty && all[k].text.count <= 3 && all[k].text.allSatisfy(\.isNumber) {
+            if let j = all.indices.first(where: { all[$0].isVertical && isNear(all[k].angle - .pi / 2, all[$0].angle) && isInside(k, $0) }) { _ = join(k, j, isAfter: all[j].start < -(all[k].baseline + 0.88 * all[k].size)) }
         }
         // Algunas fuentes traen las letras latinas ya tumbadas. Se nota en que van más juntas que las derechas.
         func isLatin(_ f: TextFragment) -> Bool { f.isVertical && f.hangs == nil && f.text.count == 1 }

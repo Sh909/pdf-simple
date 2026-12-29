@@ -148,8 +148,7 @@ private func letters(_ data: Data) -> String { PDFDocument(data: data)?.string?.
 
     /// Una frase se encuentra aunque siga en otra columna, y se marca o se censura por columnas.
     @Test(arguments: [0, 90]) func findsMarksAndRedacts(rotate: Int) async throws {
-        // Letra a letra y con la página girada, PDFium no da el texto en orden.
-        for (data, _) in try rotate == 0 ? sources() : [(downward(rotate: rotate), downwardColumns)] {
+        for (data, _) in try sources(rotate) {
             let engine = try await PDFEngine(data: data), text = try await engine.text(page: 0), size = engine.pageSizes[0]
             let match = try #require(text.matches(of: "名前はまだ").first), boxes = try await engine.boxes(of: [match], page: 0)[0]
             #expect(boxes.count == (letters(data).contains("泣") ? 2 : 1) && boxes.allSatisfy { min($0.width, $0.height) > 14 && min($0.width, $0.height) < 18 }, "\(boxes)")
@@ -170,6 +169,89 @@ private func letters(_ data: Data) -> String { PDFDocument(data: data)?.string?.
         func kinds(_ s: String, lying: Bool = false) -> [UInt8] { Script.kinds(s.unicodeScalars.map(\.value), isLying: lying) }
         #expect(kinds("第3章") == [0, 2, 0] && kinds("26年") == [2, 2, 0] && kinds("2026年") == [1, 1, 1, 1, 0])
         #expect(kinds("26年", lying: true) == [1, 1, 0] && kinds("本 PDF x と") == [0, 3, 1, 1, 1, 1, 1, 3, 0] && kinds("。…「") == [0, 0, 0])
+    }
+}
+
+/// Como los libros hechos en Windows: la línea va tumbada y la fuente, con «@», trae las letras ya giradas. El documento se lee de derecha a izquierda,
+/// las lecturas van en pequeño a la derecha y los números, derechos, se dibujan al final. `isWhole`: cada columna, de una vez.
+private func turned(rotate: Int = 0, isWhole: Bool = false) -> Data {
+    func hex(_ s: String) -> String { "<" + s.utf16.map { String(format: "%04x", $0) }.joined() + ">" }
+    func column(_ text: String, _ x: CGFloat, _ y: CGFloat = 230, size: CGFloat = 16) -> String {
+        let parts = isWhole ? [text] : text.map(String.init)
+        return "/A 1 Tf 0 \(-size) \(size) 0 \(x - 0.38 * size) \(y) Tm " + parts.enumerated().map { ($0 > 0 ? "1 0 TD " : "") + hex($1) + " Tj " }.joined()
+    }
+    func upright(_ font: String, _ text: String, _ x: CGFloat, _ y: CGFloat) -> String { "/\(font) 1 Tf 16 0 0 16 \(x - 8) \(y - 14) Tm \(hex(text)) Tj " }
+    let content = "BT " + column("余は「猫」と", 240) + column("よ", 253, size: 7) + column("踵の堅き、犬」", 210) + column("かかと", 223, size: 7) + column("底本", 180)
+        + upright("A", "：", 180, 198) + column("第", 180, 182) + column("刷（昭和）", 180, 150) + upright("B", "12", 180, 166) + "ET"
+    func font(_ name: String, _ kid: Int) -> String { "<</Type/Font/Subtype/Type0/BaseFont/\(name)/Encoding/UniJIS-UTF16-H/DescendantFonts[\(kid) 0 R]>>" }
+    func kid(_ name: String) -> String {
+        "<</Type/Font/Subtype/CIDFontType0/BaseFont/\(name)/CIDSystemInfo<</Registry(Adobe)/Ordering(Japan1)/Supplement 6>>/FontDescriptor 9 0 R/DW 1000/W[1[500 500] 17[500 500 500]]>>"
+    }
+    return rawPDF([
+        "<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</Direction/R2L>>>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 300 260]>>",
+        "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Rotate \(rotate)/Resources<</Font<</A 5 0 R/B 6 0 R>>>>>>", rawStream(content),
+        font("@HiraMinProN-W3", 7), font("HiraMinProN-W3", 8), kid("@HiraMinProN-W3"), kid("HiraMinProN-W3"),
+        "<</Type/FontDescriptor/FontName/HiraMinProN-W3/Flags 6/FontBBox[0 -120 1000 880]/ItalicAngle 0/Ascent 880/Descent -120/CapHeight 700/StemV 80>>",
+    ])
+}
+
+/// Lo que ha enseñado un libro de verdad.
+@Suite struct TurnedFontTests {
+    private static let columns = ["余は「猫」と", "踵の堅き、犬」", "底本：第12刷（昭和）"]
+    private func big(_ engine: PDFEngine) async throws -> [String] { try await lines(engine).filter { $0.element.fontSize > 10 }.map(\.text) }
+
+    @Test(arguments: [0, 90, 180, 270], [false, true]) func readsInOrder(rotate: Int, isWhole: Bool) async throws {
+        let engine = try await PDFEngine(data: turned(rotate: rotate, isWhole: isWhole)), all = try await lines(engine)
+        #expect(try await big(engine) == Self.columns)
+        #expect(all.allSatisfy { $0.element.isVertical && $0.element.isEditable } && Set(all.filter { $0.element.fontSize < 10 }.map(\.text)) == ["よ", "かかと"], "\(all.map(\.text))")
+        // Las lecturas pequeñas no cortan las frases, tampoco de una columna a otra.
+        let text = try await engine.text(page: 0)
+        for phrase in ["」と踵の堅き", "犬」底本：第12刷"] { #expect(text.matches(of: phrase).count == 1, "\(phrase)") }
+        #expect(try await engine.plainText(page: 0).hasPrefix(Self.columns.joined(separator: "\n")))
+    }
+
+    @Test(arguments: [0, 90]) func editsAndAdds(rotate: Int) async throws {
+        let engine = try await PDFEngine(data: turned(rotate: rotate)), a = try await engine.render(page: 0, scale: 1).image
+        for (old, new) in [("余は「猫」と", "余は「猫、犬ー」と"), ("踵の堅き、犬」", "踵の犬」"), ("底本：第12刷（昭和）", "底本：第13刷（昭和）")] {
+            let element = try await find(engine, old), edit = try await engine.replacingText(of: element, page: 0, with: new, fonts: testFonts).engine
+            #expect(try await big(edit) == Self.columns.map { $0 == old ? new : $0 })
+            let changed = try await find(edit, new), b = try await edit.render(page: 0, scale: 1).image
+            #expect(pixelsChanged(a, b, outside: element.bounds.union(changed.bounds).insetBy(dx: -2, dy: -2), scale: 1) == 0)
+            // Se guarda y se vuelve a abrir.
+            let saved = try await PDFEngine(data: edit.export(pages: [0]))
+            #expect(try await big(saved).contains(new))
+        }
+        var format = TextFormat(of: try await find(engine, "踵"))
+        (format.size, format.isBold) = (12, true)
+        let styled = try await engine.formatting(try await find(engine, "踵"), page: 0, as: format, fonts: testFonts)
+        #expect(styled.element.kind == .text("踵の堅き、犬」") && styled.element.isBold)
+        for vertical in [true, false] {
+            let text = "猫「鰯」と、（犬）"
+            let added = try await engine.addingText(NewText(text: text, style: .init(), origin: CGPoint(x: 30, y: 40), isVertical: vertical), page: 0, fonts: testFonts).engine
+            let all = try await lines(added).map(\.text)
+            #expect(all.contains(text), "\(all)")
+        }
+    }
+
+    /// Censurar una palabra quita también su lectura, y nada de las columnas vecinas.
+    @Test(arguments: [0, 90, 180, 270]) func redactsWithTheReading(rotate: Int) async throws {
+        let engine = try await PDFEngine(data: turned(rotate: rotate))
+        for (phrase, left, readings) in [("踵の", "堅き、犬」", ["よ"]), ("と踵", "の堅き、犬」", ["よ"]), ("堅き", "踵の、犬」", ["よ", "かかと"]), ("余", "は「猫」と", ["かかと"])] {
+            let match = try #require(try await engine.text(page: 0).matches(of: phrase).first)
+            let span = TextSpan(ranges: [match], boxes: try await engine.boxes(of: [match], page: 0)[0])
+            let result = try await PDFEngine(data: engine.redacting(.text(span), page: 0).engine.export(pages: [0])), all = try await lines(result)
+            let rest = all.filter { $0.element.fontSize > 10 }.map(\.text).joined()
+            #expect(rest.count == Self.columns.joined().count - phrase.count && all.map(\.text).joined().filter { left.contains($0) }.count >= left.count, "\(phrase): \(all.map(\.text))")
+            #expect(Set(all.filter { $0.element.fontSize < 10 }.map(\.text)) == Set(readings), "\(phrase): \(all.map(\.text))")
+        }
+    }
+
+    /// LaTeX usa los signos que Unicode reserva para el texto vertical.
+    @Test func readsVerticalForms() async throws {
+        func one(_ code: String, _ y: Int) -> String { "1 0 0 1 100 \(y) Tm <\(code)> Tj " }
+        let engine = try await PDFEngine(data: downward("BT /F 16 Tf " + one("732B", 200) + one("FE12", 184) + one("72AC", 168) + "ET"))
+        #expect(try await lines(engine).map(\.text) == ["猫。犬"])
+        #expect(try await engine.text(page: 0).matches(of: "猫。犬").count == 1)
     }
 }
 

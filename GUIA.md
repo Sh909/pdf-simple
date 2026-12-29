@@ -505,7 +505,9 @@ Límites:
 - [x] Añadir texto vertical. Se ofrece si el dispositivo o la app usan japonés, chino o coreano, o junto a un texto vertical.
 - [x] Escribir en japonés, chino y coreano, también en horizontal y en formularios. Antes la app rechazaba esas letras.
 - [x] Buscar una frase aunque siga en otra columna, y marcar o censurar por columnas.
-- [ ] Probarlo con un libro japonés de verdad.
+- [x] Probarlo con documentos de verdad: un libro de Sōseki de Aozora Bunko (19 páginas) y una muestra de LaTeX (14). Corregido lo que enseñaron.
+- [x] Al censurar una palabra, quitar también su lectura pequeña (furigana).
+- [ ] Probarlo con un documento de InDesign y con una página escaneada en vertical.
 
 Decisiones:
 - Una letra es de una columna si su fuente escribe hacia abajo o si está justo debajo de la anterior en el orden del dibujo (`PageLetters`). Una tabla, con más separación, no cuenta.
@@ -513,12 +515,15 @@ Decisiones:
 - Las fuentes del sistema para estos idiomas no se pueden recortar como las TrueType: `OutlineFont` hace una nueva con los contornos de las letras usadas. Se respeta el permiso de incrustación del fabricante.
 - Las comas, corchetes y rayas usan su forma vertical. Una o dos cifras van derechas en el hueco de una letra; las palabras latinas, tumbadas.
 - Entre letras japonesas o chinas, un hueco no es un espacio.
+- Una fuente con «@» en el nombre trae las letras ya giradas: su línea, aunque esté tumbada, es una columna.
+- En una página con columnas, el orden de lectura es el de `PageLetters.order`, no el de PDFium: sirve para buscar, copiar, marcar y censurar. Las lecturas pequeñas van al final.
+- Si el documento se lee de derecha a izquierda, PDFium invierte los trozos de cada línea y cambia algunos corchetes por su pareja. `PageLetters` lo deshace.
 
 Límites:
 - Al editar una columna se escribe en un campo horizontal.
 - Una frase larga no pasa a la columna siguiente: la columna crece hacia abajo.
 - Las lecturas pequeñas al lado (furigana) son columnas aparte y no se mueven con su texto.
-- Con la página girada y las letras colocadas una a una, la búsqueda puede no encontrar una frase.
+- Si una columna crece hasta tocar la de debajo, en una página a dos alturas, el cambio se rechaza.
 - El texto de imágenes escaneadas en vertical no se ha probado.
 
 ### Fuera del plan

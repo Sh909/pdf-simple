@@ -16,10 +16,15 @@ extension PDFEngine {
     public nonisolated func redacting(_ target: RedactionTarget, page: Int) async throws -> (engine: PDFEngine, removedMore: Bool) {
         guard pageSizes.indices.contains(page) else { throw PDFError.page(page) }
         let toPage = try await viewToPage(page: page), frame = CGRect(origin: .zero, size: pageSizes[page])
-        let all: [(box: CGRect, core: CGRect)] = switch target {
+        var all: [(box: CGRect, core: CGRect)] = switch target {
         case .area(let area): [area.standardized.intersection(frame)].map { ($0, $0) }
         case .text(let span): try await boxes(of: span, page: page)
         }
+        // Una lectura pequeña al lado (furigana) diría lo que se ha censurado.
+        if case .text = target { all += try await readings(beside: all.map(\.box), page: page, toPage: toPage).map { box in
+            let size = min(box.width, box.height)
+            return (box, box.insetBy(dx: (box.width > box.height ? 0.1 : 0.25) * size, dy: (box.width > box.height ? 0.25 : 0.1) * size))
+        } }
         let areas = all.filter { !$0.box.isNull && $0.box.width >= 0.5 && $0.box.height >= 0.5 }
         guard !areas.isEmpty else { throw PDFError.edit("Zona no válida.") }
 
@@ -46,21 +51,58 @@ extension PDFEngine {
     /// Recuadros de unas letras. Para borrarlas basta con tocar su franja central: así no se van las líneas pegadas.
     private func boxes(of span: TextSpan, page: Int) throws -> [(box: CGRect, core: CGRect)] {
         try withText(page: page) { loaded, text in
-            let pageTurns = Int(FPDFPage_GetRotation(loaded)), letters = PageLetters(loaded, text)
+            let pageTurns = Int(FPDFPage_GetRotation(loaded)), letters = try self.letters(loaded, text, index: page), count = letters.order?.count ?? Int(FPDFText_CountChars(text))
             return try span.ranges.flatMap { range -> [(box: CGRect, core: CGRect)] in
-                guard range.lowerBound >= 0, range.upperBound <= Int(FPDFText_CountChars(text)) else { throw PDFError.edit("El texto ya no está en la página.") }
+                guard range.lowerBound >= 0, range.upperBound <= count else { throw PDFError.edit("El texto ya no está en la página.") }
                 var matrix = FS_MATRIX()
-                let hasMatrix = range.contains { FPDFText_IsGenerated(text, Int32($0)) == 0 && FPDFText_GetMatrix(text, Int32($0), &matrix) != 0 }
+                let hasMatrix = range.map(letters.source).contains { $0 >= 0 && FPDFText_IsGenerated(text, $0) == 0 && FPDFText_GetMatrix(text, $0, &matrix) != 0 }
                 let turns = hasMatrix ? Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) : 0
                 return letters.boxes(of: range, in: text).map { part in
                     // Una columna de letras derechas va en perpendicular a ellas.
-                    let box = toView(part.box, page: loaded, index: page), isVertical = ((turns + pageTurns) % 2 != 0) != (part.down != nil && turns % 2 == 0)
+                    let box = toView(part.box, page: loaded, index: page), isVertical = part.down.map { PageLetters.isTall($0, pageTurns: pageTurns) } ?? ((turns + pageTurns) % 2 != 0)
+                    if part.down != nil {
+                        // En una columna justificada los huecos de las letras se solapan: cuenta el centro de cada una.
+                        let size = isVertical ? box.width : box.height
+                        var core = isVertical ? box.insetBy(dx: 0.25 * size, dy: 0.4 * size) : box.insetBy(dx: 0.4 * size, dy: 0.25 * size)
+                        for i in range.map(letters.source) where i >= 0 && FPDFText_IsGenerated(text, i) == 0 {
+                            var (l, r, b, t) = (0.0, 0.0, 0.0, 0.0)
+                            guard let own = letters.cells[i]?.box ?? (FPDFText_GetCharBox(text, i, &l, &r, &b, &t) != 0 ? CGRect(x: l, y: b, width: r - l, height: t - b) : nil) else { continue }
+                            let shown = toView(own, page: loaded, index: page), middle = CGPoint(x: shown.midX, y: shown.midY)
+                            guard box.contains(middle) else { continue }
+                            core = core.union(isVertical ? CGRect(x: core.minX, y: middle.y, width: core.width, height: 0) : CGRect(x: middle.x, y: core.minY, width: 0, height: core.height))
+                        }
+                        return (box.insetBy(dx: -0.3, dy: -0.3), core)
+                    }
                     let core = isVertical ? box.insetBy(dx: 0.25 * box.width, dy: 0) : box.insetBy(dx: 0, dy: 0.25 * box.height)
                     // Un guion es muy bajo: el recuadro tiene al menos un par de puntos.
                     return (box.insetBy(dx: isVertical ? -1 : -0.3, dy: isVertical ? -0.3 : -1), core)
                 }
             }
         }
+    }
+
+    /// Las lecturas en kana escritas en pequeño junto a unos textos: a la derecha de una columna o encima de una línea.
+    private func readings(beside boxes: [CGRect], page: Int, toPage: CGAffineTransform) throws -> [CGRect] {
+        func isReading(_ text: String) -> Bool {
+            let letters = text.unicodeScalars.filter { !$0.properties.isWhitespace }
+            return !letters.isEmpty && letters.allSatisfy { (0x3041...0x30FF).contains($0.value) }
+        }
+        func bounds(_ line: [TextFragment]) -> CGRect { line.dropFirst().reduce(line[0].bounds) { $0.union($1.bounds) } }
+        let lines = LineGrouping.lines(try scan(page: page).texts), toView = toPage.inverted()
+        return lines.filter { isReading(LineGrouping.text(of: $0)) }.filter { small in
+            let own = small[0], shown = bounds(small)
+            return lines.contains { line in
+                let big = LineGrouping.main(line), rise = own.baseline - big.baseline
+                guard own.size < 0.7 * big.size, own.isVertical == big.isVertical, abs(own.angle - big.angle) < 0.05, rise > 0.3 * big.size, rise < 1.3 * big.size else { return false }
+                let place = bounds(line), dx = cos(big.angle) * toView.a + sin(big.angle) * toView.c, dy = cos(big.angle) * toView.b + sin(big.angle) * toView.d
+                let isTall = abs(dy) > abs(dx), unit = hypot(toView.a, toView.b) * own.size
+                return boxes.contains { box in
+                    // De esta línea y a su altura.
+                    guard isTall ? abs(box.midX - place.midX) < 0.4 * box.width : abs(box.midY - place.midY) < 0.4 * box.height, box.intersects(place) else { return false }
+                    return (isTall ? min(box.maxY, shown.maxY) - max(box.minY, shown.minY) : min(box.maxX, shown.maxX) - max(box.minX, shown.minX)) > 0.3 * unit
+                }
+            }
+        }.map(bounds)
     }
 
     private func hasText(in areas: [CGRect], page: Int) throws -> Bool {

@@ -68,6 +68,9 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Para duplicar (`copy.cpp`), `Place` repite el estado gráfico del original. La copia de un texto no puede quedar en la misma línea que otro: se unirían.
 - Texto vertical (`VerticalText.swift`, `vertical.cpp`): en una columna, `baseline` es el centro y `start`, la parte de arriba. Con una fuente vertical, los avances son negativos y `TJ` mueve en vertical.
 - El orden de las letras de PDFium cambia si la página está girada: para saber qué sigue a qué, usa el orden de los objetos.
+- Los tramos de texto (`Match`, `TextSpan`) son puestos en el orden de lectura, no números de letra de PDFium: tradúcelos con `PageLetters.source`.
+- En un documento de derecha a izquierda, PDFium desordena las líneas y cambia corchetes: lee las letras con `PageLetters`, no con `FPDFText_GetUnicode`.
+- Al censurar un texto japonés, su lectura pequeña (furigana) se censura con él.
 - Lo nuevo se dibuja al final con `Content::append`, nunca pegando instrucciones a mano: la página puede acabar con el estado gráfico cambiado.
 - Un fragmento sin texto puede ser un símbolo que PDFium no sabe leer: consérvalo, no lo des por vacío.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
