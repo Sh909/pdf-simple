@@ -122,6 +122,8 @@
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "Acest PDF are o semnătură digitală. Dacă schimbi ceva, semnătura nu va mai fi validă în copie. Originalul nu se modifică.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "Acest câmp nu poate fi completat în siguranță. Documentul nu s-a schimbat.";
 "Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "Acest conținut este grupat în PDF. Degrupați-l pentru a-l putea edita.";
+"Para cambiar solo un texto, haz doble clic en él." = "Pentru a modifica un singur text, faceți dublu clic pe el.";
+"Para cambiar solo un texto, tócalo otra vez." = "Pentru a modifica un singur text, atingeți-l din nou.";
 "Desagrupar" = "Degrupați";
 "No se ha podido desagrupar" = "Nu s-a putut degrupa";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Conținutul nu mai este grupat. Puteți edita fiecare parte.";

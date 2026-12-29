@@ -91,6 +91,12 @@ public struct PageElements: Sendable {
     }
 }
 
+/// Una línea que se puede cambiar y el documento al que pertenece.
+public struct OpenedText: Sendable {
+    public let engine: PDFEngine
+    public let element: PageElement
+}
+
 /// Fragmento de texto con su posición a lo largo de la línea (`start`, `end`) y la altura de su base.
 struct TextFragment {
     let index: Int
@@ -396,6 +402,56 @@ extension PDFEngine {
         guard result.pageSizes == pageSizes, after.isEditable, after.textCount + after.imageCount > before.textCount + before.imageCount,
               try await looksSame(as: result, page: page) else { throw PDFError.cannotUngroup }
         return result
+    }
+
+    /// La línea donde está un resultado de la búsqueda, lista para cambiarla. Nil si no se ve o es de una imagen.
+    public nonisolated func openingText(of match: PageText.Match, page: Int) async throws -> OpenedText? {
+        guard let place = try await locate(match, page: page) else { return nil }
+        return try await openingText(at: place.point, group: place.group, containing: place.text, page: page)
+    }
+
+    /// La línea que se ve en un punto de un grupo, lista para cambiarla. Nil si ahí no hay texto.
+    public nonisolated func openingText(at point: CGPoint, in group: PageElement, page: Int) async throws -> OpenedText? {
+        guard group.kind == .group, let index = group.objects.first else { return nil }
+        // Desagrupar tarda: antes se mira si hay algo que cambiar.
+        let inside = try await scan(page: page, openingGroups: true).texts
+        guard LineGrouping.lines(inside.filter { !$0.isInvisible }).contains(where: { $0.dropFirst().reduce($0[0].bounds) { $0.union($1.bounds) }.insetBy(dx: -1.5, dy: -1.5).contains(point) }) else { return nil }
+        return try await openingText(at: point, group: index, containing: "", page: page)
+    }
+
+    /// Si está en un grupo, el resultado es otro documento con el grupo ya abierto. Este no cambia.
+    private nonisolated func openingText(at point: CGPoint, group: Int?, containing text: String, page: Int) async throws -> OpenedText? {
+        var engine = self
+        if let group {
+            guard let element = try await elements(page: page).items.first(where: { $0.kind == .group && $0.objects == [group] }) else { throw PDFError.cannotUngroup }
+            engine = try await ungrouping(element, page: page)
+        }
+        let lines = try await engine.elements(page: page).items.filter { item in
+            if case .text = item.kind { item.bounds.insetBy(dx: -1.5, dy: -1.5).contains(point) } else { false }
+        }.sorted { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
+        // Dos textos pueden estar uno encima de otro.
+        let exact = lines.first { line in
+            if case .text(let own) = line.kind { !PageText(own.unicodeScalars.map { ($0, 0) }).matches(of: text).isEmpty } else { false }
+        }
+        return (exact ?? lines.first).map { OpenedText(engine: engine, element: $0) }
+    }
+
+    /// Dónde se ve el principio de un resultado, sus letras y, si está en un grupo de la página, en cuál.
+    private func locate(_ match: PageText.Match, page index: Int) throws -> (point: CGPoint, text: String, group: Int?)? {
+        try withText(page: index) { page, text in
+            let letters = try self.letters(page, text, index: index)
+            guard match.upperBound <= letters.order?.count ?? Int(max(0, FPDFText_CountChars(text))), let box = letters.boxes(of: match, in: text).first?.box else { return nil }
+            let own = match.map(letters.source).filter { $0 >= 0 && FPDFText_IsGenerated(text, $0) == 0 }
+            guard let object = own.lazy.compactMap({ FPDFText_GetTextObject(text, $0) }).first else { return nil }
+            // Lo de dentro de un grupo sale detrás de él.
+            var groups = 0, found: Int?
+            for one in PageLetters.drawn(on: page) {
+                if !one.isGrouped, FPDFPageObj_GetType(one.object) == FPDF_PAGEOBJ_FORM { groups += 1 }
+                if one.object == object { found = one.isGrouped ? groups - 1 : nil; break }
+            }
+            let shown = toView(box, page: page, index: index), scalars = own.compactMap { Unicode.Scalar(letters.fixed[$0] ?? FPDFText_GetUnicode(text, $0)) }
+            return (CGPoint(x: shown.midX, y: shown.midY), String(String.UnicodeScalarView(scalars)), found)
+        }
     }
 
     /// Compara el dibujo de una página. Los bordes de las letras pueden variar un poco: un grupo se dibuja aparte.

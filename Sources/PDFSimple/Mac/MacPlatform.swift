@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
     static var privacy: String { L("Todo se hace en tu Mac. El PDF original nunca se modifica.") }
     static var keepSignature: String { L("Guardarla en este Mac para la próxima vez") }
     static var drawingHint: String { L("Dibuja aquí con el ratón o el trackpad") }
+    static var groupNotice: String { L("Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo.") + " " + L("Para cambiar solo un texto, haz doble clic en él.") }
     static var recognizeHint: String { L("Para buscar en él, usa Página › Reconocer texto.") }
 
     static func copy(_ text: String) {

@@ -138,6 +138,7 @@ final class PageScrollView: NSScrollView, PageArea {
     }
 
     var visiblePage: CGRect { pageView.visibleRect }
+    func edit(_ selection: EditorModel.Selection) { if selection.page == page { pageView.edit(selection) } }
 
     private func loadElements(_ document: OpenDocument, _ page: Int) {
         pageView.elements = nil
@@ -502,6 +503,9 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         model.select(element)
         if event.clickCount == 2, let element, element.isEditable, case .text = element.kind {
             beginEditing(element, at: event.locationInWindow)
+        } else if event.clickCount == 2, element?.kind == .group {
+            drag = nil
+            Task { await model.editText(at: point) }
         } else if event.clickCount == 2, element?.isNote == true { model.editNote()
         } else if event.clickCount == 2, elements?.isPicture == true { model.explainPicture(asked: true) }
     }
@@ -795,6 +799,14 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         if drag?.isApplying != true { drag = nil }
         guard editor == nil, !model.isEditing, let selection = model.selection, selection.element == element else { return }
         open(LineEditor(selection: selection, in: bounds, finish: finishEditing), at: point)
+    }
+
+    func edit(_ selection: EditorModel.Selection) {
+        if drag?.isApplying != true { drag = nil }
+        guard editor == nil, fieldEditor == nil, !model.isEditing else { return }
+        let editor = LineEditor(selection: selection, in: bounds, finish: finishEditing)
+        open(editor, at: nil)
+        scrollToVisible(editor.frame.insetBy(dx: -20, dy: -20))
     }
 
     /// Abre un campo vacío en ese punto de la página.

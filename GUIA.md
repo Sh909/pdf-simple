@@ -539,6 +539,7 @@ Límites:
 - [x] Que lo borrado después no quede en el archivo, tampoco dentro del grupo original.
 - [x] Conservar la estructura de accesibilidad.
 - [x] Buscar, copiar, marcar y censurar el texto de un grupo sin desagruparlo, también en páginas con columnas japonesas.
+- [x] Cambiar un texto de un grupo sin desagruparlo antes: con doble clic (o un segundo toque) y con el lápiz de la barra de búsqueda.
 - [x] Probarlo con documentos de verdad: un boletín de InDesign con cada página en un grupo (16 páginas), otros dos boletines y cinco libros.
 
 Decisiones:
@@ -549,10 +550,13 @@ Decisiones:
 - Un grupo con mezclas (`/BM`) sobre otro contenido no se abre: PDFium y Vista Previa no lo dibujan igual. Un fondo blanco no cuenta como contenido.
 - Para leer, `PageLetters.drawn` recorre también lo que hay en los grupos, con su matriz. Para editar solo cuenta lo de la página.
 - Antes de aceptar el cambio se comparan los dos dibujos de la página.
+- Al cambiar un texto, el grupo se abre en un documento aparte. El abierto no cambia hasta aceptar: abrir el grupo y cambiar el texto son un solo paso de Deshacer, y cancelar no deja rastro.
 
 Límites:
 - Un grupo con transparencia propia, o que se mezcla con lo de debajo, no se puede desagrupar.
-- No se puede volver a agrupar, salvo con Deshacer.
+- No se puede volver a agrupar, salvo con Deshacer. Después de cambiar un texto, el contenido queda desagrupado.
+- Para mover, borrar o dar formato a algo de un grupo sigue haciendo falta desagruparlo.
+- En una página muy cargada, abrir el texto tarda unos segundos.
 
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.

@@ -78,7 +78,7 @@ struct MainView: View {
                         .padding(.horizontal, 8)
                     }
                     .overlay(alignment: .top) { if !isFormatBelow { formatBar.padding(.horizontal, 8) } }
-                    .safeAreaInset(edge: .top, spacing: 0) { if model.search.isVisible { SearchBar(search: model.search) } }
+                    .safeAreaInset(edge: .top, spacing: 0) { if model.search.isVisible { SearchBar(search: model.search, model: model) } }
             }
         } else if model.isLoading {
             Color.clear
@@ -141,10 +141,13 @@ struct MainView: View {
                 else if element.isEditable { SelectionBar(model: model, element: element) }
             }
             if let text = noticeText {
-                HStack(spacing: 12) {
+                // El aviso de un grupo es largo: con el botón al lado, el texto quedaría en una columna estrecha.
+                let isGroup = model.selection?.element.kind == .group
+                let layout = isGroup ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
                     Label(text, systemImage: model.selectionNotice == nil ? "info.circle" : "lock").font(.callout)
                     if model.tool == .text || model.tool == .note { Button(L("Cancelar")) { model.cancelTool() }.font(.callout.bold()) }
-                    if model.selection?.element.kind == .group { Button(L("Desagrupar")) { Task { await model.ungroupSelection() } }.font(.callout.bold()).disabled(!model.canUngroup) }
+                    if isGroup { Button(L("Desagrupar")) { Task { await model.ungroupSelection() } }.font(.callout.bold()).disabled(!model.canUngroup) }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18)).padding(.bottom, 10)
@@ -344,7 +347,7 @@ struct ProgressPanel: View {
             panel(cancel: model.cancelSplit) { ProgressView(L("\(split.done) de \(split.total) archivos"), value: Double(split.done), total: Double(split.total)) }
         } else if let photos = model.photoProgress {
             panel(cancel: model.cancelPhotos) { ProgressView(L("\(photos.done) de \(photos.total) fotos"), value: Double(photos.done), total: Double(photos.total)) }
-        } else if model.isLoading || model.isSaving || (model.isAddingFiles && model.passwordRequest == nil) {
+        } else if model.isLoading || model.isSaving || model.isOpeningText || (model.isAddingFiles && model.passwordRequest == nil) {
             ProgressView().controlSize(.large)
         }
     }

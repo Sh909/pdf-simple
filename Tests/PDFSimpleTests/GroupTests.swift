@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import PDFKit
+import SwiftUI
 import Testing
 @testable import PDFEngine
 @testable import PDFSimple
@@ -155,6 +156,33 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         for kept in ["外の文章", "吾輩は", "である。", "名前はまだ無い。", "suelto"] { #expect(left.contains(kept), "\(kept): \(left)") }
     }
 
+    /// Un resultado de la búsqueda lleva a su línea, esté en la página o en uno de varios grupos con el mismo texto.
+    @Test(arguments: [0, 90]) func opensTheLineOfAResult(rotate: Int) async throws {
+        func group(_ text: String, _ more: String = "") -> String { rawStream("BT /F 20 Tf 10 20 Td (\(text)) Tj ET \(more)", "\(form)/BBox[0 0 280 60]/Resources<<\(helvetica)/XObject<</N 7 0 R>>>>") }
+        let engine = try await PDFEngine(data: onePage("0 0 5 5 re f q 1 0 0 1 0 130 cm /D Do /G Do Q BT /F 20 Tf 10 110 Td (total suelto) Tj ET q 1 0 0 1 0 20 cm /H Do Q",
+            resources: "\(helvetica)/XObject<</G 5 0 R/H 6 0 R/D 8 0 R>>", rotate: rotate,
+            more: [group("total uno"), group("total dos", "/N Do"), rawStream("BT /F 10 Tf 150 45 Td (anidado) Tj ET", "\(form)/BBox[0 0 280 60]/Resources<<\(helvetica)>>"),
+                   rawStream("0 0 280 60 re S", "\(form)/BBox[0 0 280 60]")]))
+        let text = try await engine.text(page: 0), found = text.matches(of: "total")
+        #expect(found.count == 3)
+        // Con la página girada, PDFium da las líneas en otro orden: cuál es cada una lo dice su principio.
+        for line in ["total uno", "total suelto", "total dos", "anidado"] {
+            let start = try #require(text.matches(of: line).first).lowerBound, match = try #require((found + text.matches(of: "anidado")).first { $0.lowerBound == start })
+            let opened = try #require(try await engine.openingText(of: match, page: 0))
+            #expect(opened.element.kind == .text(line) && opened.element.isEditable && (opened.engine === engine) == (line == "total suelto"))
+            let data = try await opened.engine.replacingText(of: opened.element, page: 0, with: "nuevo", fonts: testFonts).engine.export(pages: [0])
+            let copy = try #require(PDFDocument(data: data)?.string)
+            #expect(copy.contains("nuevo") && !copy.contains(line))
+        }
+        // Tocando en un grupo: donde hay texto y donde no.
+        let one = try #require(text.matches(of: "total uno").first), first = try #require(try await engine.openingText(of: one, page: 0)), box = first.element.bounds, center = CGPoint(x: box.midX, y: box.midY)
+        let all = try await groups(engine)
+        var kinds: [PageElement.Kind?] = []
+        for one in all { kinds.append(try? await engine.openingText(at: center, in: one, page: 0)?.element.kind) }
+        #expect(kinds.contains(.text("total uno")))
+        for one in all { #expect(try await engine.openingText(at: CGPoint(x: 1, y: 1), in: one, page: 0) == nil) }
+    }
+
     @Test func drawingsAndPasswords() async throws {
         let drawing = try await PDFEngine(data: onePage("/G Do", more: [rawStream("0 0 50 50 re f", "\(form)/BBox[0 0 300 200]")])), found = try #require(try await groups(drawing).first)
         await #expect(throws: PDFError.onlyDrawings) { try await drawing.ungrouping(found, page: 0) }
@@ -199,6 +227,121 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         #endif
     }
 
+    /// Hace de página: recibe la línea que hay que abrir.
+    private final class Area: PageArea {
+        var visiblePage = CGRect(x: 0, y: 0, width: 300, height: 200), opened: [EditorModel.Selection] = []
+        func edit(_ selection: EditorModel.Selection) { opened.append(selection) }
+    }
+    private final class Writing: TextEditorSession {
+        let entry: TextEntry
+        var isEnded = false
+        init(_ selection: EditorModel.Selection, _ text: String) { entry = .replace(selection, with: text) }
+        func end() -> TextEntry { isEnded = true; return entry }
+    }
+
+    /// Cambiar un resultado que está en un grupo es un solo paso; cancelar o no cambiar nada no toca el documento.
+    @Test func editsAResultInsideAGroup() async throws {
+        let model = EditorModel(fonts: testFonts), area = Area(), file = try tempFile(onePage("/G Do BT /F 20 Tf 10 50 Td (suelto) Tj ET", resources: "\(helvetica)/XObject<</G 5 0 R>>",
+            more: [rawStream("BT /F 20 Tf 10 150 Td (dentro) Tj 0 -40 Td (tambien) Tj ET 0 0 4 4 re f", "\(form)/BBox[0 0 300 200]/Resources<<\(helvetica)>>")]), "grupo.pdf")
+        model.pageArea = area
+        await model.open(file)
+        func search(_ text: String) async throws {
+            await model.startSearch()
+            model.search.query = text
+            for _ in 0..<500 where model.search.isRunning || model.search.currentResult == nil { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        func kinds() async throws -> [PageElement.Kind] { try await model.document?.elements(0).items.map(\.kind) ?? [] }
+        #expect(!model.canEditResult)
+        try await search("dentro")
+        #expect(model.canEditResult)
+        // Cancelar, o dejarlo igual.
+        for cancel in [true, false] {
+            await model.editResult()
+            let last = area.opened.popLast(), line = try #require(last)
+            #expect(line.element.kind == .text("dentro") && model.selection == nil && !model.hasUnsavedChanges)
+            // El modelo no retiene el campo: en la app lo hace la página.
+            let field = Writing(line, cancel ? "otra cosa" : "dentro")
+            model.beginTextEditing(field)
+            await model.finishTextEditing(cancel: cancel)
+            #expect(field.isEnded)
+            #expect(!model.hasUnsavedChanges && !model.canUndo && model.errorMessage == nil)
+        }
+        #expect(try await kinds().contains(.group))
+        await model.editResult()
+        let last = area.opened.popLast()
+        let field = Writing(try #require(last), "fuera")
+        model.beginTextEditing(field)
+        await model.finishTextEditing()
+        #expect(field.isEnded)
+        #expect(try await kinds() == [.text("fuera"), .text("tambien"), .text("suelto")] && model.errorMessage == nil && model.hint != nil)
+        #expect(await model.saveCopy(in: file.deletingLastPathComponent()))
+        let copy = try #require(PDFDocument(url: file.deletingLastPathComponent().appendingPathComponent("grupo - editado.pdf"))?.string)
+        #expect(copy.contains("fuera") && copy.contains("tambien") && !copy.contains("dentro"))
+        // De una vez se deshace todo.
+        model.undo()
+        #expect(try await kinds().contains(.group) && !model.canUndo)
+
+        // Tocando el texto del grupo.
+        let group = try #require(try await model.document?.elements(0).items.first { $0.kind == .group })
+        model.select(group)
+        await model.editText(at: CGPoint(x: 200, y: 20))
+        #expect(area.opened.isEmpty && model.selection?.element == group)
+        await model.editText(at: CGPoint(x: 30, y: 85))
+        #expect(area.opened.last?.element.kind == .text("tambien"))
+        await model.finishTextEditing(cancel: true)
+        // Un resultado de la propia página queda seleccionado, como con un clic.
+        try await search("suelto")
+        await model.editResult()
+        #expect(area.opened.last?.element.kind == .text("suelto") && model.selection?.element.kind == .text("suelto"))
+        await model.setReading(true)
+        #expect(!model.canEditResult)
+    }
+
+    #if os(macOS)
+    /// Recorrido por la ventana real: doble clic en un texto del grupo, escribir y terminar; y el botón de la búsqueda.
+    @Test(arguments: [0, 90]) func doubleClickEditsTheText(rotate: Int) async throws {
+        let model = EditorModel(fonts: testFonts)
+        await model.open(try tempFile(onePage("/G Do", rotate: rotate, more: [rawStream("BT /F 20 Tf 10 150 Td (dentro) Tj 0 -40 Td (tambien) Tj ET", "\(form)/BBox[0 0 300 200]/Resources<<\(helvetica)>>")]), "grupo.pdf"))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: MainView(model: model))
+        window.orderBack(nil)
+        defer { window.close() }
+        func canvas(_ view: NSView?) -> PageView? { (view as? PageView) ?? view?.subviews.lazy.compactMap(canvas).first }
+        func wait(_ ready: () -> Bool) async throws {
+            for _ in 0..<500 where !ready() {
+                window.contentView?.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            #expect(ready())
+        }
+        try await wait { canvas(window.contentView)?.elements != nil }
+        let page = try #require(canvas(window.contentView)), document = try #require(model.document)
+        let match = try #require(try await document.engine.text(page: 0).matches(of: "tambien").first), box = try await document.engine.boxes(of: [match], page: 0)[0][0]
+        let spot = page.convert(CGPoint(x: box.midX, y: box.midY), to: nil)
+        for clicks in 1...2 {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let event = try #require(NSEvent.mouseEvent(with: type, location: spot, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1))
+                if type == .leftMouseDown { page.mouseDown(with: event) } else { page.mouseUp(with: event) }
+            }
+        }
+        try await wait { page.editor != nil }
+        #expect(page.editor?.stringValue == "tambien" && page.editor.map { $0.frame.intersects(box) } == true && !model.hasUnsavedChanges)
+        page.editor?.currentEditor()?.string = "cambiado"
+        await model.finishTextEditing()
+        #expect(try await model.document?.elements(0).items.map(\.kind) == [.text("dentro"), .text("cambiado")] && model.errorMessage == nil)
+        model.undo()
+
+        await model.startSearch()
+        model.search.query = "dentro"
+        try await wait { model.canEditResult && page.elements?.items.contains { $0.kind == .group } == true }
+        await model.editResult()
+        #expect(page.editor?.stringValue == "dentro")
+        await model.finishTextEditing(cancel: true)
+        #expect(page.editor == nil && !model.canUndo)
+    }
+    #endif
+
     @Test func explainsWhatItCannotOpen() async throws {
         let model = EditorModel(), file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
         defer { try? FileManager.default.removeItem(at: file) }
@@ -214,7 +357,7 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
 @Suite struct GroupSampleTests {
     @Test(arguments: sampleFiles) func realDocuments(file: URL) async throws {
         let engine = try await PDFEngine(data: Data(contentsOf: file)), count = engine.pageSizes.count, clock = ContinuousClock()
-        var opened = 0, drawings = 0, refused = 0, problems: [String] = [], slowest = Duration.zero
+        var opened = 0, searched = 0, drawings = 0, refused = 0, problems: [String] = [], slowest = Duration.zero
         for page in stride(from: 0, to: count, by: max(1, count / 40)) where opened < 8 {
             let before = try await texts(engine, page: page)
             for group in try await groups(engine, page: page).prefix(2) {
@@ -224,12 +367,21 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
                     opened += 1
                     let fresh = try await done.elements(page: page).items.first { if case .text(let t) = $0.kind { !before.contains(t) } else { false } }
                     guard let fresh else { continue }
+                    // Lo mismo, llegando desde la búsqueda y sin desagrupar antes.
+                    if case .text(let line) = fresh.kind, let word = line.split(whereSeparator: { !$0.isLetter }).first(where: { $0.count > 4 }).map(String.init),
+                       let match = try await engine.text(page: page).matches(of: word).first {
+                        let found = try await engine.openingText(of: match, page: page)
+                        if case .text(let own)? = found?.element.kind, let found, PageText(own.unicodeScalars.map { ($0, 0) }).matches(of: word).count > 0 {
+                            _ = try await found.engine.deleting(found.element, page: page)
+                            searched += 1
+                        } else { problems.append("p\(page) búsqueda «\(word)»: \(String(describing: found?.element.kind))") }
+                    }
                     let a = try await done.render(page: page, scale: 1.5).image, b = try await done.deleting(fresh, page: page).render(page: page, scale: 1.5).image
                     if pixelsChanged(a, b, outside: fresh.bounds, scale: 1.5) != 0 { problems.append("p\(page) \(fresh.kind)") }
                 } catch PDFError.onlyDrawings { drawings += 1 } catch PDFError.cannotUngroup { refused += 1 } catch { problems.append("p\(page) \(error)") }
             }
         }
-        print("MUESTRA GRUPOS \(file.lastPathComponent): abiertos \(opened), solo dibujos \(drawings), rechazados \(refused), máx \(slowest), problemas \(problems)")
+        print("MUESTRA GRUPOS \(file.lastPathComponent): abiertos \(opened), por búsqueda \(searched), solo dibujos \(drawings), rechazados \(refused), máx \(slowest), problemas \(problems)")
         #expect(problems.isEmpty)
     }
 }

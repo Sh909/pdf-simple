@@ -122,6 +122,8 @@
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "이 PDF에는 디지털 서명이 있습니다. 내용을 변경하면 사본에서 서명이 더 이상 유효하지 않습니다. 원본은 수정되지 않습니다.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "이 필드는 안전하게 채울 수 없습니다. 문서는 변경되지 않았습니다.";
 "Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "이 콘텐츠는 PDF 안에서 그룹으로 묶여 있습니다. 편집하려면 그룹을 해제하십시오.";
+"Para cambiar solo un texto, haz doble clic en él." = "텍스트 하나만 변경하려면 해당 텍스트를 이중 클릭하십시오.";
+"Para cambiar solo un texto, tócalo otra vez." = "텍스트 하나만 변경하려면 해당 텍스트를 다시 탭하십시오.";
 "Desagrupar" = "그룹화 해제";
 "No se ha podido desagrupar" = "그룹화를 해제할 수 없음";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "그룹이 해제되었습니다. 각 부분을 편집할 수 있습니다.";

@@ -107,6 +107,27 @@ extension TouchInterface { @MainActor @Suite struct TouchTests {
         }
     }
 
+    /// En un grupo, el segundo toque cambia el texto que hay debajo del dedo.
+    @Test func tappingTwiceEditsInsideAGroup() async throws {
+        let data = rawPDF(["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 300 200]>>",
+                           "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources<</XObject<</G 5 0 R>>>>>>", rawStream("/G Do"),
+                           rawStream("BT /F 20 Tf 10 150 Td (dentro) Tj 0 -40 Td (tambien) Tj ET", "/Type/XObject/Subtype/Form/BBox[0 0 300 200]/Resources<<\(helvetica)>>")])
+        try await onScreen(data) { screen, page, _ in
+            let model = screen.model, spot = CGPoint(x: 30, y: 85)
+            page.tap(at: spot)
+            #expect(model.selection?.element.kind == .group)
+            try await screen.wait { page.selected?.kind == .group }
+            page.tap(at: spot)
+            try await screen.wait { screen.scroll?.editor != nil }
+            let editor = try #require(screen.scroll?.editor as? LineEditor)
+            #expect(editor.text == "tambien" && !model.hasUnsavedChanges)
+            editor.text = "cambiado"
+            await model.finishTextEditing()
+            let kinds = try await model.document?.elements(0).items.map(\.kind)
+            #expect(kinds == [.text("dentro"), .text("cambiado")] && model.errorMessage == nil)
+        }
+    }
+
     @Test func cancellingLeavesTheDocumentAlone() async throws {
         try await onScreen(elementsPDF()) { screen, page, _ in
             let line = try item(page, "queda")

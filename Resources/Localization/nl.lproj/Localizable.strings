@@ -122,6 +122,8 @@
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "Deze pdf heeft een digitale handtekening. Als je iets wijzigt, is de handtekening in de kopie niet meer geldig. Het origineel wordt niet gewijzigd.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "Dit veld kan niet veilig worden ingevuld. Het document is niet gewijzigd.";
 "Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "Deze inhoud is gegroepeerd in de pdf. Hef de groep op om de inhoud te bewerken.";
+"Para cambiar solo un texto, haz doble clic en él." = "Klik dubbel op een tekst om alleen die tekst te wijzigen.";
+"Para cambiar solo un texto, tócalo otra vez." = "Tik nogmaals op een tekst om alleen die tekst te wijzigen.";
 "Desagrupar" = "Hef groep op";
 "No se ha podido desagrupar" = "De groep kan niet worden opgeheven";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "De inhoud is niet meer gegroepeerd. Je kunt elk onderdeel bewerken.";

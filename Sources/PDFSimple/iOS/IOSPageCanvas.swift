@@ -332,6 +332,10 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
     // MARK: Edición de texto
 
     /// Edita la línea seleccionada.
+    func edit(_ selection: EditorModel.Selection) {
+        guard editor == nil, selection.page == page else { return }
+        pageView.edit(selection)
+    }
     func editSelection() { if let element = pageView.selected { pageView.beginEditing(element) } }
 
     func open(_ editor: any PageEditor, isNew: Bool = false) {
@@ -559,6 +563,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         }
         guard let element = near(point, target) else { model.select(nil); return }
         // Un toque selecciona; otro sobre lo mismo, edita.
+        if element == selected, element.kind == .group { Task { await model.editText(at: point) }; return }
         guard element == selected, element.isEditable else { model.select(element); return }
         if case .text = element.kind { beginEditing(element) }
         else if element.isNote { model.editNote() }
@@ -895,6 +900,12 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         if drag?.isApplying != true { drag = nil }
         guard let scroll, scroll.editor == nil, !model.isEditing, let selection = model.selection, selection.element == element,
               element.isEditable, case .text = element.kind else { return }
+        scroll.open(LineEditor(selection: selection, finish: finishEditing))
+    }
+
+    func edit(_ selection: EditorModel.Selection) {
+        if drag?.isApplying != true { drag = nil }
+        guard let scroll, scroll.editor == nil, !model.isEditing else { return }
         scroll.open(LineEditor(selection: selection, finish: finishEditing))
     }
 

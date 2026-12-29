@@ -102,7 +102,7 @@ struct MainView: View {
                         }
                     }
                     .overlay(alignment: .top) { if !model.isFormattingNearTop { formatBar } }
-                    .safeAreaInset(edge: .top, spacing: 0) { if model.search.isVisible { SearchBar(search: model.search) } }
+                    .safeAreaInset(edge: .top, spacing: 0) { if model.search.isVisible { SearchBar(search: model.search, model: model) } }
             }
         } else {
             ContentUnavailableView {
@@ -145,7 +145,7 @@ struct MainView: View {
                 Button(L("Cancelar"), role: .cancel) { model.cancelPhotos() }.keyboardShortcut(.cancelAction)
             }
             .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        } else if model.isLoading || model.isSaving || (model.isAddingFiles && model.passwordRequest == nil) {
+        } else if model.isLoading || model.isSaving || model.isOpeningText || (model.isAddingFiles && model.passwordRequest == nil) {
             ProgressView().controlSize(.large)
         }
     }

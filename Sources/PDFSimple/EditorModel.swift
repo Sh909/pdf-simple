@@ -20,6 +20,8 @@ enum TextEntry {
 @MainActor protocol PageArea: AnyObject {
     /// Parte visible, en puntos de la página.
     var visiblePage: CGRect { get }
+    /// Abre un campo para cambiar esa línea.
+    func edit(_ selection: EditorModel.Selection)
 }
 
 /// Archivo abierto y sus miniaturas. Sus páginas se identifican por su posición original.
@@ -145,6 +147,8 @@ enum TextEntry {
     var document: OpenDocument? { revision?.document }
     private(set) var selection: Selection? { didSet { if selection != nil { isReading = false } } }
     private(set) var isEditing = false
+    /// Se está abriendo un grupo para cambiar un texto suyo: en una página cargada tarda unos segundos.
+    private(set) var isOpeningText = false
     /// Aviso al abrir un PDF restringido o firmado.
     struct OpenNotice: Equatable { let title: String, message: String }
     var openNotice: OpenNotice?
@@ -282,6 +286,9 @@ enum TextEntry {
     /// Lo que se está abriendo son cambios que quedaron sin guardar.
     @ObservationIgnored private var isRecovering = false
     @ObservationIgnored private var recoversNewDocument = false
+    /// Línea de un grupo que se está cambiando, y el documento con el grupo ya abierto.
+    private struct OpenedGroup { let line: Selection, engine: PDFEngine, original: PDFEngine }
+    @ObservationIgnored private var openedGroup: OpenedGroup?
     @ObservationIgnored private var keptRevision: Int?
     /// En iPhone y iPad, dónde están los cambios que se han dejado al pasar a segundo plano.
     @ObservationIgnored private var keptStore: RecoveryStore?
@@ -329,6 +336,8 @@ enum TextEntry {
         await finishTextEditing()
         guard document != nil else { return }
         tool = .none
+        // El aviso de lo que no se puede editar taparía los resultados.
+        if selectionNotice != nil { selection = nil }
         search.open()
     }
 
@@ -623,7 +632,7 @@ enum TextEntry {
     var selectionNotice: String? {
         guard let element = selection?.element, !element.isEditable else { return nil }
         return element.kind == .group
-            ? L("Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo.")
+            ? Platform.groupNotice
             : L("La estructura de esta página no permite editarla con seguridad.")
     }
 
@@ -645,20 +654,79 @@ enum TextEntry {
         }) { _ in copy }
     }
 
+    private static var ungrouped: String { L("El contenido ya no está agrupado. Puedes editar cada parte.") }
+
     /// Saca a la página lo que hay en el grupo seleccionado, para poder editarlo.
     func ungroupSelection() async {
         guard canUngroup, let selection else { return }
         await edit(page: selection.page, failure: L("No se ha podido desagrupar")) { engine in
-            (try await engine.ungrouping(selection.element, page: selection.page), L("El contenido ya no está agrupado. Puedes editar cada parte."))
+            (try await engine.ungrouping(selection.element, page: selection.page), Self.ungrouped)
         }
     }
 
+    /// El resultado actual de la búsqueda está a la vista y se puede intentar cambiar.
+    var canEditResult: Bool {
+        guard let result = search.currentResult, pages.indices.contains(currentPage) else { return false }
+        // Al terminar un cambio, los resultados son los de antes hasta que se vuelve a buscar.
+        return canAdd && !isReading && !search.isRunning && pages[currentPage] == result.page
+    }
+
+    /// Abre la línea del resultado actual, también si está en un grupo.
+    func editResult() async {
+        await finishTextEditing()
+        guard canEditResult, let result = search.currentResult else { return }
+        await openText(page: result.page) { try await $0.openingText(of: result.match, page: result.page) } orElse: { page in
+            if page?.isPicture == true { explainPicture(asked: true) } else { explain(nil, failure: Self.cannotChange) }
+        }
+    }
+
+    /// Abre la línea que se ve en un punto del grupo seleccionado. Si ahí no hay texto, no hace nada.
+    func editText(at point: CGPoint) async {
+        guard canUngroup, let selection else { return }
+        await openText(page: selection.page) { try await $0.openingText(at: point, in: selection.element, page: selection.page) } orElse: { _ in }
+    }
+
+    /// El documento no cambia hasta terminar de escribir: abrir el grupo y cambiar el texto son un solo paso.
+    private func openText(page: Int, _ find: (PDFEngine) async throws -> OpenedText?, orElse: (PageElements?) -> Void) async {
+        guard let revision else { return }
+        let engine = revision.document.engine
+        (isEditing, isOpeningText) = (true, true)
+        let result: Result<OpenedText?, Error>
+        do { result = .success(try await find(engine)) } catch { result = .failure(error) }
+        let content = try? await revision.document.elements(page)
+        (isEditing, isOpeningText) = (false, false)
+        // Mientras tanto se ha podido pasar de página, abrir otro documento o empezar otra cosa.
+        guard self.revision?.id == revision.id, pages.indices.contains(currentPage), pages[currentPage] == page, canAdd, !isReading else { return }
+        switch result {
+        case .failure(let error): explain(error, failure: Self.cannotChange)
+        case .success(nil): orElse(content)
+        case .success(let opened?):
+            guard opened.element.isEditable else { explain(nil, failure: Self.cannotChange); return }
+            tool = .none
+            let line = Selection(element: opened.element, page: page)
+            // Una línea sacada de un grupo aún no está en el documento: no se puede dejar seleccionada.
+            if opened.engine === engine { selection = line } else {
+                selection = nil
+                openedGroup = OpenedGroup(line: line, engine: opened.engine, original: engine)
+            }
+            pageArea?.edit(line)
+        }
+    }
+
+    private static var cannotChange: String { L("No se ha podido cambiar el texto") }
+
     func replaceText(_ selection: Selection, with text: String) async {
+        let opened = openedGroup.flatMap { $0.line == selection ? $0 : nil }
+        openedGroup = nil
         guard selection.element.isEditable, !isEditing else { return }
         let fonts = fonts
-        await edit(page: selection.page, failure: L("No se ha podido cambiar el texto")) { engine in
-            let edit = try await engine.replacingText(of: selection.element, page: selection.page, with: text, fonts: fonts)
-            return (edit.engine, edit.substituteFont.map { L("La fuente original no incluye alguna letra. En esas palabras se ha usado \($0).") })
+        await edit(page: selection.page, failure: Self.cannotChange) { engine in
+            // Los números de la línea son de ese documento.
+            if let opened, opened.original !== engine { throw PDFError.edit("El documento ha cambiado.") }
+            let source = opened?.engine ?? engine, edit = try await source.replacingText(of: selection.element, page: selection.page, with: text, fonts: fonts)
+            // Sin cambios en el texto, el grupo sigue como estaba.
+            if edit.engine === source { return (engine, nil) }
+            return (edit.engine, edit.substituteFont.map { L("La fuente original no incluye alguna letra. En esas palabras se ha usado \($0).") } ?? (opened == nil ? nil : Self.ungrouped))
         }
     }
 
@@ -766,14 +834,18 @@ enum TextEntry {
         } catch is CancellationError {
         } catch {
             guard self.revision?.id == revision.id else { return }
-            errorTitle = failure
-            errorMessage = switch error as? PDFError {
-            case .missingGlyphs: L("Ninguna fuente disponible tiene todas esas letras o símbolos. El documento no ha cambiado.")
-            case .unreadableImage: L("No se puede leer esa imagen. Elige un archivo PNG o JPEG. El documento no ha cambiado.")
-            case .cannotUngroup: L("Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado.")
-            case .onlyDrawings: L("Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado.")
-            default: reason ?? L("Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado.")
-            }
+            explain(error, failure: failure, reason: reason)
+        }
+    }
+
+    private func explain(_ error: Error?, failure: String, reason: String? = nil) {
+        errorTitle = failure
+        errorMessage = switch error as? PDFError {
+        case .missingGlyphs: L("Ninguna fuente disponible tiene todas esas letras o símbolos. El documento no ha cambiado.")
+        case .unreadableImage: L("No se puede leer esa imagen. Elige un archivo PNG o JPEG. El documento no ha cambiado.")
+        case .cannotUngroup: L("Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado.")
+        case .onlyDrawings: L("Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado.")
+        default: reason ?? L("Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado.")
         }
     }
 
@@ -1115,7 +1187,7 @@ enum TextEntry {
         guard let session = textEditor else { await fillTask?.value; return }
         textEditor = nil
         let entry = session.end()
-        guard !cancel else { return }
+        guard !cancel else { openedGroup = nil; return }
         switch entry {
         case .replace(let selection, let text): await replaceText(selection, with: text)
         case .add(let text, let page): await addText(text, page: page)
