@@ -122,8 +122,8 @@
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "Αυτό το PDF έχει ψηφιακή υπογραφή. Αν αλλάξετε κάτι, η υπογραφή δεν θα ισχύει πλέον στο αντίγραφο. Το πρωτότυπο δεν τροποποιείται.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "Αυτό το πεδίο δεν μπορεί να συμπληρωθεί με ασφάλεια. Το έγγραφο δεν άλλαξε.";
 "Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "Αυτό το περιεχόμενο είναι ομαδοποιημένο μέσα στο PDF. Καταργήστε την ομαδοποίηση για να το επεξεργαστείτε.";
-"Para cambiar solo un texto, haz doble clic en él." = "Για να αλλάξετε μόνο ένα κείμενο, κάντε διπλό κλικ σε αυτό.";
-"Para cambiar solo un texto, tócalo otra vez." = "Για να αλλάξετε μόνο ένα κείμενο, αγγίξτε το ξανά.";
+"Para cambiar solo una parte, vuelve a hacer clic en ella." = "Για να αλλάξετε μόνο ένα μέρος, κάντε ξανά κλικ σε αυτό.";
+"Para cambiar solo una parte, tócala otra vez." = "Για να αλλάξετε μόνο ένα μέρος, αγγίξτε το ξανά.";
 "Desagrupar" = "Κατάργηση ομαδοποίησης";
 "No se ha podido desagrupar" = "Δεν ήταν δυνατή η κατάργηση της ομαδοποίησης";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Το περιεχόμενο δεν είναι πλέον ομαδοποιημένο. Μπορείτε να επεξεργαστείτε κάθε τμήμα.";

@@ -16,7 +16,7 @@
 - **Crear un PDF con fotos,** una por página, sin el lugar donde se hicieron.
 - **Anotar:** resaltar, subrayar y tachar texto, y poner notas que otros programas también leen.
 - **Duplicar** textos, imágenes, formas, sellos y notas con ⌘D.
-- **Contenido agrupado:** cambia un texto de un grupo directamente, o saca a la página su texto y sus imágenes para editarlos.
+- **Contenido agrupado:** cambia, mueve o borra un texto o una imagen de un grupo directamente, o desagrúpalo entero.
 - **Texto vertical japonés:** edita, mueve, busca y añade columnas. También puedes escribir en japonés, chino y coreano.
 - **Dibujar** flechas, líneas, rectángulos, óvalos y trazos a mano, y poner **sellos** como «Aprobado» o con tu texto y la fecha.
 - **Censurar** texto o zonas: lo que hay debajo del recuadro negro se elimina del archivo, no solo se tapa.
@@ -77,7 +77,7 @@ Para instalarla en un dispositivo necesitas un perfil de Apple que lo incluya. S
 
 - Se edita por líneas: el párrafo no se recoloca al alargar una.
 - El texto de una página escaneada se puede reconocer y buscar, pero no editar: sigue siendo una imagen.
-- Para mover, borrar o dar formato al contenido agrupado hay que desagruparlo antes. Algunos grupos con transparencias no se pueden abrir.
+- Al cambiar una parte de un grupo, su contenido queda desagrupado. Algunos grupos con transparencias no se pueden abrir.
 - Los subrayados y fondos no se mueven con el texto.
 - Al reducir, las imágenes en blanco y negro puro, JPEG 2000 o de paleta se quedan como están.
 - La firma es una imagen: no es una firma digital con certificado.

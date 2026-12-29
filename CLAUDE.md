@@ -77,7 +77,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Un fragmento sin texto puede ser un símbolo que PDFium no sabe leer: consérvalo, no lo des por vacío.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
 - El contenido de un grupo (formulario XObject) no se edita dentro: antes se saca a la página con `cq_ungroup` (`ungroup.cpp`). Si puede verse distinto, lanza `CannotOpen`. Compruébalo también con el motor del sistema: mezcla los grupos de otra forma que PDFium.
-- Para cambiar un texto de un grupo, `openingText` lo abre en un documento aparte (`OpenedGroup`) hasta aceptar. Esa línea no está en el documento abierto: nunca la dejes como selección.
+- Una parte de un grupo se selecciona con el grupo abierto en un documento aparte (`OpenedGroup`), que va en `Selection.group`. Sus números solo valen ahí: cambia lo seleccionado con `edit(selection, …)`, no con `edit(page:)`.
 - Para leer (buscar, marcar, censurar) recorre la página con `PageLetters.drawn` o `scan(page:openingGroups: true)`: `FPDFPage_GetObject` se salta los grupos. Los números de esos textos no sirven para editar.
 - `ownResource` copia todos los diccionarios de recursos: no guardes el de una clase mientras haces propia otra. Y `copyStream` puede dejar la copia sin datos.
 - Las marcas y notas son anotaciones (`annotations.cpp`), con su propio dibujo y sin autor. PDFium y qpdf las numeran por su puesto en `/Annots`; esa lista puede estar compartida entre páginas.

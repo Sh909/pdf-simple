@@ -25,6 +25,7 @@ struct PageCanvas: NSViewRepresentable {
     func makeNSView(context: Context) -> PageScrollView { PageScrollView(model: model) }
     func updateNSView(_ view: PageScrollView, context: Context) {
         view.show(document, page: page, label: label, zoom: zoom)
+        view.showGroup(selection?.page == page ? selection?.group : nil)
         view.pageView.selected = selection?.page == page ? selection?.element : nil
         view.pageView.tool = tool
         view.pageView.markStyle = (mark, markColor)
@@ -140,7 +141,18 @@ final class PageScrollView: NSScrollView, PageArea {
     var visiblePage: CGRect { pageView.visibleRect }
     func edit(_ selection: EditorModel.Selection) { if selection.page == page { pageView.edit(selection) } }
 
+    /// Lo que hay en la página y, mientras está seleccionada una parte de un grupo, ese grupo abierto.
+    private var foundElements: PageElements?
+    private var openedGroup: OpenedGroup?
+
+    func showGroup(_ group: OpenedGroup?) {
+        guard group != openedGroup else { return }
+        openedGroup = group
+        pageView.elements = group?.elements ?? foundElements
+    }
+
     private func loadElements(_ document: OpenDocument, _ page: Int) {
+        (foundElements, openedGroup) = (nil, nil)
         pageView.elements = nil
         elementsTask?.cancel()
         elementsTask = Task { [weak self] in
@@ -148,7 +160,8 @@ final class PageScrollView: NSScrollView, PageArea {
             try? await Task.sleep(for: .milliseconds(60))
             guard !Task.isCancelled, let found = try? await document.elements(page), !Task.isCancelled else { return }
             self?.pageView.fields = found.fields
-            self?.pageView.elements = found
+            self?.foundElements = found
+            if self?.openedGroup == nil { self?.pageView.elements = found }
             if found.isPicture { self?.model.explainPicture() }
         }
     }
@@ -484,6 +497,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
             return
         }
         var element = target(at: point, clicks: event.clickCount)
+        let wasSelected = element != nil && element == selected
         clickedBelow = nil
         // Lo que ya está seleccionado se arrastra; lo de debajo espera a que sea solo un clic.
         if event.clickCount == 1, let selected, element != selected, selected.isMovable, case .annotation = selected.kind, elements?.element(at: point) == selected {
@@ -503,9 +517,11 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         model.select(element)
         if event.clickCount == 2, let element, element.isEditable, case .text = element.kind {
             beginEditing(element, at: event.locationInWindow)
-        } else if event.clickCount == 2, element?.kind == .group {
+        } else if element?.kind == .group, wasSelected || event.clickCount == 2 {
+            // Otro clic en un grupo selecciona la parte pulsada; el doble clic va directo a cambiar su texto.
             drag = nil
-            Task { await model.editText(at: point) }
+            let isDouble = event.clickCount == 2
+            Task { await model.openPart(at: point, editing: isDouble) }
         } else if event.clickCount == 2, element?.isNote == true { model.editNote()
         } else if event.clickCount == 2, elements?.isPicture == true { model.explainPicture(asked: true) }
     }

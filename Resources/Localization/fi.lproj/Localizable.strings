@@ -122,8 +122,8 @@
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "Tässä PDF:ssä on digitaalinen allekirjoitus. Jos muutat jotain, allekirjoitus ei ole enää voimassa kopiossa. Alkuperäistä ei muuteta.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "Tätä kenttää ei voi täyttää turvallisesti. Dokumentti ei ole muuttunut.";
 "Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "Tämä sisältö on ryhmitelty PDF:n sisällä. Pura ryhmitys, jotta voit muokata sitä.";
-"Para cambiar solo un texto, haz doble clic en él." = "Jos haluat muuttaa vain yhtä tekstiä, kaksoisklikkaa sitä.";
-"Para cambiar solo un texto, tócalo otra vez." = "Jos haluat muuttaa vain yhtä tekstiä, napauta sitä uudelleen.";
+"Para cambiar solo una parte, vuelve a hacer clic en ella." = "Jos haluat muuttaa vain yhtä osaa, klikkaa sitä uudelleen.";
+"Para cambiar solo una parte, tócala otra vez." = "Jos haluat muuttaa vain yhtä osaa, napauta sitä uudelleen.";
 "Desagrupar" = "Pura ryhmitys";
 "No se ha podido desagrupar" = "Ryhmityksen purkaminen ei onnistunut";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Sisältö ei ole enää ryhmitelty. Voit muokata jokaista osaa.";

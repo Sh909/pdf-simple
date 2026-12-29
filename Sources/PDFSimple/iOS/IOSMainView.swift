@@ -347,7 +347,7 @@ struct ProgressPanel: View {
             panel(cancel: model.cancelSplit) { ProgressView(L("\(split.done) de \(split.total) archivos"), value: Double(split.done), total: Double(split.total)) }
         } else if let photos = model.photoProgress {
             panel(cancel: model.cancelPhotos) { ProgressView(L("\(photos.done) de \(photos.total) fotos"), value: Double(photos.done), total: Double(photos.total)) }
-        } else if model.isLoading || model.isSaving || model.isOpeningText || (model.isAddingFiles && model.passwordRequest == nil) {
+        } else if model.isLoading || model.isSaving || model.isOpeningPart || (model.isAddingFiles && model.passwordRequest == nil) {
             ProgressView().controlSize(.large)
         }
     }

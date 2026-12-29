@@ -122,8 +122,8 @@
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "This PDF has a digital signature. If you change anything, the signature will no longer be valid in the copy. The original isn’t modified.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "This field can’t be filled in safely. The document hasn’t changed.";
 "Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "This content is grouped inside the PDF. Ungroup it to edit it.";
-"Para cambiar solo un texto, haz doble clic en él." = "To change just one piece of text, double-click it.";
-"Para cambiar solo un texto, tócalo otra vez." = "To change just one piece of text, tap it again.";
+"Para cambiar solo una parte, vuelve a hacer clic en ella." = "To change just one part, click it again.";
+"Para cambiar solo una parte, tócala otra vez." = "To change just one part, tap it again.";
 "Desagrupar" = "Ungroup";
 "No se ha podido desagrupar" = "Couldn’t ungroup";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "The content is no longer grouped. You can edit each part.";

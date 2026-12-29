@@ -169,8 +169,8 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         for line in ["total uno", "total suelto", "total dos", "anidado"] {
             let start = try #require(text.matches(of: line).first).lowerBound, match = try #require((found + text.matches(of: "anidado")).first { $0.lowerBound == start })
             let opened = try #require(try await engine.openingText(of: match, page: 0))
-            #expect(opened.element.kind == .text(line) && opened.element.isEditable && (opened.engine === engine) == (line == "total suelto"))
-            let data = try await opened.engine.replacingText(of: opened.element, page: 0, with: "nuevo", fonts: testFonts).engine.export(pages: [0])
+            #expect(opened.element.kind == .text(line) && opened.element.isEditable && ((opened.group?.engine ?? engine) === engine) == (line == "total suelto"))
+            let data = try await (opened.group?.engine ?? engine).replacingText(of: opened.element, page: 0, with: "nuevo", fonts: testFonts).engine.export(pages: [0])
             let copy = try #require(PDFDocument(data: data)?.string)
             #expect(copy.contains("nuevo") && !copy.contains(line))
         }
@@ -178,9 +178,9 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         let one = try #require(text.matches(of: "total uno").first), first = try #require(try await engine.openingText(of: one, page: 0)), box = first.element.bounds, center = CGPoint(x: box.midX, y: box.midY)
         let all = try await groups(engine)
         var kinds: [PageElement.Kind?] = []
-        for one in all { kinds.append(try? await engine.openingText(at: center, in: one, page: 0)?.element.kind) }
+        for one in all { kinds.append(try? await engine.openingPart(at: center, in: one, page: 0)?.element.kind) }
         #expect(kinds.contains(.text("total uno")))
-        for one in all { #expect(try await engine.openingText(at: CGPoint(x: 1, y: 1), in: one, page: 0) == nil) }
+        for one in all { #expect(try await engine.openingPart(at: CGPoint(x: 1, y: 1), in: one, page: 0) == nil) }
     }
 
     @Test func drawingsAndPasswords() async throws {
@@ -258,7 +258,7 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         for cancel in [true, false] {
             await model.editResult()
             let last = area.opened.popLast(), line = try #require(last)
-            #expect(line.element.kind == .text("dentro") && model.selection == nil && !model.hasUnsavedChanges)
+            #expect(line.element.kind == .text("dentro") && model.selection == line && line.group != nil && !model.hasUnsavedChanges)
             // El modelo no retiene el campo: en la app lo hace la página.
             let field = Writing(line, cancel ? "otra cosa" : "dentro")
             model.beginTextEditing(field)
@@ -284,9 +284,9 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         // Tocando el texto del grupo.
         let group = try #require(try await model.document?.elements(0).items.first { $0.kind == .group })
         model.select(group)
-        await model.editText(at: CGPoint(x: 200, y: 20))
+        await model.openPart(at: CGPoint(x: 200, y: 20), editing: true)
         #expect(area.opened.isEmpty && model.selection?.element == group)
-        await model.editText(at: CGPoint(x: 30, y: 85))
+        await model.openPart(at: CGPoint(x: 30, y: 85), editing: true)
         #expect(area.opened.last?.element.kind == .text("tambien"))
         await model.finishTextEditing(cancel: true)
         // Un resultado de la propia página queda seleccionado, como con un clic.
@@ -295,6 +295,69 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         #expect(area.opened.last?.element.kind == .text("suelto") && model.selection?.element.kind == .text("suelto"))
         await model.setReading(true)
         #expect(!model.canEditResult)
+    }
+
+    /// Lo que se hace con una parte de un grupo sin desagruparlo antes: cada cambio es un paso y llega a la copia.
+    @Test(arguments: ["mover", "borrar", "formato", "duplicar", "mover imagen", "borrar imagen", "reemplazar", "marcar", "censurar"]) func changesAPart(_ what: String) async throws {
+        let pixels = rawStream("IMAGENSECRETA16!", "/Type/XObject/Subtype/Image/Width 4/Height 4/BitsPerComponent 8/ColorSpace/DeviceGray")
+        let file = try tempFile(onePage("BT /F 20 Tf 10 20 Td (suelto) Tj ET /G Do", resources: "\(helvetica)/XObject<</G 5 0 R>>",
+            more: [rawStream("BT /F 20 Tf 10 150 Td (dentro) Tj 0 -40 Td (tambien) Tj ET q 60 0 0 40 200 100 cm /I Do Q", "\(form)/BBox[0 0 300 200]/Resources<<\(helvetica)/XObject<</I 6 0 R>>>>"), pixels]), "grupo.pdf")
+        let model = EditorModel(fonts: testFonts), folder = file.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        await model.open(file)
+        func items() async throws -> [PageElement] { try await model.document?.elements(0).items ?? [] }
+        let before = try await items(), group = try #require(before.first { $0.kind == .group }), loose = try #require(before.first { $0.kind == .text("suelto") })
+        let isImage = what.contains("imagen") || what == "reemplazar"
+        model.select(group)
+        await model.openPart(at: isImage ? CGPoint(x: 230, y: 80) : CGPoint(x: 30, y: 85))
+        let part = try #require(model.selection)
+        #expect(part.element.kind == (isImage ? .image : .text("tambien")) && part.group != nil && model.canDeleteSelection && model.selectionNotice == nil)
+        // Seleccionar no cambia nada, y lo de fuera no necesita el grupo.
+        #expect(!model.hasUnsavedChanges && !model.canUndo)
+        let shown = try #require(part.group?.elements.items), outside = try #require(shown.first { $0.kind == .text("suelto") })
+        model.select(outside)
+        #expect(model.selection == EditorModel.Selection(element: loose, page: 0))
+        model.select(group)
+        await model.openPart(at: CGPoint(x: part.element.bounds.midX, y: part.element.bounds.midY))
+        // El grupo ya abierto se aprovecha.
+        #expect(model.selection == part)
+
+        var words = ["suelto", "dentro", "tambien"], images = 1
+        let target = part.element.bounds.offsetBy(dx: 20, dy: 15)
+        func reads(_ box: CGRect?) -> Bool { box.map { abs($0.minX - target.minX) < 0.5 && abs($0.minY - target.minY) < 0.5 } ?? false }
+        switch what {
+        case "mover", "mover imagen":
+            #expect(await model.move(part, to: target))
+            #expect(reads(model.selection?.element.bounds) && model.selection?.group == nil && model.selection?.element.kind == part.element.kind)
+        case "borrar": await model.deleteSelection(); words.removeLast()
+        case "borrar imagen": await model.deleteSelection(); images = 0
+        case "formato":
+            var format = try #require(model.textFormat)
+            format.color = .red
+            await model.setTextFormat(format)
+            #expect(model.selection?.element.color == [204, 26, 26])
+        case "duplicar": #expect(await model.duplicateSelection()); words.append("tambien")
+        case "reemplazar":
+            #expect(await model.replaceImage(with: picture(.png)))
+        case "marcar": await model.startMarking(.highlight)
+        default: await model.startRedacting(.text); words.removeLast()
+        }
+        #expect(model.errorMessage == nil && model.hasUnsavedChanges && model.canUndo && model.tool == .none)
+        // Marcar y censurar no necesitan abrir el grupo.
+        let keeps = what == "marcar" || what == "censurar"
+        #expect(try await items().contains { $0.kind == .group } == keeps)
+        #expect(await model.saveCopy(in: folder))
+        let url = folder.appendingPathComponent("grupo - editado.pdf"), copy = try await PDFEngine(data: Data(contentsOf: url))
+        let text = try #require(PDFDocument(url: url)?.string)
+        // PDFKit puede juntar la copia con el original.
+        #expect(text.filter { !$0.isWhitespace }.sorted() == words.joined().sorted(), "\(text)")
+        let saved = try await copy.elements(page: 0).items
+        if !keeps { #expect(saved.filter { $0.kind == .image }.count == images) }
+        if what.hasPrefix("mover") { #expect(saved.contains { $0.kind == part.element.kind && reads($0.bounds) }) }
+        #expect(try Data(contentsOf: file) != Data(contentsOf: url))
+        // De una vez se deshace todo.
+        model.undo()
+        #expect(try await items() == before && !model.canUndo && model.selection == nil)
     }
 
     #if os(macOS)
@@ -332,6 +395,34 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         #expect(try await model.document?.elements(0).items.map(\.kind) == [.text("dentro"), .text("cambiado")] && model.errorMessage == nil)
         model.undo()
 
+        // Un clic elige el grupo; otro, la línea, que se puede arrastrar enseguida.
+        try await wait { page.elements?.items.map(\.kind) == [.group] }
+        func press(_ type: NSEvent.EventType, _ dx: CGFloat = 0) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: spot.x + dx, y: spot.y), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        for _ in 0..<2 {
+            let old = page.selected
+            page.mouseDown(with: try press(.leftMouseDown))
+            page.mouseUp(with: try press(.leftMouseUp))
+            try await wait { page.selected != old && !model.isEditing }
+        }
+        #expect(page.selected?.kind == .text("tambien") && page.elements?.items.count == 2 && page.editor == nil && !model.hasUnsavedChanges)
+        let start = try #require(page.selected).bounds
+        page.mouseDown(with: try press(.leftMouseDown))
+        page.mouseDragged(with: try press(.leftMouseDragged, 40))
+        page.mouseUp(with: try press(.leftMouseUp, 40))
+        try await wait { model.hasUnsavedChanges && !model.isEditing && page.selected != nil && page.selected?.bounds != start && page.elements != nil }
+        #expect(page.selected?.kind == .text("tambien") && page.selected?.bounds.minX ?? 0 > start.minX + 5 && model.errorMessage == nil)
+        model.undo()
+        // Al dejar de seleccionarla, la página vuelve a enseñar el grupo.
+        try await wait { page.elements?.items.map(\.kind) == [.group] }
+        page.mouseDown(with: try press(.leftMouseDown))
+        try await wait { page.selected?.kind == .group }
+        page.mouseDown(with: try press(.leftMouseDown))
+        try await wait { model.selection?.group != nil }
+        model.select(nil)
+        try await wait { page.elements?.items.map(\.kind) == [.group] }
+
         await model.startSearch()
         model.search.query = "dentro"
         try await wait { model.canEditResult && page.elements?.items.contains { $0.kind == .group } == true }
@@ -357,7 +448,7 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
 @Suite struct GroupSampleTests {
     @Test(arguments: sampleFiles) func realDocuments(file: URL) async throws {
         let engine = try await PDFEngine(data: Data(contentsOf: file)), count = engine.pageSizes.count, clock = ContinuousClock()
-        var opened = 0, searched = 0, drawings = 0, refused = 0, problems: [String] = [], slowest = Duration.zero
+        var opened = 0, searched = 0, moved = 0, marked = 0, kept = 0, drawings = 0, refused = 0, problems: [String] = [], slowest = Duration.zero
         for page in stride(from: 0, to: count, by: max(1, count / 40)) where opened < 8 {
             let before = try await texts(engine, page: page)
             for group in try await groups(engine, page: page).prefix(2) {
@@ -372,8 +463,21 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
                        let match = try await engine.text(page: page).matches(of: word).first {
                         let found = try await engine.openingText(of: match, page: page)
                         if case .text(let own)? = found?.element.kind, let found, PageText(own.unicodeScalars.map { ($0, 0) }).matches(of: word).count > 0 {
-                            _ = try await found.engine.deleting(found.element, page: page)
+                            _ = try await (found.group?.engine ?? engine).deleting(found.element, page: page)
                             searched += 1
+                            if let inside = found.group, inside.group == group {
+                                // Llegando con otro clic: se selecciona, se mueve y se sabe qué letras son.
+                                let box = found.element.bounds, part = try await engine.openingPart(at: CGPoint(x: box.midX, y: box.midY), in: group, page: page, known: inside)
+                                if let part, part.element.isEditable, inside.original(of: part.element) == nil {
+                                    let target = part.element.bounds.offsetBy(dx: 3, dy: 3)
+                                    _ = try await part.element.kind == .image ? inside.engine.moving(part.element, page: page, to: target) : inside.engine.movingText(part.element, page: page, to: target.origin)
+                                    moved += 1
+                                } else { problems.append("p\(page) parte") }
+                                if try await engine.span(of: found.element, in: inside) != nil { marked += 1 }
+                                // Lo que ya estaba suelto se sigue reconociendo.
+                                let loose = try await engine.elements(page: page).items.filter { $0 != group }, names = Set(inside.elements.items.compactMap(inside.original).map(\.id))
+                                if loose.allSatisfy({ names.contains($0.id) }) { kept += 1 }
+                            }
                         } else { problems.append("p\(page) búsqueda «\(word)»: \(String(describing: found?.element.kind))") }
                     }
                     let a = try await done.render(page: page, scale: 1.5).image, b = try await done.deleting(fresh, page: page).render(page: page, scale: 1.5).image
@@ -381,7 +485,7 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
                 } catch PDFError.onlyDrawings { drawings += 1 } catch PDFError.cannotUngroup { refused += 1 } catch { problems.append("p\(page) \(error)") }
             }
         }
-        print("MUESTRA GRUPOS \(file.lastPathComponent): abiertos \(opened), por búsqueda \(searched), solo dibujos \(drawings), rechazados \(refused), máx \(slowest), problemas \(problems)")
+        print("MUESTRA GRUPOS \(file.lastPathComponent): abiertos \(opened), por búsqueda \(searched), movidos \(moved), con sus letras \(marked), lo suelto igual \(kept), solo dibujos \(drawings), rechazados \(refused), máx \(slowest), problemas \(problems)")
         #expect(problems.isEmpty)
     }
 }

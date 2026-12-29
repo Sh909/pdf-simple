@@ -25,6 +25,7 @@ struct PageCanvas: UIViewRepresentable {
     func makeUIView(context: Context) -> PageScrollView { PageScrollView(model: model) }
     func updateUIView(_ view: PageScrollView, context: Context) {
         view.show(document, page: page, label: label, zoom: zoom)
+        view.showGroup(selection?.page == page ? selection?.group : nil)
         view.pageView.selected = selection?.page == page ? selection?.element : nil
         view.tool = tool
         view.pageView.markStyle = (mark, markColor)
@@ -252,7 +253,18 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
 
     // MARK: Dibujo
 
+    /// Lo que hay en la página y, mientras está seleccionada una parte de un grupo, ese grupo abierto.
+    private var foundElements: PageElements?
+    private var openedGroup: OpenedGroup?
+
+    func showGroup(_ group: OpenedGroup?) {
+        guard group != openedGroup else { return }
+        openedGroup = group
+        pageView.elements = group?.elements ?? foundElements
+    }
+
     private func loadElements(_ document: OpenDocument, _ page: Int) {
+        (foundElements, openedGroup) = (nil, nil)
         pageView.elements = nil
         elementsTask?.cancel()
         elementsTask = Task { [weak self] in
@@ -260,7 +272,8 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
             try? await Task.sleep(for: .milliseconds(60))
             guard !Task.isCancelled, let found = try? await document.elements(page), !Task.isCancelled else { return }
             self?.pageView.fields = found.fields
-            self?.pageView.elements = found
+            self?.foundElements = found
+            if self?.openedGroup == nil { self?.pageView.elements = found }
             if found.isPicture { self?.model.explainPicture() }
         }
     }
@@ -562,8 +575,8 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
             return
         }
         guard let element = near(point, target) else { model.select(nil); return }
-        // Un toque selecciona; otro sobre lo mismo, edita.
-        if element == selected, element.kind == .group { Task { await model.editText(at: point) }; return }
+        // Un toque selecciona; otro sobre lo mismo, edita. En un grupo, el segundo selecciona la parte tocada.
+        if element == selected, element.kind == .group { Task { await model.openPart(at: point) }; return }
         guard element == selected, element.isEditable else { model.select(element); return }
         if case .text = element.kind { beginEditing(element) }
         else if element.isNote { model.editNote() }

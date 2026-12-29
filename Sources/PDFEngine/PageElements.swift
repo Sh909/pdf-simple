@@ -74,6 +74,10 @@ public struct PageElements: Sendable {
 
     /// Elemento bajo un punto. Las anotaciones están encima; el texto va antes que las imágenes, y lo pequeño antes que lo grande.
     public func element(at point: CGPoint, below: Bool = false) -> PageElement? {
+        element(at: point) { item in if below, case .annotation = item.kind { false } else { true } }
+    }
+
+    func element(at point: CGPoint, where isWanted: (PageElement) -> Bool) -> PageElement? {
         func rank(_ e: PageElement) -> Int {
             switch e.kind {
             case .annotation: -1
@@ -83,18 +87,47 @@ public struct PageElements: Sendable {
             }
         }
         return items.filter { item in
-            if below, case .annotation = item.kind { return false }
-            return (item.areas.isEmpty ? [item.bounds] : item.areas).contains { $0.insetBy(dx: -1.5, dy: -1.5).contains(point) }
+            isWanted(item) && (item.areas.isEmpty ? [item.bounds] : item.areas).contains { $0.insetBy(dx: -1.5, dy: -1.5).contains(point) }
         }.min {
             (rank($0), $0.bounds.width * $0.bounds.height) < (rank($1), $1.bounds.width * $1.bounds.height)
         }
     }
 }
 
-/// Una línea que se puede cambiar y el documento al que pertenece.
-public struct OpenedText: Sendable {
-    public let engine: PDFEngine
+/// Un grupo ya abierto, en un documento aparte. El original no cambia.
+public final class OpenedGroup: Sendable, Equatable {
+    public let engine: PDFEngine, original: PDFEngine
+    public let page: Int
+    /// Lo que hay en la página con el grupo abierto. Sus números solo valen en `engine`.
+    public let elements: PageElements
+    let group: PageElement
+    /// Lo que ya estaba suelto: de su nombre en `engine` al elemento original.
+    private let outside: [String: PageElement]
+
+    init(_ group: PageElement, page: Int, original: PDFEngine, before: PageElements, engine: PDFEngine, elements: PageElements) {
+        (self.group, self.page, self.original, self.engine, self.elements) = (group, page, original, engine, elements)
+        var free = before.items.filter { $0 != group }, outside: [String: PageElement] = [:]
+        func isSame(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.minX - b.minX) < 0.05 && abs(a.minY - b.minY) < 0.05 && abs(a.maxX - b.maxX) < 0.05 && abs(a.maxY - b.maxY) < 0.05 }
+        for item in elements.items {
+            guard let i = free.firstIndex(where: { $0.kind == item.kind && isSame($0.bounds, item.bounds) }) else { continue }
+            outside[item.id] = free.remove(at: i)
+        }
+        self.outside = outside
+    }
+
+    /// El elemento del documento original, si no hace falta abrir el grupo para tocarlo. Un dibujo que sigue agrupado cuenta como el grupo entero.
+    public func original(of element: PageElement) -> PageElement? { outside[element.id] ?? (element.kind == .group ? group : nil) }
+
+    /// Lo que se ve del grupo en un punto. El texto va antes que las imágenes.
+    func part(at point: CGPoint) -> PageElement? { elements.element(at: point) { self.original(of: $0) == nil } }
+
+    public static func == (a: OpenedGroup, b: OpenedGroup) -> Bool { a === b }
+}
+
+/// Algo que se puede cambiar, y el grupo donde está, ya abierto.
+public struct OpenedPart: Sendable {
     public let element: PageElement
+    public let group: OpenedGroup?
 }
 
 /// Fragmento de texto con su posición a lo largo de la línea (`start`, `end`) y la altura de su base.
@@ -405,35 +438,62 @@ extension PDFEngine {
     }
 
     /// La línea donde está un resultado de la búsqueda, lista para cambiarla. Nil si no se ve o es de una imagen.
-    public nonisolated func openingText(of match: PageText.Match, page: Int) async throws -> OpenedText? {
+    /// `known`: un grupo abierto antes, que se aprovecha si es el mismo.
+    public nonisolated func openingText(of match: PageText.Match, page: Int, known: OpenedGroup? = nil) async throws -> OpenedPart? {
         guard let place = try await locate(match, page: page) else { return nil }
-        return try await openingText(at: place.point, group: place.group, containing: place.text, page: page)
-    }
-
-    /// La línea que se ve en un punto de un grupo, lista para cambiarla. Nil si ahí no hay texto.
-    public nonisolated func openingText(at point: CGPoint, in group: PageElement, page: Int) async throws -> OpenedText? {
-        guard group.kind == .group, let index = group.objects.first else { return nil }
-        // Desagrupar tarda: antes se mira si hay algo que cambiar.
-        let inside = try await scan(page: page, openingGroups: true).texts
-        guard LineGrouping.lines(inside.filter { !$0.isInvisible }).contains(where: { $0.dropFirst().reduce($0[0].bounds) { $0.union($1.bounds) }.insetBy(dx: -1.5, dy: -1.5).contains(point) }) else { return nil }
-        return try await openingText(at: point, group: index, containing: "", page: page)
-    }
-
-    /// Si está en un grupo, el resultado es otro documento con el grupo ya abierto. Este no cambia.
-    private nonisolated func openingText(at point: CGPoint, group: Int?, containing text: String, page: Int) async throws -> OpenedText? {
-        var engine = self
-        if let group {
-            guard let element = try await elements(page: page).items.first(where: { $0.kind == .group && $0.objects == [group] }) else { throw PDFError.cannotUngroup }
-            engine = try await ungrouping(element, page: page)
+        let found = try await elements(page: page)
+        var group: OpenedGroup?
+        if let index = place.group {
+            guard let element = found.items.first(where: { $0.kind == .group && $0.objects == [index] }) else { throw PDFError.cannotUngroup }
+            group = try await opening(element, page: page, known: known)
         }
-        let lines = try await engine.elements(page: page).items.filter { item in
-            if case .text = item.kind { item.bounds.insetBy(dx: -1.5, dy: -1.5).contains(point) } else { false }
+        let lines = (group?.elements ?? found).items.filter { item in
+            if case .text = item.kind { item.bounds.insetBy(dx: -1.5, dy: -1.5).contains(place.point) } else { false }
         }.sorted { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
         // Dos textos pueden estar uno encima de otro.
         let exact = lines.first { line in
-            if case .text(let own) = line.kind { !PageText(own.unicodeScalars.map { ($0, 0) }).matches(of: text).isEmpty } else { false }
+            if case .text(let own) = line.kind { !PageText(own.unicodeScalars.map { ($0, 0) }).matches(of: place.text).isEmpty } else { false }
         }
-        return (exact ?? lines.first).map { OpenedText(engine: engine, element: $0) }
+        guard let line = exact ?? lines.first else { return nil }
+        if let original = group?.original(of: line) { return OpenedPart(element: original, group: nil) }
+        return OpenedPart(element: line, group: group)
+    }
+
+    /// El texto o la imagen que se ve en un punto de un grupo. Nil si ahí no hay nada que se pueda editar.
+    public nonisolated func openingPart(at point: CGPoint, in group: PageElement, page: Int, known: OpenedGroup? = nil) async throws -> OpenedPart? {
+        // Desagrupar tarda: antes se mira si hay algo que cambiar.
+        guard group.kind == .group, try await hasPart(at: point, page: page) else { return nil }
+        let opened = try await opening(group, page: page, known: known)
+        return opened.part(at: point).map { OpenedPart(element: $0, group: opened) }
+    }
+
+    private nonisolated func opening(_ group: PageElement, page: Int, known: OpenedGroup?) async throws -> OpenedGroup {
+        if let known, known.original === self, known.page == page, known.group == group { return known }
+        let engine = try await ungrouping(group, page: page)
+        return OpenedGroup(group, page: page, original: self, before: try await elements(page: page), engine: engine, elements: try await engine.elements(page: page))
+    }
+
+    /// Si dentro de algún grupo de la página hay un texto visible o una imagen en ese punto.
+    private func hasPart(at point: CGPoint, page index: Int) throws -> Bool {
+        let texts = try scan(page: index, openingGroups: true).texts.filter { !$0.isInvisible }
+        if LineGrouping.lines(texts).contains(where: { $0.dropFirst().reduce($0[0].bounds) { $0.union($1.bounds) }.insetBy(dx: -1.5, dy: -1.5).contains(point) }) { return true }
+        guard let page = FPDF_LoadPage(document, Int32(index)) else { throw PDFError.page(index) }
+        defer { FPDF_ClosePage(page) }
+        return PageLetters.drawn(on: page).contains { object, place, isGrouped in
+            var (l, b, r, t): (Float, Float, Float, Float) = (0, 0, 0, 0)
+            guard isGrouped, FPDFPageObj_GetType(object) == FPDF_PAGEOBJ_IMAGE, FPDFPageObj_GetBounds(object, &l, &b, &r, &t) != 0 else { return false }
+            let box = CGRect(x: CGFloat(l), y: CGFloat(b), width: CGFloat(r - l), height: CGFloat(t - b)).applying(place)
+            return toView(box, page: page, index: index).insetBy(dx: -1.5, dy: -1.5).contains(point)
+        }
+    }
+
+    /// Letras de una línea de un grupo abierto, con los números de este documento. Nil si no son las mismas.
+    public func span(of element: PageElement, in group: OpenedGroup) async throws -> TextSpan? {
+        guard let span = try await group.engine.span(of: element, page: group.page) else { return nil }
+        // Al abrir un grupo las letras conservan su orden; si alguna cambia de sitio, no se puede saber cuáles son.
+        guard let own = try? boxes(of: span.ranges, page: group.page).flatMap({ $0 }), own.count == span.boxes.count,
+              zip(own, span.boxes).allSatisfy({ abs($0.midX - $1.midX) < 0.5 && abs($0.midY - $1.midY) < 0.5 }) else { return nil }
+        return span
     }
 
     /// Dónde se ve el principio de un resultado, sus letras y, si está en un grupo de la página, en cuál.

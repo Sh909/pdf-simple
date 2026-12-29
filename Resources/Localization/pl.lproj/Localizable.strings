@@ -122,8 +122,8 @@
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "Ten PDF ma podpis cyfrowy. Jeśli coś zmienisz, podpis w kopii przestanie być ważny. Oryginał nie jest modyfikowany.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "Tego pola nie można bezpiecznie wypełnić. Dokument nie został zmieniony.";
 "Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "Ta zawartość jest zgrupowana w PDF. Rozgrupuj ją, aby ją edytować.";
-"Para cambiar solo un texto, haz doble clic en él." = "Aby zmienić tylko jeden tekst, kliknij go dwukrotnie.";
-"Para cambiar solo un texto, tócalo otra vez." = "Aby zmienić tylko jeden tekst, stuknij go ponownie.";
+"Para cambiar solo una parte, vuelve a hacer clic en ella." = "Aby zmienić tylko jedną część, kliknij ją ponownie.";
+"Para cambiar solo una parte, tócala otra vez." = "Aby zmienić tylko jedną część, stuknij ją ponownie.";
 "Desagrupar" = "Rozgrupuj";
 "No se ha podido desagrupar" = "Nie udało się rozgrupować";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Zawartość nie jest już zgrupowana. Możesz edytować każdą część.";

@@ -135,10 +135,13 @@ enum TextEntry {
     struct Selection: Equatable {
         let element: PageElement
         let page: Int
+        /// El grupo donde está, ya abierto en otro documento: los números de `element` son de ese.
+        var group: OpenedGroup?
     }
 
     private var revision: Revision? {
         didSet {
+            if knownGroup?.original !== revision?.document.engine { knownGroup = nil }
             search.update(revision?.document, pages: revision?.pages ?? [])
             scheduleRecovery()
         }
@@ -147,8 +150,8 @@ enum TextEntry {
     var document: OpenDocument? { revision?.document }
     private(set) var selection: Selection? { didSet { if selection != nil { isReading = false } } }
     private(set) var isEditing = false
-    /// Se está abriendo un grupo para cambiar un texto suyo: en una página cargada tarda unos segundos.
-    private(set) var isOpeningText = false
+    /// Se está abriendo un grupo para cambiar algo suyo: en una página cargada tarda unos segundos.
+    private(set) var isOpeningPart = false
     /// Aviso al abrir un PDF restringido o firmado.
     struct OpenNotice: Equatable { let title: String, message: String }
     var openNotice: OpenNotice?
@@ -286,9 +289,10 @@ enum TextEntry {
     /// Lo que se está abriendo son cambios que quedaron sin guardar.
     @ObservationIgnored private var isRecovering = false
     @ObservationIgnored private var recoversNewDocument = false
-    /// Línea de un grupo que se está cambiando, y el documento con el grupo ya abierto.
-    private struct OpenedGroup { let line: Selection, engine: PDFEngine, original: PDFEngine }
-    @ObservationIgnored private var openedGroup: OpenedGroup?
+    /// Último grupo abierto en este documento: abrirlo otra vez tardaría lo mismo.
+    @ObservationIgnored private var knownGroup: OpenedGroup?
+    /// Lo que se está abriendo es para cambiar su texto, no solo para seleccionarlo.
+    @ObservationIgnored private var opensToEdit = false
     @ObservationIgnored private var keptRevision: Int?
     /// En iPhone y iPad, dónde están los cambios que se han dejado al pasar a segundo plano.
     @ObservationIgnored private var keptStore: RecoveryStore?
@@ -619,7 +623,12 @@ enum TextEntry {
 
     func select(_ element: PageElement?) {
         guard let element, pages.indices.contains(currentPage) else { selection = nil; return }
-        selection = Selection(element: element, page: pages[currentPage])
+        let page = pages[currentPage]
+        // Con un grupo abierto, la página enseña los elementos del otro documento.
+        if let group = selection?.group, group.elements.items.contains(element) {
+            let original = group.original(of: element)
+            selection = Selection(element: original ?? element, page: page, group: original == nil ? group : nil)
+        } else { selection = Selection(element: element, page: page) }
         updateBarPlace(element.bounds.minY)
     }
 
@@ -638,7 +647,7 @@ enum TextEntry {
 
     func deleteSelection() async {
         guard canDeleteSelection, let selection else { return }
-        await edit(page: selection.page, failure: L("No se ha podido borrar")) { engine in
+        await edit(selection, failure: L("No se ha podido borrar")) { engine in
             (try await engine.deleting(selection.element, page: selection.page), nil)
         }
     }
@@ -647,7 +656,7 @@ enum TextEntry {
     @discardableResult func duplicateSelection() async -> Bool {
         guard canDuplicateSelection, let selection else { return false }
         var copy: PageElement?
-        return await editAndSelect(page: selection.page, failure: L("No se ha podido duplicar"), {
+        return await editAndSelect(selection, failure: L("No se ha podido duplicar"), {
             let result = try await $0.duplicating(selection.element, page: selection.page)
             copy = result.element
             return (result.engine, nil)
@@ -675,58 +684,54 @@ enum TextEntry {
     func editResult() async {
         await finishTextEditing()
         guard canEditResult, let result = search.currentResult else { return }
-        await openText(page: result.page) { try await $0.openingText(of: result.match, page: result.page) } orElse: { page in
+        opensToEdit = true
+        await open(page: result.page) { try await $0.openingText(of: result.match, page: result.page, known: $1) } orElse: { page in
             if page?.isPicture == true { explainPicture(asked: true) } else { explain(nil, failure: Self.cannotChange) }
         }
     }
 
-    /// Abre la línea que se ve en un punto del grupo seleccionado. Si ahí no hay texto, no hace nada.
-    func editText(at point: CGPoint) async {
+    /// Selecciona lo que se ve en un punto del grupo seleccionado y, si se pide y es texto, lo abre para cambiarlo. Si ahí no hay nada, no hace nada.
+    func openPart(at point: CGPoint, editing: Bool = false) async {
+        // Con el grupo ya seleccionado, el doble clic llega como un clic y, enseguida, otro.
+        if isOpeningPart { opensToEdit = opensToEdit || editing; return }
         guard canUngroup, let selection else { return }
-        await openText(page: selection.page) { try await $0.openingText(at: point, in: selection.element, page: selection.page) } orElse: { _ in }
+        opensToEdit = editing
+        await open(page: selection.page, from: selection) { try await $0.openingPart(at: point, in: selection.element, page: selection.page, known: $1) } orElse: { _ in }
     }
 
-    /// El documento no cambia hasta terminar de escribir: abrir el grupo y cambiar el texto son un solo paso.
-    private func openText(page: Int, _ find: (PDFEngine) async throws -> OpenedText?, orElse: (PageElements?) -> Void) async {
+    /// El documento no cambia: el grupo se abre en otro, y de ahí sale el resultado del primer cambio.
+    private func open(page: Int, from start: Selection? = nil, _ find: (PDFEngine, OpenedGroup?) async throws -> OpenedPart?, orElse: (PageElements?) -> Void) async {
         guard let revision else { return }
-        let engine = revision.document.engine
-        (isEditing, isOpeningText) = (true, true)
-        let result: Result<OpenedText?, Error>
-        do { result = .success(try await find(engine)) } catch { result = .failure(error) }
+        (isEditing, isOpeningPart) = (true, true)
+        let result: Result<OpenedPart?, Error>
+        do { result = .success(try await find(revision.document.engine, knownGroup)) } catch { result = .failure(error) }
         let content = try? await revision.document.elements(page)
-        (isEditing, isOpeningText) = (false, false)
-        // Mientras tanto se ha podido pasar de página, abrir otro documento o empezar otra cosa.
-        guard self.revision?.id == revision.id, pages.indices.contains(currentPage), pages[currentPage] == page, canAdd, !isReading else { return }
+        (isEditing, isOpeningPart) = (false, false)
+        // Mientras tanto se ha podido pasar de página, seleccionar otra cosa, abrir otro documento o empezar algo.
+        guard self.revision?.id == revision.id, pages.indices.contains(currentPage), pages[currentPage] == page, canAdd, !isReading, start == nil || selection == start else { return }
+        let failure = opensToEdit ? Self.cannotChange : L("No se ha podido desagrupar")
         switch result {
-        case .failure(let error): explain(error, failure: Self.cannotChange)
+        case .failure(let error): explain(error, failure: failure)
         case .success(nil): orElse(content)
-        case .success(let opened?):
-            guard opened.element.isEditable else { explain(nil, failure: Self.cannotChange); return }
+        case .success(let part?):
+            if let group = part.group { knownGroup = group }
+            guard part.element.isEditable else { explain(nil, failure: failure); return }
             tool = .none
-            let line = Selection(element: opened.element, page: page)
-            // Una línea sacada de un grupo aún no está en el documento: no se puede dejar seleccionada.
-            if opened.engine === engine { selection = line } else {
-                selection = nil
-                openedGroup = OpenedGroup(line: line, engine: opened.engine, original: engine)
-            }
-            pageArea?.edit(line)
+            let found = Selection(element: part.element, page: page, group: part.group)
+            selection = found
+            updateBarPlace(part.element.bounds.minY)
+            if opensToEdit, case .text = part.element.kind { pageArea?.edit(found) }
         }
     }
 
     private static var cannotChange: String { L("No se ha podido cambiar el texto") }
 
     func replaceText(_ selection: Selection, with text: String) async {
-        let opened = openedGroup.flatMap { $0.line == selection ? $0 : nil }
-        openedGroup = nil
         guard selection.element.isEditable, !isEditing else { return }
         let fonts = fonts
-        await edit(page: selection.page, failure: Self.cannotChange) { engine in
-            // Los números de la línea son de ese documento.
-            if let opened, opened.original !== engine { throw PDFError.edit("El documento ha cambiado.") }
-            let source = opened?.engine ?? engine, edit = try await source.replacingText(of: selection.element, page: selection.page, with: text, fonts: fonts)
-            // Sin cambios en el texto, el grupo sigue como estaba.
-            if edit.engine === source { return (engine, nil) }
-            return (edit.engine, edit.substituteFont.map { L("La fuente original no incluye alguna letra. En esas palabras se ha usado \($0).") } ?? (opened == nil ? nil : Self.ungrouped))
+        await edit(selection, failure: Self.cannotChange) { engine in
+            let edit = try await engine.replacingText(of: selection.element, page: selection.page, with: text, fonts: fonts)
+            return (edit.engine, edit.substituteFont.map { L("La fuente original no incluye alguna letra. En esas palabras se ha usado \($0).") })
         }
     }
 
@@ -745,7 +750,7 @@ enum TextEntry {
         defer { pendingFormat = nil }
         let fonts = fonts, wantsSameFont = format.family == nil
         var changed: PageElement?
-        _ = await editAndSelect(page: selection.page, failure: L("No se ha podido cambiar el formato"), { engine in
+        _ = await editAndSelect(selection, failure: L("No se ha podido cambiar el formato"), { engine in
             let result = try await engine.formatting(selection.element, page: selection.page, as: format, fonts: fonts)
             changed = result.element
             return (result.engine, wantsSameFont ? result.font.map { L("Se ha usado \($0), la fuente disponible más parecida.") } : nil)
@@ -762,7 +767,7 @@ enum TextEntry {
         }
         guard case .text = selection.element.kind else { return await moveImage(selection, to: target) }
         guard selection.element.isEditable, !isEditing, !isEditingText else { return false }
-        return await editAndSelect(page: selection.page, failure: L("No se ha podido mover el texto"), {
+        return await editAndSelect(selection, failure: L("No se ha podido mover el texto"), {
             (try await $0.movingText(selection.element, page: selection.page, to: target.origin), nil)
         }) { $0.line(like: selection.element) }
     }
@@ -786,9 +791,25 @@ enum TextEntry {
     }
 
     private func editImage(_ selection: Selection, failure: String, _ change: (PDFEngine) async throws -> PDFEngine) async -> Bool {
-        await editAndSelect(page: selection.page, failure: failure, { (try await change($0), nil) }) { found in
+        await editAndSelect(selection, failure: failure, { (try await change($0), nil) }) { found in
             found.items.first { $0.id == selection.element.id }
         }
+    }
+
+    /// Cambia lo seleccionado. Si está en un grupo, el resultado sale del documento donde ya está abierto: es un solo paso.
+    private func edit(_ selection: Selection, failure: String, _ change: (PDFEngine) async throws -> (PDFEngine, String?)) async {
+        await edit(page: selection.page, failure: failure) { try await Self.change($0, in: selection.group, change) }
+    }
+    private func editAndSelect(_ selection: Selection, failure: String, _ change: (PDFEngine) async throws -> (PDFEngine, String?), _ pick: (PageElements) -> PageElement?) async -> Bool {
+        await editAndSelect(page: selection.page, failure: failure, { try await Self.change($0, in: selection.group, change) }, pick)
+    }
+    private static func change(_ engine: PDFEngine, in group: OpenedGroup?, _ change: (PDFEngine) async throws -> (PDFEngine, String?)) async throws -> (PDFEngine, String?) {
+        guard let group else { return try await change(engine) }
+        // Los números de lo seleccionado son de ese documento.
+        guard group.original === engine else { throw PDFError.edit("El documento ha cambiado.") }
+        let (result, note) = try await change(group.engine)
+        // Sin cambios, el grupo sigue como estaba.
+        return result === group.engine ? (engine, nil) : (result, note ?? ungrouped)
     }
 
     /// Aplica un cambio y deja seleccionado un elemento del resultado. Devuelve si se ha podido.
@@ -986,12 +1007,21 @@ enum TextEntry {
         guard canAdd, let document else { return }
         if let mark { self.mark = mark }
         if let selection, case .text = selection.element.kind {
-            guard let span = try? await document.engine.span(of: selection.element, page: selection.page), document === self.document else { return }
-            await addMark(span, page: selection.page)
-            return
+            let span = await span(of: selection, in: document)
+            guard document === self.document else { return }
+            if let span {
+                await addMark(span, page: selection.page)
+                return
+            }
         }
         select(nil)
         tool = .mark
+    }
+
+    /// Letras de la línea seleccionada. Marcar o censurar no necesita abrir su grupo.
+    private func span(of selection: Selection, in document: OpenDocument) async -> TextSpan? {
+        guard let group = selection.group else { return try? await document.engine.span(of: selection.element, page: selection.page) }
+        return try? await document.engine.span(of: selection.element, in: group)
     }
 
     /// Devuelve si se ha podido. Se puede marcar otro texto antes de que termine la marca anterior.
@@ -1016,9 +1046,12 @@ enum TextEntry {
         guard canAdd, let document else { return }
         redactionMode = mode
         if mode == .text, let selection, case .text = selection.element.kind {
-            guard let span = try? await document.engine.span(of: selection.element, page: selection.page), document === self.document else { return }
-            await redact(.text(span), page: selection.page)
-            return
+            let span = await span(of: selection, in: document)
+            guard document === self.document else { return }
+            if let span {
+                await redact(.text(span), page: selection.page)
+                return
+            }
         }
         select(nil)
         tool = .redact
@@ -1187,7 +1220,7 @@ enum TextEntry {
         guard let session = textEditor else { await fillTask?.value; return }
         textEditor = nil
         let entry = session.end()
-        guard !cancel else { openedGroup = nil; return }
+        guard !cancel else { return }
         switch entry {
         case .replace(let selection, let text): await replaceText(selection, with: text)
         case .add(let text, let page): await addText(text, page: page)

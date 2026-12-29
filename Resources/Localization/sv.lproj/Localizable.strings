@@ -122,8 +122,8 @@
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "Den här PDF-filen har en digital signatur. Om du ändrar något slutar signaturen att gälla i kopian. Originalet ändras inte.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "Det går inte att fylla i det här fältet på ett säkert sätt. Dokumentet har inte ändrats.";
 "Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "Det här innehållet är grupperat i PDF-filen. Avgruppera det för att kunna redigera det.";
-"Para cambiar solo un texto, haz doble clic en él." = "Dubbelklicka på en text om du bara vill ändra den.";
-"Para cambiar solo un texto, tócalo otra vez." = "Tryck på en text igen om du bara vill ändra den.";
+"Para cambiar solo una parte, vuelve a hacer clic en ella." = "Klicka på en del igen om du bara vill ändra den.";
+"Para cambiar solo una parte, tócala otra vez." = "Tryck på en del igen om du bara vill ändra den.";
 "Desagrupar" = "Avgruppera";
 "No se ha podido desagrupar" = "Det gick inte att avgruppera";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Innehållet är inte längre grupperat. Du kan redigera varje del.";

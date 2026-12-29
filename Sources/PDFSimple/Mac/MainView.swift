@@ -145,7 +145,7 @@ struct MainView: View {
                 Button(L("Cancelar"), role: .cancel) { model.cancelPhotos() }.keyboardShortcut(.cancelAction)
             }
             .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        } else if model.isLoading || model.isSaving || model.isOpeningText || (model.isAddingFiles && model.passwordRequest == nil) {
+        } else if model.isLoading || model.isSaving || model.isOpeningPart || (model.isAddingFiles && model.passwordRequest == nil) {
             ProgressView().controlSize(.large)
         }
     }

@@ -122,8 +122,8 @@
 "Este PDF tiene una firma digital. Si cambias algo, la firma dejará de ser válida en la copia. El original no se modifica." = "Toto PDF má digitální podpis. Pokud něco změníte, podpis v kopii přestane platit. Originál se nemění.";
 "Este campo no se puede rellenar con seguridad. El documento no ha cambiado." = "Toto pole nelze bezpečně vyplnit. Dokument se nezměnil.";
 "Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo." = "Tento obsah je v PDF seskupený. Chcete-li ho upravit, zrušte seskupení.";
-"Para cambiar solo un texto, haz doble clic en él." = "Chcete-li změnit jen jeden text, dvakrát na něj klikněte.";
-"Para cambiar solo un texto, tócalo otra vez." = "Chcete-li změnit jen jeden text, klepněte na něj znovu.";
+"Para cambiar solo una parte, vuelve a hacer clic en ella." = "Chcete-li změnit jen jednu část, klikněte na ni znovu.";
+"Para cambiar solo una parte, tócala otra vez." = "Chcete-li změnit jen jednu část, klepněte na ni znovu.";
 "Desagrupar" = "Zrušit seskupení";
 "No se ha podido desagrupar" = "Seskupení se nepodařilo zrušit";
 "El contenido ya no está agrupado. Puedes editar cada parte." = "Obsah už není seskupený. Každou část můžete upravit zvlášť.";
