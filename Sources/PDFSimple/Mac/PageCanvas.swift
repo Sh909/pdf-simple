@@ -822,7 +822,7 @@ private final class ActionItem: NSMenuItem {
 }
 
 /// Centra la página cuando es más pequeña que la ventana.
-private final class CenteringClipView: NSClipView {
+final class CenteringClipView: NSClipView {
     override func constrainBoundsRect(_ proposed: NSRect) -> NSRect {
         var rect = super.constrainBoundsRect(proposed)
         guard let size = documentView?.frame.size else { return rect }

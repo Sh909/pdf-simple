@@ -94,6 +94,8 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Las ventanas auxiliares son `NSPanel`: Cmd+W en una ventana normal pregunta por el documento.
 - Pasa a cada vista el documento y sus páginas juntos. Si una vista lee uno del modelo y recibe el otro, puede mezclar dos PDF y cerrar la app.
 - `onMove` puede avisar solo de la página arrastrada aunque haya varias seleccionadas: usa `targets(at:)`.
+- Leer (`isReading`) y editar son modos distintos: poner una herramienta o una selección sale de la lectura. Para pasar de página usa `turnPage`, no `goToPage(±1)`: puede haber dos a la vista.
+- Un enlace externo pasa siempre por `linkToOpen`, que enseña la dirección y pregunta. `LinkTarget` solo admite http, https, mailto y tel.
 - El campo de búsqueda convive con los menús: ⌘Z actúa sobre él si tiene el cursor (`isTyping`).
 - El idioma lo lleva `LanguageSettings`: el elegido en la app, el principal del dispositivo o inglés. Usa `L`, no `Text("…")` a secas.
 - El idioma puede cambiar con la app abierta: no guardes un texto de `L` en un `static let` ni fuera de una vista sin rehacerlo al cambiar.

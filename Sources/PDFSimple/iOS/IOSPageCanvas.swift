@@ -310,7 +310,7 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
     @objc private func swipedBack() { turnPage(-1) }
     func turnPage(_ step: Int) {
         guard contentSize.width <= bounds.width + 1, tool == .none, editor == nil else { return }
-        model.goToPage(model.currentPage + step)
+        model.turnPage(step)
     }
 
     /// Desplaza la vista si el dedo está junto a un borde. Devuelve si se ha movido.
@@ -889,8 +889,8 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         if tool != .none { cancelMark(); model.cancelTool() }
         else if let drag { if !drag.isApplying { nudgeTask?.cancel(); self.drag = nil } } else { model.select(nil) }
     }
-    @objc private func pageUp() { model.goToPage(model.currentPage - 1) }
-    @objc private func pageDown() { model.goToPage(model.currentPage + 1) }
+    @objc private func pageUp() { model.turnPage(-1) }
+    @objc private func pageDown() { model.turnPage(1) }
     @objc private func enter() { if let selected { if selected.isNote { model.editNote() } else { beginEditing(selected) } } }
     @objc private func erase() { deleteSelection() }
     @objc private func arrow(_ command: UIKeyCommand) {

@@ -52,6 +52,9 @@ struct PDFSimpleApp: App {
             CommandMenu(L("Anotar")) { AnnotationCommands(model: model, hasShortcuts: true) }
             CommandMenu(L("Página")) { PageCommands(model: model, position: model.currentPage, hasShortcuts: true, isCurrentPage: true) }
             CommandGroup(before: .toolbar) {
+                Toggle(L("Leer"), isOn: Binding { model.isReading } set: { on in Task { await model.setReading(on) } }).keyboardShortcut("l", modifiers: [.command, .control])
+                    .disabled(model.document == nil)
+                ReadingOptions(model: model, hasShortcuts: true)
                 Button(L("Acercar")) { model.zoomIn() }.keyboardShortcut("+").disabled(model.document == nil)
                 Button(L("Alejar")) { model.zoomOut() }.keyboardShortcut("-").disabled(model.document == nil)
                 Button(L("Ajustar a la pantalla")) { model.zoom = .fit }.keyboardShortcut("9").disabled(model.document == nil)

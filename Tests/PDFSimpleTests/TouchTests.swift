@@ -395,6 +395,54 @@ extension TouchInterface { @MainActor @Suite struct PhotoScreenTests {
     }
 } }
 
+extension TouchInterface { @MainActor @Suite struct ReaderScreenTests {
+    private func reader(_ screen: Screen) -> ReaderScrollView? {
+        func find(_ view: UIView) -> ReaderScrollView? { view as? ReaderScrollView ?? view.subviews.lazy.compactMap(find).first }
+        return find(screen.window)
+    }
+
+    /// Leer, pasar las hojas de un libro japonés con el dedo, ampliar y volver a editar.
+    @Test func readsABook() async throws {
+        let settings = try #require(UserDefaults(suiteName: "local.pdfsimple.tests." + UUID().uuidString)), model = EditorModel(fonts: testFonts, settings: settings)
+        await model.open(try tempFile(bookPDF(), "libro.pdf"))
+        let screen = try Screen(model)
+        defer { screen.close() }
+        try await screen.ready()
+        await model.setReading(true)
+        model.showsTwoPages = true
+        try await screen.wait("no aparece el lector") { reader(screen)?.contentSize.width ?? 0 > 0 }
+        let scroll = try #require(reader(screen))
+        // La hoja siguiente está a la izquierda: se trae deslizando hacia la derecha.
+        scroll.swipe(toLeft: false)
+        #expect(model.spread == 1..<3)
+        try await screen.wait("no se ven dos páginas") { abs(scroll.contentSize.width / scroll.contentSize.height - 400.0 / 300) < 0.01 }
+        #expect(scroll.contentSize.width <= scroll.bounds.width && scroll.contentSize.height <= scroll.bounds.height)
+        // Las dos se dibujan: hay letras oscuras en cada mitad.
+        try await screen.wait("no se dibujan") {
+            let box = CGRect(origin: .zero, size: scroll.contentSize), format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let shown = UIGraphicsImageRenderer(size: box.size, format: format).image { _ in scroll.subviews.first?.drawHierarchy(in: box, afterScreenUpdates: false) }
+            guard let image = shown.cgImage else { return false }
+            let half = image.width / 2
+            return [0, half].allSatisfy { left in
+                stride(from: 0, to: image.height / 4, by: 1).contains { y in stride(from: left + 4, to: left + half - 4, by: 1).contains { pixel(image, $0, y).prefix(3).allSatisfy { $0 < 120 } } }
+            }
+        }
+        model.isRightToLeft = false
+        try await Task.sleep(for: .milliseconds(100))
+        scroll.swipe(toLeft: true)
+        #expect(model.spread == 3..<5)
+        // Con zoom, deslizar desplaza en vez de pasar la hoja.
+        model.setScale(4)
+        try await screen.wait("no amplía") { abs(scroll.zoomScale - 4) < 0.01 }
+        scroll.swipe(toLeft: true)
+        #expect(model.spread == 3..<5)
+        await model.setReading(false)
+        try await screen.wait("no vuelve a editar") { reader(screen) == nil && screen.scroll?.pageView.elements != nil }
+        #expect(model.currentPage == 3 && !model.hasUnsavedChanges)
+    }
+} }
+
 @MainActor @Suite struct IOSFileTests {
     /// Las fotos del iPhone son HEIC: se añaden como JPEG, sin perder la orientación.
     @Test func heicPhotosBecomeJPEG() throws {

@@ -52,6 +52,7 @@ struct MainView: View {
                 // VoiceOver lee los avisos que aparecen sobre la página.
                 if let text { AccessibilityNotification.Announcement(text).post() }
             }
+            .asksBeforeOpeningLinks(model)
             .alert(model.savedTitle, isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { url in
                 Button(L("Aceptar")) {}
                 Button(L("Mostrar en el Finder")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
@@ -76,17 +77,26 @@ struct MainView: View {
     @ViewBuilder private var content: some View {
         if let document = model.document, model.pages.indices.contains(model.currentPage) {
             NavigationSplitView {
-                ThumbnailList(model: model, document: document, pages: model.pages)
+                PagesOrOutline(model: model, document: document) { ThumbnailList(model: model, document: document, pages: model.pages) }
                     .navigationSplitViewColumnWidth(min: 140, ideal: 180, max: 280)
             } detail: {
-                PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
-                           label: L("Página \(model.currentPage + 1) de \(model.pageCount)"), zoom: model.zoom, selection: model.selection,
-                           tool: model.tool, mark: model.mark, markColor: model.markColor, redactionMode: model.redactionMode, newTextStyle: model.newTextStyle,
-                           matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
+                Group {
+                    if model.isReading {
+                        ReaderCanvas(model: model, document: document, pages: Array(model.pages[model.spread]), position: model.spread.lowerBound,
+                                     isRightToLeft: model.isRightToLeft, zoom: model.zoom,
+                                     matches: Dictionary(uniqueKeysWithValues: model.pages[model.spread].map { ($0, model.search.matches(on: $0)) }), currentMatch: model.search.currentResult)
+                    } else {
+                        PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
+                                   label: L("Página \(model.currentPage + 1) de \(model.pageCount)"), zoom: model.zoom, selection: model.selection,
+                                   tool: model.tool, mark: model.mark, markColor: model.markColor, redactionMode: model.redactionMode, newTextStyle: model.newTextStyle,
+                                   matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
+                    }
+                }
                     .overlay(alignment: .bottom) {
                         VStack(spacing: 0) {
                             if model.isFormattingNearTop { formatBar }
                             notice
+                            ReturnButton(model: model)
                         }
                     }
                     .overlay(alignment: .top) { if !model.isFormattingNearTop { formatBar } }
@@ -165,11 +175,11 @@ struct MainView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if model.document != nil {
             ToolbarItemGroup {
-                Button(L("Página anterior"), systemImage: "chevron.up") { model.goToPage(model.currentPage - 1) }
+                Button(L("Página anterior"), systemImage: "chevron.up") { model.turnPage(-1) }
                     .disabled(!model.canGoBack)
-                Text(L("\(model.currentPage + 1) de \(model.pageCount)")).monospacedDigit()
-                    .accessibilityLabel(L("Página \(model.currentPage + 1) de \(model.pageCount)")).padding(.horizontal, 4)
-                Button(L("Página siguiente"), systemImage: "chevron.down") { model.goToPage(model.currentPage + 1) }
+                Text(model.pageStatus).monospacedDigit()
+                    .accessibilityLabel(model.spokenPageStatus).padding(.horizontal, 4)
+                Button(L("Página siguiente"), systemImage: "chevron.down") { model.turnPage(1) }
                     .disabled(!model.canGoForward)
             }
             ToolbarItemGroup {
@@ -183,29 +193,9 @@ struct MainView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             if model.document != nil {
                 Button(L("Buscar"), systemImage: "magnifyingglass") { Task { await model.startSearch() } }.help(L("Buscar texto en el PDF (⌘F)"))
-                Button(L("Añadir texto"), systemImage: "character.textbox") { Task { await model.startPlacingText() } }
-                    .disabled(!model.canAdd)
-                    .help(L("Añadir texto: después, haz clic donde quieras escribir"))
-                Button(L("Añadir imagen"), systemImage: "photo.badge.plus") { Task { await model.chooseImageAndAdd() } }
-                    .disabled(!model.canAdd)
-                    .help(L("Añadir una imagen PNG o JPEG a la página"))
-                Menu(L("Anotar y firmar"), systemImage: "highlighter") { AnnotationCommands(model: model) }
-                    .help(L("Resaltar, subrayar, poner notas y firmar"))
-                Button(L("Borrar selección"), systemImage: "eraser") { Task { await model.deleteSelection() } }
-                    .disabled(!model.canDeleteSelection)
-                    .help(L("Borrar lo seleccionado"))
-                Button(L("Reemplazar imagen"), systemImage: "photo.badge.arrow.down") { Task { await model.chooseImageAndReplace() } }
-                    .disabled(!model.canReplaceImage)
-                    .help(L("Cambiar la imagen seleccionada por un PNG o un JPEG"))
-                Button(L("Añadir PDF"), systemImage: "doc.badge.plus") { model.chooseFilesAndAdd(after: model.currentPage) }
-                    .disabled(!model.canAdd || model.isAddingFiles)
-                    .help(L("Añadir las páginas de otro PDF detrás de la actual"))
-                Button(L("Girar página"), systemImage: "rotate.right") { Task { await model.rotatePage(at: model.currentPage, clockwise: true) } }
-                    .disabled(!model.canRotatePage)
-                    .help(L("Girar la página a la derecha"))
-                Button(model.targets(at: model.currentPage).count > 1 ? L("Borrar páginas") : L("Borrar página"), systemImage: "trash") { model.deleteCurrentPage() }
-                    .disabled(!model.canDeletePage)
-                    .help(model.canDeletePage ? L("Borrar las páginas seleccionadas") : L("Tiene que quedar al menos una página"))
+                Toggle(L("Leer"), systemImage: "book", isOn: Binding { model.isReading } set: { on in Task { await model.setReading(on) } })
+                    .help(L("Leer sin editar: los enlaces funcionan y se pueden ver dos páginas"))
+                if model.isReading { Menu(L("Opciones de lectura"), systemImage: "book.pages") { ReadingOptions(model: model) } } else { editingButtons }
                 Button(L("Imprimir"), systemImage: "printer") { Task { await model.printPages() } }
                     .disabled(!model.canPrint)
                     .help(L("Imprimir todo el PDF o las páginas que elijas"))
@@ -214,6 +204,32 @@ struct MainView: View {
             }
             Button(L("Abrir PDF"), systemImage: "folder") { model.chooseFile() }
         }
+    }
+
+    @ViewBuilder private var editingButtons: some View {
+        Button(L("Añadir texto"), systemImage: "character.textbox") { Task { await model.startPlacingText() } }
+            .disabled(!model.canAdd)
+            .help(L("Añadir texto: después, haz clic donde quieras escribir"))
+        Button(L("Añadir imagen"), systemImage: "photo.badge.plus") { Task { await model.chooseImageAndAdd() } }
+            .disabled(!model.canAdd)
+            .help(L("Añadir una imagen PNG o JPEG a la página"))
+        Menu(L("Anotar y firmar"), systemImage: "highlighter") { AnnotationCommands(model: model) }
+            .help(L("Resaltar, subrayar, poner notas y firmar"))
+        Button(L("Borrar selección"), systemImage: "eraser") { Task { await model.deleteSelection() } }
+            .disabled(!model.canDeleteSelection)
+            .help(L("Borrar lo seleccionado"))
+        Button(L("Reemplazar imagen"), systemImage: "photo.badge.arrow.down") { Task { await model.chooseImageAndReplace() } }
+            .disabled(!model.canReplaceImage)
+            .help(L("Cambiar la imagen seleccionada por un PNG o un JPEG"))
+        Button(L("Añadir PDF"), systemImage: "doc.badge.plus") { model.chooseFilesAndAdd(after: model.currentPage) }
+            .disabled(!model.canAdd || model.isAddingFiles)
+            .help(L("Añadir las páginas de otro PDF detrás de la actual"))
+        Button(L("Girar página"), systemImage: "rotate.right") { Task { await model.rotatePage(at: model.currentPage, clockwise: true) } }
+            .disabled(!model.canRotatePage)
+            .help(L("Girar la página a la derecha"))
+        Button(model.targets(at: model.currentPage).count > 1 ? L("Borrar páginas") : L("Borrar página"), systemImage: "trash") { model.deleteCurrentPage() }
+            .disabled(!model.canDeletePage)
+            .help(model.canDeletePage ? L("Borrar las páginas seleccionadas") : L("Tiene que quedar al menos una página"))
     }
 
     private func isPresent<T>(_ value: Binding<T?>) -> Binding<Bool> {
@@ -265,16 +281,22 @@ extension EditorModel {
     func watchPageKeys() {
         guard keyMonitor == nil else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            let step = switch event.specialKey {
-            case .pageUp: -1
-            case .pageDown: 1
-            default: 0
-            }
+            let key = event.specialKey, hasModifiers = !event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
             let handled = MainActor.assumeIsolated {
-                guard step != 0, let self, self.document != nil, let window = event.window,
+                guard let self, self.document != nil, let window = event.window,
                       window.attachedSheet == nil, !(window is NSPanel), !(window.firstResponder is NSText)
                 else { return false }
-                self.goToPage(self.currentPage + step)
+                // Al leer, las flechas pasan hacia el lado que señalan. Con zoom, desplazan.
+                let usesArrows = self.isReading && self.zoom == .fit && !hasModifiers, left = self.isRightToLeft ? 1 : -1
+                let step = switch key {
+                case .pageUp: -1
+                case .pageDown: 1
+                case .leftArrow where usesArrows: left
+                case .rightArrow where usesArrows: -left
+                default: 0
+                }
+                guard step != 0 else { return false }
+                self.turnPage(step)
                 return true
             }
             return handled ? nil : event

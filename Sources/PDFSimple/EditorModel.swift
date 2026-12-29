@@ -36,6 +36,8 @@ enum TextEntry {
     private let pageVersions: [Int: UUID]
     private var elementCache: [Int: PageElements] = [:]
     private var textCache: [Int: PageText] = [:]
+    private var linkCache: [Int: [PageLink]] = [:]
+    private var knownOutline: [OutlineItem]?
 
     var pageSizes: [CGSize] { engine.pageSizes }
 
@@ -67,6 +69,23 @@ enum TextEntry {
         if let known = elementCache[page] { return known }
         let found = try await engine.elements(page: page)
         elementCache[page] = found
+        return found
+    }
+
+    func links(_ page: Int) async -> [PageLink] {
+        if let known = linkCache[page] { return known }
+        guard let found = try? await engine.links(page: page) else { return [] }
+        linkCache[page] = found
+        return found
+    }
+
+    func outline() async -> [OutlineItem] {
+        if let knownOutline { return knownOutline }
+        var found = await engine.outline()
+        // Un índice que no lleva a ninguna parte no sirve de nada.
+        func leads(_ item: OutlineItem) -> Bool { item.target != nil || item.children?.contains(where: leads) == true }
+        if !found.contains(where: leads) { found = [] }
+        knownOutline = found
         return found
     }
 
@@ -121,7 +140,7 @@ enum TextEntry {
     }
     let search = SearchModel()
     var document: OpenDocument? { revision?.document }
-    private(set) var selection: Selection?
+    private(set) var selection: Selection? { didSet { if selection != nil { isReading = false } } }
     private(set) var isEditing = false
     /// Aviso al abrir un PDF restringido o firmado.
     struct OpenNotice: Equatable { let title: String, message: String }
@@ -139,7 +158,8 @@ enum TextEntry {
     var isPlacingText: Bool { tool == .text }
     /// Qué hace el ratón sobre la página, además de seleccionar.
     enum Tool { case none, text, mark, note, redact }
-    private(set) var tool = Tool.none
+    /// Elegir una herramienta es ponerse a editar.
+    private(set) var tool = Tool.none { didSet { if tool != .none { isReading = false } } }
     /// Marca y color que se usan al resaltar.
     var mark = Mark.highlight
     var markColor = MarkColor.yellow
@@ -205,6 +225,18 @@ enum TextEntry {
     /// PDF que se añadirán en cuanto se abra el primero.
     @ObservationIgnored private var filesToAdd: [URL] = []
     var zoom = Zoom.fit
+    /// Modo lectura: los enlaces funcionan y se pueden ver dos páginas, pero no se edita.
+    private(set) var isReading = false
+    var showsTwoPages: Bool { didSet { settings.set(showsTwoPages, forKey: "ReadsTwoPages") } }
+    /// Con dos páginas, la primera va sola, como en un libro.
+    var showsCoverAlone: Bool { didSet { settings.set(!showsCoverAlone, forKey: "PairsCover") } }
+    /// Empieza como lo indique el PDF.
+    var isRightToLeft = false
+    @ObservationIgnored private let settings: UserDefaults
+    /// Dirección de un enlace, mientras se pregunta si abrirla.
+    var linkToOpen: URL?
+    /// Páginas desde las que se ha seguido un enlace, por su posición original.
+    private var origins: [Int] = []
     /// Escala que se ve ahora mismo; la informa la vista de página.
     var visibleScale: CGFloat = 1
     var errorMessage: String?
@@ -229,10 +261,13 @@ enum TextEntry {
     var canAdd: Bool { document != nil && !isEditing && !isEditingText }
     var canUndo: Bool { !undoStack.isEmpty && !isEditing }
     var canRedo: Bool { !redoStack.isEmpty && !isEditing }
-    var canGoBack: Bool { currentPage > 0 }
-    var canGoForward: Bool { currentPage + 1 < pageCount }
+    var canGoBack: Bool { spread.lowerBound > 0 }
+    var canGoForward: Bool { spread.upperBound < pageCount }
 
-    init(fonts: FontLibrary = .bundled, signatures: SignatureStore = .standard) {
+    init(fonts: FontLibrary = .bundled, signatures: SignatureStore = .standard, settings: UserDefaults = .standard) {
+        self.settings = settings
+        showsTwoPages = settings.bool(forKey: "ReadsTwoPages")
+        showsCoverAlone = !settings.bool(forKey: "PairsCover")
         self.fonts = fonts
         self.signatures = signatures
         hasSignature = signatures.exists
@@ -346,6 +381,9 @@ enum TextEntry {
         newTextStyle = NewText.Style()
         hint = nil
         zoom = .fit
+        isRightToLeft = document.engine.isRightToLeft
+        origins = []
+        linkToOpen = nil
     }
 
     private static func notice(for engine: PDFEngine) -> OpenNotice? {
@@ -386,6 +424,9 @@ enum TextEntry {
         undoStack = []
         redoStack = []
         savedID = 0
+        isReading = false
+        origins = []
+        linkToOpen = nil
         currentPage = 0
         tool = .none
         isLoading = false
@@ -1357,6 +1398,65 @@ enum TextEntry {
         if target != currentPage { selection = nil }
         currentPage = target
         selectedPages = [pages[target]]
+    }
+
+    // MARK: Leer
+
+    /// Posiciones de las páginas que se ven a la vez.
+    var spread: Range<Int> { Self.spread(at: currentPage, of: pageCount, isDouble: isReading && showsTwoPages, coverAlone: showsCoverAlone) }
+
+    nonisolated static func spread(at position: Int, of count: Int, isDouble: Bool, coverAlone: Bool) -> Range<Int> {
+        guard position >= 0, position < count else { return 0..<0 }
+        guard isDouble else { return position..<position + 1 }
+        if coverAlone, position == 0 { return 0..<1 }
+        let first = coverAlone ? (position - 1) / 2 * 2 + 1 : position / 2 * 2
+        return first..<min(first + 2, count)
+    }
+
+    /// Pasa a las páginas siguientes (1) o a las anteriores (-1).
+    func turnPage(_ step: Int) {
+        guard step > 0 ? canGoForward : canGoBack else { return }
+        goToPage(step > 0 ? spread.upperBound : spread.lowerBound - 1)
+        goToPage(spread.lowerBound)
+    }
+
+    var pageStatus: String {
+        let shown = spread
+        return shown.count > 1 ? L("\(shown.lowerBound + 1)–\(shown.upperBound) de \(pageCount)") : L("\(currentPage + 1) de \(pageCount)")
+    }
+    /// Lo mismo, para VoiceOver.
+    var spokenPageStatus: String {
+        let shown = spread
+        return shown.count > 1 ? L("Páginas \(shown.lowerBound + 1) y \(shown.upperBound) de \(pageCount)") : L("Página \(currentPage + 1) de \(pageCount)")
+    }
+
+    func setReading(_ reading: Bool) async {
+        guard reading else { isReading = false; return }
+        await finishTextEditing()
+        guard document != nil else { return }
+        tool = .none
+        selection = nil
+        isReading = true
+    }
+
+    /// Sigue un enlace o una entrada del índice.
+    func follow(_ target: LinkTarget) {
+        switch target {
+        case .web(let url): linkToOpen = url
+        case .page(let page):
+            guard let position = pages.firstIndex(of: page) else { showHint(L("Esa página ya no está en el documento.")); return }
+            guard !spread.contains(position) else { goToPage(position); return }
+            if pages.indices.contains(currentPage) { origins.append(pages[currentPage]) }
+            goToPage(position)
+        }
+    }
+
+    /// Posición a la que se vuelve; nil si no se ha seguido ningún enlace o ya está a la vista.
+    var returnPosition: Int? { origins.last.flatMap(pages.firstIndex).flatMap { spread.contains($0) ? nil : $0 } }
+    func goBackFromLink() {
+        guard let position = returnPosition else { return }
+        origins.removeLast()
+        goToPage(position)
     }
 
     func zoomIn() { setScale(currentScale * 1.25) }

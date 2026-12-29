@@ -37,6 +37,8 @@ public struct RenderedPage: @unchecked Sendable {
     public nonisolated let allowsPrinting: Bool
     /// Contiene alguna firma digital: cualquier cambio la invalida.
     public nonisolated let isSigned: Bool
+    /// Se lee de derecha a izquierda: la encuadernación está a la derecha.
+    public nonisolated let isRightToLeft: Bool
     public nonisolated var byteCount: Int { handle.storage.size }
     /// Se ha abierto con contraseña.
     public nonisolated var isProtected: Bool { password != nil }
@@ -75,6 +77,7 @@ public struct RenderedPage: @unchecked Sendable {
         restrictsEditing = FPDF_GetDocPermissions(document) & 8 == 0
         // Bit 3: imprimir.
         allowsPrinting = FPDF_GetDocPermissions(document) & 4 != 0
+        isRightToLeft = Self.readsRightToLeft(document)
         // También hay campos de firma vacíos, que no cuentan.
         isSigned = (0..<max(0, FPDF_GetSignatureCount(document))).contains {
             FPDFSignatureObj_GetContents(FPDF_GetSignatureObject(document, $0), nil, 0) > 0

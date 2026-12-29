@@ -10,6 +10,7 @@
 |---|---|
 | Abrir | Cmd+O o arrastrar |
 | Crear un PDF con fotos | Cmd+N, el botón de la pantalla vacía o arrastrar las fotos a ella |
+| Leer | ⌃⌘L o el botón del libro; ← y → pasan la hoja y ⌃⌘D enseña dos páginas |
 | Borrar página | Seleccionar la miniatura y pulsar Supr o "Borrar página" |
 | Reordenar páginas | Arrastrar la miniatura, o ⌥⌘↑ y ⌥⌘↓ |
 | Girar página | ⌘L y ⌘R, el botón de la barra o el menú de la miniatura |
@@ -422,6 +423,26 @@ Decisiones:
 Límites:
 - De un TIFF con varias páginas solo entra la primera.
 - Las fotos no se pueden añadir como páginas a un PDF ya abierto, ni se corrige la perspectiva de un documento fotografiado.
+
+### Fase 22. Leer
+- [x] Modo lectura (⌃⌘L, el botón del libro): los enlaces funcionan y no se puede cambiar nada por error.
+- [x] Dos páginas a la vez (⌃⌘D), con la portada sola o emparejada. Se recuerda para la próxima vez.
+- [x] Encuadernación a la derecha: se activa sola si el PDF lo indica, y se puede cambiar. Las flechas y el dedo pasan la hoja hacia el lado correcto.
+- [x] Índice del PDF junto a las miniaturas, también al editar.
+- [x] Enlaces a otras páginas, a direcciones web, de correo y de teléfono, y direcciones escritas en el texto. «Volver a la página…» regresa al punto de partida.
+- [ ] Probarlo con un libro japonés de verdad.
+
+Decisiones:
+- Leer y editar son modos distintos: un clic no puede significar a la vez «seguir el enlace» y «seleccionar la línea». Elegir una herramienta o seleccionar algo vuelve a la edición.
+- El lector (`Reader.swift`) es común y no conoce la edición; cada plataforma solo pone el desplazamiento y el zoom (`ReaderCanvas`).
+- Antes de abrir una dirección se enseña entera y se pregunta. La app no se conecta: la abre el navegador. Los enlaces que ejecutan programas, abren archivos o contienen JavaScript no se ofrecen.
+- Índice y enlaces guardan la página por su posición en el archivo: siguen siendo válidos al reordenar, y los de páginas borradas se desactivan.
+
+Límites:
+- Los enlaces llevan a la página, no al punto exacto dentro de ella.
+- El modo lectura no rellena formularios, no abre notas ni selecciona texto.
+- En los PDF marcados «de derecha a izquierda», PDFium lee las palabras de una línea en orden inverso. Buscar una frase con espacios en ellos puede fallar.
+- En iPhone y iPad, con mucho zoom, la página se ve con menos detalle que al editar.
 
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.

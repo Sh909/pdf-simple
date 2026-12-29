@@ -70,6 +70,38 @@ import UniformTypeIdentifiers
         model.close()
     }
 
+    /// Pasa a leer, a dos páginas y a otro documento con la ventana abierta.
+    @Test func readsInTheWindow() async throws {
+        let settings = try #require(UserDefaults(suiteName: "local.pdfsimple.tests." + UUID().uuidString)), model = EditorModel(settings: settings)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: MainView(model: model))
+        window.orderBack(nil)
+        defer { window.close() }
+        await model.open(try tempFile(bookPDF(), "libro.pdf"))
+        await model.setReading(true)
+        try await settle(window)
+        func reader() -> ReaderScrollView? {
+            func find(_ view: NSView) -> ReaderScrollView? { view as? ReaderScrollView ?? view.subviews.lazy.compactMap(find).first }
+            return window.contentView.flatMap(find)
+        }
+        let single = try #require(reader()).documentView?.frame.size
+        #expect(single == CGSize(width: 200, height: 300))
+        model.showsTwoPages = true
+        model.turnPage(1)
+        try await settle(window)
+        #expect(reader()?.documentView?.frame.size == CGSize(width: 400, height: 300))
+        // Caben enteras en la ventana.
+        let scroll = try #require(reader())
+        #expect(scroll.documentVisibleRect.contains(CGRect(x: 0, y: 0, width: 400, height: 300)))
+        await model.open(try tempFile(makePDF(pages: 1), "corto.pdf"))
+        try await settle(window)
+        await model.setReading(false)
+        try await settle(window)
+        #expect(reader() == nil)
+        model.close()
+    }
+
     private func settle(_ window: NSWindow) async throws {
         for _ in 0..<3 {
             window.contentView?.layoutSubtreeIfNeeded()

@@ -89,7 +89,9 @@ struct PagesSheet: View {
         NavigationStack {
             Group {
                 if let document = model.document {
-                    PageGrid(model: model, document: document, pages: model.pages, isSelecting: isSelecting) { dismiss() }
+                    PagesOrOutline(model: model, document: document, onOpen: { dismiss() }) {
+                        PageGrid(model: model, document: document, pages: model.pages, isSelecting: isSelecting) { dismiss() }
+                    }
                 }
             }
             .navigationTitle(isSelecting ? L("\(model.selectedPages.count) de \(model.pageCount)") : L("Páginas"))

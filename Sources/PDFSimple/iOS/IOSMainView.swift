@@ -54,10 +54,18 @@ struct MainView: View {
                     sidebar(document).frame(width: 170)
                     Divider()
                 }
-                PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
-                           label: L("Página \(model.currentPage + 1) de \(model.pageCount)"), zoom: model.zoom, selection: model.selection,
-                           tool: model.tool, mark: model.mark, markColor: model.markColor, redactionMode: model.redactionMode, newTextStyle: model.newTextStyle,
-                           matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
+                Group {
+                    if model.isReading {
+                        ReaderCanvas(model: model, document: document, pages: Array(model.pages[model.spread]), position: model.spread.lowerBound,
+                                     isRightToLeft: model.isRightToLeft, zoom: model.zoom,
+                                     matches: Dictionary(uniqueKeysWithValues: model.pages[model.spread].map { ($0, model.search.matches(on: $0)) }), currentMatch: model.search.currentResult)
+                    } else {
+                        PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
+                                   label: L("Página \(model.currentPage + 1) de \(model.pageCount)"), zoom: model.zoom, selection: model.selection,
+                                   tool: model.tool, mark: model.mark, markColor: model.markColor, redactionMode: model.redactionMode, newTextStyle: model.newTextStyle,
+                                   matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
+                    }
+                }
                     // El lienzo se aparta él mismo del teclado.
                     .ignoresSafeArea(.keyboard)
                     .overlay(alignment: .bottom) {
@@ -93,7 +101,7 @@ struct MainView: View {
                 Button(isSelecting ? L("Hecho") : L("Elegir")) { isSelecting.toggle() }.font(.subheadline).accessibilityLabel(isSelecting ? L("Hecho") : L("Elegir varias páginas"))
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
-            PageGrid(model: model, document: document, pages: model.pages, isSelecting: isSelecting, isSidebar: true)
+            PagesOrOutline(model: model, document: document) { PageGrid(model: model, document: document, pages: model.pages, isSelecting: isSelecting, isSidebar: true) }
         }
         .background(.background)
     }
@@ -136,6 +144,7 @@ struct MainView: View {
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18)).padding(.bottom, 10)
             }
+            ReturnButton(model: model)
             if model.selection == nil, noticeText == nil {
                 pageIndicator
             }
@@ -143,13 +152,28 @@ struct MainView: View {
     }
 
     private var pageIndicator: some View {
-        HStack(spacing: 4) {
-            Button(L("Página anterior"), systemImage: "chevron.left") { model.goToPage(model.currentPage - 1) }.disabled(!model.canGoBack).padding(8)
-            Text(L("\(model.currentPage + 1) de \(model.pageCount)")).monospacedDigit().accessibilityLabel(L("Página \(model.currentPage + 1) de \(model.pageCount)"))
-            Button(L("Página siguiente"), systemImage: "chevron.right") { model.goToPage(model.currentPage + 1) }.disabled(!model.canGoForward).padding(8)
+        // Al leer de derecha a izquierda, la página siguiente está a la izquierda.
+        let isReversed = model.isReading && model.isRightToLeft
+        return HStack(spacing: 4) {
+            turnButton(isReversed ? 1 : -1, "chevron.left")
+            Text(model.pageStatus).monospacedDigit().accessibilityLabel(model.spokenPageStatus)
+            turnButton(isReversed ? -1 : 1, "chevron.right")
         }
         .font(.callout).labelStyle(.iconOnly).padding(.horizontal, 6)
         .background(.regularMaterial, in: Capsule()).padding(.bottom, 10)
+    }
+
+    @ViewBuilder private var editingButtons: some View {
+        Button(L("Deshacer"), systemImage: "arrow.uturn.backward") { model.undo() }.disabled(!model.canUndo)
+        Button(L("Rehacer"), systemImage: "arrow.uturn.forward") { model.redo() }.disabled(!model.canRedo)
+        Spacer()
+        Button(L("Añadir texto"), systemImage: "character.textbox") { Task { await model.startPlacingText() } }.disabled(!model.canAdd)
+        Menu(L("Añadir imagen"), systemImage: "photo.badge.plus") { ImageSources { source in await model.chooseImageAndAdd(from: source) } }.disabled(!model.canAdd)
+        Menu(L("Anotar y firmar"), systemImage: "highlighter") { AnnotationCommands(model: model) }
+    }
+
+    private func turnButton(_ step: Int, _ image: String) -> some View {
+        Button(step > 0 ? L("Página siguiente") : L("Página anterior"), systemImage: image) { model.turnPage(step) }.disabled(step > 0 ? !model.canGoForward : !model.canGoBack).padding(8)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -159,6 +183,9 @@ struct MainView: View {
                     if isWide { showsSidebar.toggle() } else { Task { await model.finishTextEditing(); showsPages = true } }
                 }
             }
+            if !model.isReading {
+                ToolbarItem(placement: .topBarLeading) { Button(L("Leer"), systemImage: "book") { Task { await model.setReading(true) } } }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button(L("Buscar"), systemImage: "magnifyingglass") { Task { await model.startSearch() } }
                 Button(L("Guardar copia"), systemImage: "square.and.arrow.down") { Task { await model.chooseFolderAndSave() } }
@@ -166,12 +193,11 @@ struct MainView: View {
                 Menu(L("Más"), systemImage: "ellipsis.circle") { moreMenu }
             }
             ToolbarItemGroup(placement: .bottomBar) {
-                Button(L("Deshacer"), systemImage: "arrow.uturn.backward") { model.undo() }.disabled(!model.canUndo)
-                Button(L("Rehacer"), systemImage: "arrow.uturn.forward") { model.redo() }.disabled(!model.canRedo)
-                Spacer()
-                Button(L("Añadir texto"), systemImage: "character.textbox") { Task { await model.startPlacingText() } }.disabled(!model.canAdd)
-                Menu(L("Añadir imagen"), systemImage: "photo.badge.plus") { ImageSources { source in await model.chooseImageAndAdd(from: source) } }.disabled(!model.canAdd)
-                Menu(L("Anotar y firmar"), systemImage: "highlighter") { AnnotationCommands(model: model) }
+                if model.isReading {
+                    Button(L("Editar"), systemImage: "pencil") { Task { await model.setReading(false) } }
+                    Spacer()
+                    Menu(L("Opciones de lectura"), systemImage: "book.pages") { ReadingOptions(model: model) }
+                } else { editingButtons }
             }
         } else {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -260,6 +286,7 @@ struct ModelAlerts: ViewModifier {
             .alert(model.openNotice?.title ?? "", isPresented: isPresent($model.openNotice), presenting: model.openNotice) { _ in
                 Button(L("Entendido")) {}
             } message: { Text($0.message) }
+            .asksBeforeOpeningLinks(model, isActive: isActive)
             .alert(model.savedTitle, isPresented: isPresent($model.savedCopy), presenting: model.savedCopy) { _ in
                 Button(L("Aceptar")) {}
             } message: { url in

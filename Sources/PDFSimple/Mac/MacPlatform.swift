@@ -18,6 +18,10 @@ import UniformTypeIdentifiers
     static func selectAll() { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
     static var isShiftPressed: Bool { NSApp.currentEvent?.modifierFlags.contains(.shift) == true }
 
+    static func open(_ url: URL) { NSWorkspace.shared.open(url) }
+    /// Mano sobre un enlace.
+    static func showsHand(_ isOver: Bool) { (isOver ? NSCursor.pointingHand : .arrow).set() }
+
     /// Foto o escaneado de la firma; nil si no se elige ninguna.
     static func chooseSignaturePhoto() async -> Data? {
         let panel = NSOpenPanel()

@@ -53,6 +53,10 @@ struct PDFSimpleApp: App {
             CommandMenu(L("Anotar")) { AnnotationCommands(model: model, hasShortcuts: true) }
             CommandMenu(L("Página")) { PageCommands(model: model, position: model.currentPage, hasShortcuts: true, isCurrentPage: true) }
             CommandGroup(before: .toolbar) {
+                Toggle(L("Leer"), isOn: Binding { model.isReading } set: { on in Task { await model.setReading(on) } }).keyboardShortcut("l", modifiers: [.command, .control])
+                    .disabled(model.document == nil)
+                ReadingOptions(model: model, hasShortcuts: true)
+                Divider()
                 Group {
                     Button(L("Acercar")) { model.zoomIn() }.keyboardShortcut("+")
                     Button(L("Alejar")) { model.zoomOut() }.keyboardShortcut("-")
@@ -61,9 +65,9 @@ struct PDFSimpleApp: App {
                 }
                 .disabled(model.document == nil)
                 Divider()
-                Button(L("Página anterior")) { model.goToPage(model.currentPage - 1) }
+                Button(L("Página anterior")) { model.turnPage(-1) }
                     .disabled(!model.canGoBack)
-                Button(L("Página siguiente")) { model.goToPage(model.currentPage + 1) }
+                Button(L("Página siguiente")) { model.turnPage(1) }
                     .disabled(!model.canGoForward)
                 Divider()
             }

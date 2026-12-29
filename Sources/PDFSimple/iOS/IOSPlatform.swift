@@ -18,6 +18,9 @@ import UniformTypeIdentifiers
     static func selectAll() { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
     static let isShiftPressed = false
 
+    static func open(_ url: URL) { UIApplication.shared.open(url) }
+    static func showsHand(_ isOver: Bool) {}
+
     /// Foto o escaneado de la firma; nil si no se elige ninguna.
     static func chooseSignaturePhoto() async -> Data? { await Chooser.photo() }
 }
