@@ -420,3 +420,5 @@
 "Duplicar selección" = "Duplicate Selection";
 "No se ha podido duplicar" = "The Item Couldn’t Be Duplicated";
 "Usar la letra del texto cercano" = "Match Nearby Text";
+"Texto vertical" = "Vertical Text";
+"El texto es más largo que la página: una parte no se ve." = "The text is longer than the page: part of it isn’t visible.";

@@ -46,4 +46,10 @@ OH makeFont(QPDF &pdf, cq_new_font const &f) {
         "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n"));
     return pdf.makeIndirectObject(font);
 }
+
+/// La misma fuente, para escribir de arriba abajo.
+OH writingDown(QPDF &pdf, OH font) {
+    auto v = font.shallowCopy(); v.replaceKey("/Encoding", OH::newName("/Identity-V"));
+    return pdf.makeIndirectObject(v);
+}
 } // namespace

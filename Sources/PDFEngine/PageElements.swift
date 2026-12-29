@@ -26,6 +26,8 @@ public struct PageElement: Sendable, Equatable, Identifiable {
     public internal(set) var isBold = false, isItalic = false
     /// Color del texto: rojo, verde y azul, de 0 a 255.
     public internal(set) var color: [Int] = [0, 0, 0]
+    /// Texto que se lee de arriba abajo, como en los libros japoneses.
+    public internal(set) var isVertical = false
 
     /// Zonas que ocupa, si no llena todo su recuadro: un subrayado de varias líneas.
     public internal(set) var areas: [CGRect] = []
@@ -96,8 +98,8 @@ struct TextFragment {
     var order = 0
     let text: String
     let size: CGFloat
-    let angle: CGFloat
-    let start: CGFloat, end: CGFloat, baseline: CGFloat
+    var angle: CGFloat
+    var start: CGFloat, end: CGFloat, baseline: CGFloat
     let bounds: CGRect
     /// Punto donde empieza a escribirse, sobre la línea, y unidades de página por unidad de texto.
     var origin: CGFloat = 0
@@ -108,6 +110,14 @@ struct TextFragment {
     /// De unidades de texto a la página, sin el tamaño de letra.
     var matrix = CGAffineTransform.identity
     var color: [Int] = [0, 0, 0]
+    /// Es parte de una columna: letras derechas que se leen de arriba abajo. `baseline` es entonces su centro.
+    var isVertical = false
+    /// Dónde empieza su última letra y, si hay varias, cuánto va de una a otra.
+    var lastStart: CGFloat = 0, pitch: CGFloat?
+    /// Para una sola letra japonesa, china o coreana: si cuelga del punto donde está o se apoya en él.
+    var hangs: Bool?
+    /// Hasta dónde llega el dibujo, en perpendicular a la línea y hacia abajo.
+    var ink: ClosedRange<CGFloat> = 0...0
 
     func isHidden(over image: CGRect) -> Bool { isInvisible && image.insetBy(dx: -2, dy: -2).contains(CGPoint(x: bounds.midX, y: bounds.midY)) }
 }
@@ -167,8 +177,11 @@ enum LineGrouping {
     /// Une los textos y pone un espacio donde solo hay un hueco.
     static func compose(_ line: [TextFragment]) -> ComposedLine {
         var text = "", ranges: [Range<Int>] = [], end: CGFloat = 0
+        let latin: CGFloat = line.contains(where: \.isVertical) ? 0.25 : 0.15
         for fragment in line {
-            if !text.isEmpty, fragment.start - end > 0.15 * fragment.size, text.last?.isWhitespace == false,
+            // El japonés no separa palabras, y sus comas y puntos dejan mucho hueco.
+            let gap: CGFloat = Script.isIdeographic(text.last) || Script.isIdeographic(fragment.text.first) || fragment.isVertical ? 0.6 : latin
+            if !text.isEmpty, fragment.start - end > gap * fragment.size, text.last?.isWhitespace == false,
                fragment.text.first?.isWhitespace == false { text += " " }
             let start = text.count
             text += fragment.text
@@ -216,7 +229,7 @@ extension PDFEngine {
                         bounds: line.dropFirst().reduce(line[0].bounds) { $0.union($1.bounds) },
                         objects: line.map(\.index).sorted(), isEditable: editable,
                         fontSize: main.size, fontName: main.font.name,
-                        isBold: main.font.bold, isItalic: main.font.italic, color: main.color)
+                        isBold: main.font.bold, isItalic: main.font.italic, color: main.color, isVertical: line.contains(where: \.isVertical))
         }
         let items = lines
             + images.enumerated().map { PageElement(kind: .image, bounds: $1, objects: [$0], isEditable: editable) }
@@ -246,7 +259,7 @@ extension PDFEngine {
         defer { FPDF_ClosePage(page) }
         let textPage = FPDFText_LoadPage(page)
         defer { FPDFText_ClosePage(textPage) }
-        let strings = Self.strings(in: textPage)
+        let letters = PageLetters(page, textPage)
 
         func toView(_ box: CGRect) -> CGRect { self.toView(box, page: page, index: index) }
         func box(_ object: FPDF_PAGEOBJECT) -> CGRect {
@@ -271,11 +284,21 @@ extension PDFEngine {
                     .map { $0.0 * cosine + $0.1 * sine }
                 let (x, y) = (CGFloat(matrix.e), CGFloat(matrix.f))
                 texts.append(TextFragment(
-                    index: texts.count, order: Int(i), text: strings[object] ?? "", size: max(abs(height), 0.1), angle: angle,
+                    index: texts.count, order: Int(i), text: letters.objects[object]?.text ?? "", size: max(abs(height), 0.1), angle: angle,
                     start: along.min() ?? 0, end: along.max() ?? 0, baseline: y * cosine - x * sine, bounds: toView(bounds),
                     origin: x * cosine + y * sine, scale: hypot(a, b), font: Self.traits(of: object),
                     isInvisible: FPDFTextObj_GetTextRenderMode(object) == FPDF_TEXTRENDERMODE_INVISIBLE,
                     matrix: CGAffineTransform(a: a, b: b, c: CGFloat(matrix.c), d: CGFloat(matrix.d), tx: x, ty: y), color: Self.color(of: object)))
+                let deep = [(bounds.minX, bounds.minY), (bounds.maxX, bounds.minY), (bounds.minX, bounds.maxY), (bounds.maxX, bounds.maxY)].map { $0.0 * sine - $0.1 * cosine }
+                texts[texts.count - 1].ink = (deep.min() ?? 0)...(deep.max() ?? 0)
+                if let own = letters.objects[object], own.visible.count == 1, Script.isEastAsian(own.visible[0].scalar) { texts[texts.count - 1].hangs = own.hangs }
+                if let own = letters.objects[object], own.isVertical, let first = own.visible.first, let last = own.visible.last,
+                   let cell = letters.cells[first.index], let end = letters.cells[last.index] {
+                    let size = texts[texts.count - 1].size, middle = CGPoint(x: cell.box.midX, y: cell.box.midY), final = CGPoint(x: end.box.midX, y: end.box.midY)
+                    texts[texts.count - 1].standUp(top: CGPoint(x: middle.x - cell.down.dx * size / 2, y: middle.y - cell.down.dy * size / 2),
+                                                   height: hypot(final.x - middle.x, final.y - middle.y) + size)
+                    texts[texts.count - 1].pitch = own.pitch
+                }
             case FPDF_PAGEOBJ_IMAGE:
                 images.append(toView(Self.clipped(box(object), object)))
                 imageOrders.append(Int(i))
@@ -283,20 +306,8 @@ extension PDFEngine {
             default: break
             }
         }
+        TextFragment.completeColumns(&texts)
         return (texts, images, groups, imageOrders)
-    }
-
-    /// Texto de cada objeto, sin los espacios que PDFium añade por su cuenta.
-    private static func strings(in page: FPDF_TEXTPAGE?) -> [FPDF_PAGEOBJECT: String] {
-        var result: [FPDF_PAGEOBJECT: String] = [:]
-        for i in 0..<max(0, FPDFText_CountChars(page)) where FPDFText_IsGenerated(page, i) != 1 {
-            guard let object = FPDFText_GetTextObject(page, i) else { continue }
-            let value = FPDFText_GetUnicode(page, i)
-            // PDFium marca con 2 el guion que parte una palabra al final de la línea.
-            guard let scalar = Unicode.Scalar(value == 2 ? 45 : value), value != 0 else { continue }
-            result[object, default: ""].unicodeScalars.append(scalar)
-        }
-        return result
     }
 
     private static func color(of object: FPDF_PAGEOBJECT) -> [Int] {

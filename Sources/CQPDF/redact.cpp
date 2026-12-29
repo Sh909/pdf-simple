@@ -182,15 +182,13 @@ struct Redactor {
     void text(size_t index, Graphics &g, M &tm, std::vector<size_t> const &marks, std::string prefix) {
         auto &o = c.ops[index]; auto m = metrics(g.font); auto [low, high] = heights(g.font);
         auto all = c.resources().getKey("/Font"); auto f = all.isDictionary() ? all.getKey(g.font) : OH::newNull();
-        bool type0 = f.isDictionary() && f.getKey("/Subtype").isNameAndEquals("/Type0"), vertical = false;
-        if (type0 && f.getKey("/Encoding").isName()) { auto e = f.getKey("/Encoding").getName(); vertical = e == "/V" || (e.size() > 2 && e.substr(e.size() - 2) == "-V"); }
-        else if (type0 && f.getKey("/Encoding").isStream()) vertical = integer(f.getKey("/Encoding").getDict(), "/WMode") == 1;
+        bool type0 = f.isDictionary() && f.getKey("/Subtype").isNameAndEquals("/Type0"), vertical = writesDown(f);
         auto box = [&](double x0, double y0, double x1, double y1) {
             return mapped(mul(tm, g.ctm), Polygon{{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}});
         };
         auto advance = [&](double x) { vertical ? tm = mul({1, 0, 0, 1, 0, x}, tm) : tm = mul({1, 0, 0, 1, x * g.th, 0}, tm); };
         bool measured = m && g.size != 0;
-        if (measured) for (auto &x : Content::pieces(o)) if (x.isString()) for (unsigned char ch : x.getStringValue()) measured &= m->cid || m->width(ch) >= 0 || m->dw >= 0;
+        if (measured) for (auto &x : Content::pieces(o)) if (x.isString()) for (unsigned char ch : x.getStringValue()) measured &= m->cid || m->isComplete || m->width(ch) >= 0 || m->dw >= 0;
         if (!measured) {
             // Sin anchuras no se sabe qué letra está en la zona: va entero.
             double length = 0; auto start = tm;
@@ -212,7 +210,9 @@ struct Redactor {
             for (size_t i = 0; i < s.size(); i += step) {
                 auto code = s.substr(i, step); size_t n = uint8_t(code[0]); if (m->cid) n = n << 8 | (code.size() > 1 ? uint8_t(code[1]) : 0);
                 double w = m->width(n), more = g.tc + (!m->cid && n == 32 ? g.tw : 0), wide = w / 1000 * g.size * g.th, side = 0.18 * wide;
-                auto p = box(side, low * g.size + g.rise, wide - side, high * g.size + g.rise);
+                // En vertical, la letra cuelga del punto donde está, centrada.
+                double tall = w / 1000 * g.size;
+                auto p = vertical ? box(-0.5 * g.size, 0.82 * tall, 0.5 * g.size, 0.18 * tall) : box(side, low * g.size + g.rise, wide - side, high * g.size + g.rise);
                 // Un acento suelto no ocupa sitio: va con la letra anterior.
                 bool isMark = std::fabs(w) < 1, hit;
                 if (isMark) { double e = 0.1 * g.size; hit = wasCut || touchesLetter(box(-e, low * g.size + g.rise, e, high * g.size + g.rise)); }

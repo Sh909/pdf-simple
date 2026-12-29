@@ -125,9 +125,10 @@ final class LineEditor: UITextField, UITextFieldDelegate, PageEditor {
         switch purpose {
         case .new:
             frame = CGRect(x: box.minX - 3, y: box.minY, width: min(max(text.width + 24, 80), most), height: max(font.lineHeight, 20))
-        case .line:
-            let height = max(font.lineHeight, box.height + 4)
-            frame = CGRect(x: box.minX - 3, y: box.midY - height / 2, width: min(max(text.width + 24, box.width + 6, 80), most), height: height)
+        case .line(let selection):
+            // Una columna se escribe en horizontal, a la altura de su primera letra.
+            let isVertical = selection.element.isVertical, height = isVertical ? font.lineHeight + 4 : max(font.lineHeight, box.height + 4)
+            frame = CGRect(x: box.minX - 3, y: isVertical ? box.minY - 2 : box.midY - height / 2, width: min(max(text.width + 24, box.width + 6, 80), most), height: height)
         }
     }
 

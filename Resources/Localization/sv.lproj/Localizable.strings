@@ -420,3 +420,5 @@
 "Duplicar selección" = "Duplicera markering";
 "No se ha podido duplicar" = "Det gick inte att duplicera objektet";
 "Usar la letra del texto cercano" = "Använd typsnittet från texten intill";
+"Texto vertical" = "Vertikal text";
+"El texto es más largo que la página: una parte no se ve." = "Texten är längre än sidan: en del av den syns inte.";

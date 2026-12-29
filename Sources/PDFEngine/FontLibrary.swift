@@ -11,8 +11,10 @@ struct FontTraits: Equatable, Sendable {
         self.name = name.replacingOccurrences(of: "^[A-Z]{6}\\+", with: "", options: .regularExpression)
         let lower = self.name.lowercased()
         bold = weight >= 600 || ["bold", "black", "heavy", "semibold"].contains { lower.contains($0) }
+            // Las japonesas numeran el grosor: W3 es normal y W6, negrita.
+            || lower.range(of: "-w[6-9]$", options: .regularExpression) != nil
         italic = flags & 64 != 0 || lower.contains("italic") || lower.contains("oblique")
-        serif = flags & 2 != 0 || ["times", "serif", "garamond", "georgia", "roman no9"].contains { lower.contains($0) } && !lower.contains("sans")
+        serif = flags & 2 != 0 || ["times", "serif", "garamond", "georgia", "roman no9", "mincho", "hiramin", "ryumin", "myungjo", "songti"].contains { lower.contains($0) } && !lower.contains("sans")
         // Algunos PDF marcan como de ancho fijo fuentes que no lo son.
         mono = flags & 1 != 0 && !["helvetica", "arial", "times"].contains { lower.contains($0) } || lower.contains("courier") || lower.contains("mono")
     }
@@ -36,11 +38,26 @@ public struct FontLibrary: Sendable {
     public static var bundled: FontLibrary { FontLibrary(folder: Bundle.main.resourceURL?.appendingPathComponent("Fonts")) }
 
     /// Primero la misma fuente, si está instalada y permite incrustarse; si no, la Liberation más parecida.
-    func subset(for traits: FontTraits, text: [UInt32]) -> FontSubset? {
-        for url in [installed(traits), liberation(traits)].compactMap({ $0 }) {
-            if let data = try? Data(contentsOf: url), let subset = TrueTypeSubsetter.subset(data, unicodes: text) { return subset }
+    /// Para japonés, chino y coreano, una del sistema. `upright`: letras que van derechas en una columna, con su forma vertical.
+    func subset(for traits: FontTraits, text: [UInt32], upright: Set<UInt32> = []) -> FontSubset? {
+        if upright.isEmpty {
+            for url in [installed(traits).flatMap(url), liberation(traits)].compactMap({ $0 }) {
+                if let data = try? Data(contentsOf: url), let subset = TrueTypeSubsetter.subset(data, unicodes: text) { return subset }
+            }
         }
-        return nil
+        guard text.contains(where: Script.isEastAsian) || !upright.isEmpty else { return nil }
+        let same = installed(traits).map { [$0] } ?? []
+        return (same + eastAsian(traits)).lazy.compactMap { OutlineFont.subset($0, unicodes: text, upright: upright) }.first
+    }
+
+    /// Fuentes del sistema que se pueden incrustar, de más a menos parecida. No están las mismas en todos los dispositivos.
+    private func eastAsian(_ t: FontTraits) -> [CTFont] {
+        let mincho = t.bold ? ["HiraMinProN-W6"] : ["HiraMinProN-W3"], gothic = t.bold ? ["HiraginoSans-W6", "HiraKakuProN-W6"] : ["HiraginoSans-W3", "HiraKakuProN-W3"]
+        let korean = t.bold ? ["AppleSDGothicNeo-Bold"] : ["AppleSDGothicNeo-Regular"], chinese = ["STSongti-SC-Regular", "STHeitiSC-Light", "HiraginoSansGB-W3"]
+        return ((t.serif ? mincho + gothic + ["AppleMyungjo"] : gothic + mincho) + korean + chinese).compactMap { name in
+            let font = CTFontCreateWithName(name as CFString, 12, nil)
+            return CTFontCopyPostScriptName(font) as String == name ? font : nil
+        }
     }
 
     private func liberation(_ t: FontTraits) -> URL? {
@@ -49,10 +66,10 @@ public struct FontLibrary: Sendable {
         return folder?.appendingPathComponent("Liberation\(family)-\(style).ttf")
     }
 
-    private func installed(_ t: FontTraits) -> URL? {
+    private func installed(_ t: FontTraits) -> CTFont? {
         guard !t.name.isEmpty else { return nil }
         let exact = CTFontCreateWithName(t.name as CFString, 12, nil)
-        if CTFontCopyPostScriptName(exact) as String == t.name { return url(exact) }
+        if CTFontCopyPostScriptName(exact) as String == t.name { return exact }
         // Word escribe «Times New Roman,Bold»: familia y estilo por separado.
         let family = t.name.split(separator: ",")[0].trimmingCharacters(in: .whitespaces)
         var symbolic: CTFontSymbolicTraits = []
@@ -64,7 +81,7 @@ public struct FontLibrary: Sendable {
         let font = CTFontCreateWithFontDescriptor(descriptor, 12, nil)
         guard (CTFontCopyFamilyName(font) as String).caseInsensitiveCompare(family) == .orderedSame,
               CTFontGetSymbolicTraits(font).intersection([.traitBold, .traitItalic]) == symbolic else { return nil }
-        return url(font)
+        return font
     }
 
     private func url(_ font: CTFont) -> URL? { CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL }
@@ -125,7 +142,6 @@ enum TrueTypeSubsetter {
         }
         var newGlyf = Data(), newLoca = Data()
         func append32(_ v: Int, to d: inout Data) { d.append(contentsOf: [UInt8(v >> 24 & 255), UInt8(v >> 16 & 255), UInt8(v >> 8 & 255), UInt8(v & 255)]) }
-        func append16(_ v: Int, to d: inout Data) { d.append(contentsOf: [UInt8(v >> 8 & 255), UInt8(v & 255)]) }
         for g in 0..<count {
             append32(newGlyf.count, to: &newLoca)
             guard keep.contains(g), let range = outline(g) else { continue }
@@ -134,7 +150,7 @@ enum TrueTypeSubsetter {
         }
         append32(newGlyf.count, to: &newLoca)
 
-        var parts: [(String, Data)] = []
+        var parts: [(tag: String, data: Data)] = []
         for tag in ["cvt ", "fpgm", "glyf", "head", "hhea", "hmtx", "loca", "maxp", "prep"] {
             switch tag {
             case "glyf": parts.append((tag, newGlyf))
@@ -146,6 +162,18 @@ enum TrueTypeSubsetter {
                 parts.append((tag, part))
             }
         }
+        let box = CTFontGetBoundingBox(ct)
+        return FontSubset(
+            displayName: CTFontCopyFullName(ct) as String, postScriptName: CTFontCopyPostScriptName(ct) as String, data: assemble(parts),
+            unicodes: unique, glyphs: glyphs, widths: widths, ascent: Int32(CTFontGetAscent(ct)), descent: -Int32(CTFontGetDescent(ct)),
+            capHeight: Int32(CTFontGetCapHeight(ct)), italicAngle: Int32(CTFontGetSlantAngle(ct)),
+            box: [box.minX, box.minY, box.maxX, box.maxY].map { Int32($0) })
+    }
+
+    /// Archivo TrueType con esas tablas, que van en orden alfabético.
+    static func assemble(_ parts: [(tag: String, data: Data)]) -> Data {
+        func append32(_ v: Int, to d: inout Data) { d.append(contentsOf: [UInt8(v >> 24 & 255), UInt8(v >> 16 & 255), UInt8(v >> 8 & 255), UInt8(v & 255)]) }
+        func append16(_ v: Int, to d: inout Data) { d.append(contentsOf: [UInt8(v >> 8 & 255), UInt8(v & 255)]) }
         var out = Data(), body = Data(), power = 1, log = 0
         while power * 2 <= parts.count { power *= 2; log += 1 }
         append32(0x0001_0000, to: &out)
@@ -161,11 +189,6 @@ enum TrueTypeSubsetter {
             append32(part.count, to: &out)
             body.append(padded)
         }
-        let box = CTFontGetBoundingBox(ct)
-        return FontSubset(
-            displayName: CTFontCopyFullName(ct) as String, postScriptName: CTFontCopyPostScriptName(ct) as String, data: out + body,
-            unicodes: unique, glyphs: glyphs, widths: widths, ascent: Int32(CTFontGetAscent(ct)), descent: -Int32(CTFontGetDescent(ct)),
-            capHeight: Int32(CTFontGetCapHeight(ct)), italicAngle: Int32(CTFontGetSlantAngle(ct)),
-            box: [box.minX, box.minY, box.maxX, box.maxY].map { Int32($0) })
+        return out + body
     }
 }

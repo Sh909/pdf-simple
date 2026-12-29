@@ -46,17 +46,15 @@ extension PDFEngine {
     /// Recuadros de unas letras. Para borrarlas basta con tocar su franja central: así no se van las líneas pegadas.
     private func boxes(of span: TextSpan, page: Int) throws -> [(box: CGRect, core: CGRect)] {
         try withText(page: page) { loaded, text in
-            let pageTurns = Int(FPDFPage_GetRotation(loaded))
+            let pageTurns = Int(FPDFPage_GetRotation(loaded)), letters = PageLetters(loaded, text)
             return try span.ranges.flatMap { range -> [(box: CGRect, core: CGRect)] in
                 guard range.lowerBound >= 0, range.upperBound <= Int(FPDFText_CountChars(text)) else { throw PDFError.edit("El texto ya no está en la página.") }
                 var matrix = FS_MATRIX()
                 let hasMatrix = range.contains { FPDFText_IsGenerated(text, Int32($0)) == 0 && FPDFText_GetMatrix(text, Int32($0), &matrix) != 0 }
                 let turns = hasMatrix ? Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) : 0
-                let isVertical = (turns + pageTurns) % 2 != 0
-                return (0..<max(0, FPDFText_CountRects(text, Int32(range.lowerBound), Int32(range.count)))).compactMap { i in
-                    var (l, t, r, b) = (0.0, 0.0, 0.0, 0.0)
-                    guard FPDFText_GetRect(text, i, &l, &t, &r, &b) != 0, r > l, t > b else { return nil }
-                    let box = toView(CGRect(x: l, y: b, width: r - l, height: t - b), page: loaded, index: page)
+                return letters.boxes(of: range, in: text).map { part in
+                    // Una columna de letras derechas va en perpendicular a ellas.
+                    let box = toView(part.box, page: loaded, index: page), isVertical = ((turns + pageTurns) % 2 != 0) != (part.down != nil && turns % 2 == 0)
                     let core = isVertical ? box.insetBy(dx: 0.25 * box.width, dy: 0) : box.insetBy(dx: 0, dy: 0.25 * box.height)
                     // Un guion es muy bajo: el recuadro tiene al menos un par de puntos.
                     return (box.insetBy(dx: isVertical ? -1 : -0.3, dy: isVertical ? -0.3 : -1), core)

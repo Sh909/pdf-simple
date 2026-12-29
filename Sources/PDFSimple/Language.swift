@@ -42,7 +42,7 @@ enum Language: String, CaseIterable, Sendable {
     }
 
     /// Como lo escribe el sistema. Para Apple, «pt» a secas es el portugués de Brasil.
-    fileprivate var tag: String { self == .portuguese ? "pt-PT" : rawValue }
+    var tag: String { self == .portuguese ? "pt-PT" : rawValue }
 
     /// Para escribir fechas.
     var locale: Locale { Locale(identifier: tag) }

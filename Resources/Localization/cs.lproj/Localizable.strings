@@ -420,3 +420,5 @@
 "Duplicar selección" = "Duplikovat výběr";
 "No se ha podido duplicar" = "Položku se nepodařilo duplikovat";
 "Usar la letra del texto cercano" = "Použít písmo okolního textu";
+"Texto vertical" = "Svislý text";
+"El texto es más largo que la página: una parte no se ve." = "Text je delší než stránka: jeho část není vidět.";

@@ -420,3 +420,5 @@
 "Duplicar selección" = "선택 항목 복제";
 "No se ha podido duplicar" = "복제할 수 없음";
 "Usar la letra del texto cercano" = "가까운 텍스트의 서체 사용";
+"Texto vertical" = "세로쓰기";
+"El texto es más largo que la página: una parte no se ve." = "텍스트가 페이지보다 길어서 일부가 보이지 않습니다.";

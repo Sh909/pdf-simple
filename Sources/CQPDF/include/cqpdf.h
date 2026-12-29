@@ -43,6 +43,25 @@ typedef struct { int index; double dx, dy; } cq_move;
 /// Mueve textos, los escala (`scale`; 1 = igual) y les cambia el color (`color` = NULL: igual). Los demás no se mueven.
 int cq_restyle_text(const uint8_t *pdf, size_t size, const char *password, int page, const cq_move *moves, size_t count, double scale, const double *color,
                     int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Aplica a cada texto la misma transformación (seis números, en coordenadas de la página) y, si se indica, un color.
+/// Sirve para cualquier dirección de escritura. Los demás no se mueven.
+int cq_transform_text(const uint8_t *pdf, size_t size, const char *password, int page, const int *indexes, size_t count, const double *matrix, const double *color,
+                      int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Columna de texto vertical, en coordenadas de la página. (x, y): centro del borde superior de lo que se escribe; (downX, downY): hacia
+/// dónde se lee, de longitud 1; `em`: tamaño de letra; `pitch`: de una letra a la siguiente; `length`: lo que ocupaba lo que se sustituye.
+typedef struct { double x, y, downX, downY, em, pitch, length; } cq_column;
+typedef struct { int index, role; } cq_cell; // cq_shift, cq_write (una vez) o cq_remove
+/// Cómo va cada letra: derecha, tumbada con las de al lado, varias juntas en el hueco de una, o derecha aunque sea latina; `cq_gap` es un espacio.
+enum { cq_upright = 0, cq_sideways = 1, cq_combined = 2, cq_gap = 3, cq_stacked = 4 };
+/// Cambia parte de una columna. `column` son los textos verticales de la página: dicen qué dibujo usa cada letra en vertical.
+/// Sin `font` usa la fuente original; devuelve 2 si le faltan letras.
+int cq_write_column(const uint8_t *pdf, size_t size, const char *password, int page, cq_column place, const cq_cell *cells, size_t count,
+                    const int *column, size_t columnCount, const uint32_t *text, const uint8_t *kinds, size_t length, const cq_new_font *font,
+                    int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Añade una columna encima de todo.
+int cq_add_column(const uint8_t *pdf, size_t size, const char *password, int page, cq_column place, const double *color,
+                  const uint32_t *text, const uint8_t *kinds, size_t length, const cq_new_font *font, int expectedTexts, int expectedImages,
+                  uint8_t **out, size_t *outSize, char *err, size_t errSize);
 /// Mueve o cambia de tamaño una imagen, junto con los marcos que la recortan. `matrix`: seis números, en coordenadas de la página.
 int cq_move_image(const uint8_t *pdf, size_t size, const char *password, int page, int index, const double *matrix,
                   int expectedTexts, int expectedImages, uint8_t **out, size_t *outSize, char *err, size_t errSize);

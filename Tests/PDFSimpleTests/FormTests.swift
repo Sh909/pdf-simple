@@ -157,7 +157,11 @@ private func inked(_ engine: PDFEngine, _ field: FormField) async throws -> CGRe
     @Test func limitsAndProtection() async throws {
         let engine = try await fill(PDFEngine(data: formPDF()), "codigo", ["1234567"]), code = try await field(engine, "codigo")
         #expect(code.values == ["12345"])
-        await #expect(throws: PDFError.missingGlyphs) { try await fill(engine, "nombre", ["漢字"]) }
+        await #expect(throws: PDFError.missingGlyphs) { try await fill(engine, "nombre", ["漢🐱"]) }
+        // En japonés, con una fuente del sistema.
+        let japanese = try await fill(engine, "nombre", ["東京 太郎"])
+        #expect(try await field(japanese, "nombre").values == ["東京 太郎"])
+        #expect(try await !inked(japanese, field(japanese, "nombre")).isNull)
         let calculates = await engine.calculatesFields, other = try await PDFEngine(data: formPDF(extra: "/CO[6 0 R]")).calculatesFields
         #expect(!calculates && other)
         let plain = try #require(PDFDocument(data: formPDF())), url = try tempFile(Data(), "p.pdf")

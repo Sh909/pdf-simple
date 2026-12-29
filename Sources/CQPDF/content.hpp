@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <map>
+#include <memory>
 #include <qpdf/Buffer.hh>
 #include <qpdf/Pl_Buffer.hh>
 #include <qpdf/QPDF.hh>
@@ -40,6 +42,14 @@ struct Image { size_t first, last; std::string name; std::vector<size_t> marks; 
 double num(OH o) { return o.isNumber() ? o.getNumericValue() : 0; }
 std::string fmt(double d) { return OH::newReal(d, 5).unparse(); }
 std::string times(std::string const &s, size_t n) { std::string r; while (n--) r += s; return r; }
+
+/// ¿La fuente escribe de arriba abajo?
+bool writesDown(OH font) {
+    if (!font.isDictionary() || !font.getKey("/Subtype").isNameAndEquals("/Type0")) return false;
+    auto e = font.getKey("/Encoding");
+    if (e.isName()) { auto n = e.getName(); return n == "/V" || (n.size() > 2 && n.substr(n.size() - 2) == "-V"); }
+    return e.isStream() && e.getDict().getKey("/WMode").isInteger() && e.getDict().getKey("/WMode").getIntValue() == 1;
+}
 
 struct Content {
     std::unique_ptr<QPDF> own; QPDF &pdf; OH page, stream; std::string data;
@@ -107,17 +117,42 @@ struct Content {
         }
         return false;
     }
-    /// Anchuras de una fuente, en milésimas.
+    /// Avance de cada letra de una fuente, en milésimas. En una vertical es negativo: hacia abajo.
     struct Metrics {
-        bool cid; double scale = 1, dw = 1000; std::vector<double> w = std::vector<double>(65536, -1);
-        double width(size_t c) const { return (w[c] < 0 ? dw : w[c]) * scale; }
+        bool cid, vertical = false; double scale = 1, dw = 1000; std::vector<double> w = std::vector<double>(65536, -1);
+        bool isComplete = false; // `w` ya trae el valor de todas
+        double width(size_t c) const { return (w[c] < 0 && !isComplete ? dw : w[c]) * scale; }
     };
-    Metrics metrics(std::string const &font) {
+    std::map<std::string, std::shared_ptr<Metrics>> measured;
+    Metrics const &metrics(std::string const &font) {
+        auto &m = measured[font];
+        if (!m) m = std::make_shared<Metrics>(readMetrics(font));
+        return *m;
+    }
+    Metrics readMetrics(std::string const &font) {
         auto f = resources().getKey("/Font").getKey(font);
         if (!f.isDictionary()) throw std::runtime_error("fuente desconocida");
         Metrics m; m.cid = f.getKey("/Subtype").isNameAndEquals("/Type0");
         if (m.cid) {
-            if (!f.getKey("/Encoding").isNameAndEquals("/Identity-H")) throw std::runtime_error("codificación CID no admitida");
+            auto e = f.getKey("/Encoding"); m.vertical = writesDown(f);
+            if (m.vertical) {
+                auto name = e.isName() ? e.getName() : ""; bool identity = name == "/Identity-V";
+                // De dos bytes por letra. En las demás no se sabe dónde acaba cada una.
+                if (!identity && name.find("UCS2") == std::string::npos && name.find("UTF16") == std::string::npos) throw std::runtime_error("codificación CID no admitida");
+                auto d = f.getKey("/DescendantFonts").getArrayItem(0); auto dw = d.getKey("/DW2"), W = d.getKey("/W2");
+                m.dw = dw.isArray() && dw.getArrayNItems() == 2 ? num(dw.getArrayItem(1)) : -1000;
+                if (W.isArray() && !identity) throw std::runtime_error("codificación CID no admitida");
+                for (int i = 0; W.isArray() && i + 1 < W.getArrayNItems();) {
+                    int c = int(num(W.getArrayItem(i))); auto x = W.getArrayItem(i + 1);
+                    if (x.isArray()) { for (int k = 0; k + 2 < x.getArrayNItems(); k += 3, ++c) if (c >= 0 && c < 65536) m.w[size_t(c)] = num(x.getArrayItem(k)); i += 2; }
+                    else { for (int end = int(num(x)); c <= end && c < 65536; ++c) if (c >= 0) m.w[size_t(c)] = num(W.getArrayItem(i + 2)); i += 5; }
+                }
+                // Una letra vertical puede medir lo que sea, también hacia abajo: no hay valor libre para «no dice nada».
+                for (auto &w : m.w) if (w == -1) w = m.dw;
+                m.isComplete = true;
+                return m;
+            }
+            if (!e.isNameAndEquals("/Identity-H")) throw std::runtime_error("codificación CID no admitida");
             auto d = f.getKey("/DescendantFonts").getArrayItem(0);
             if (d.getKey("/DW").isNumber()) m.dw = num(d.getKey("/DW"));
             auto W = d.getKey("/W");
@@ -138,7 +173,7 @@ struct Content {
     /// Avance del texto en milésimas del tamaño de fuente.
     double advance(Show &sh) {
         if (sh.st.size == 0) throw std::runtime_error("tamaño de letra no válido");
-        auto m = metrics(sh.st.font); double total = 0;
+        auto &m = metrics(sh.st.font); double total = 0;
         for (auto &x : pieces(ops[sh.op])) {
             if (x.isNumber()) { total -= num(x); continue; }
             auto s = x.getStringValue();

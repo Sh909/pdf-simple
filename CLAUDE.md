@@ -66,6 +66,8 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Al borrar o reemplazar una imagen, borra también el texto invisible (OCR) que tenga encima.
 - Al mover una imagen, mueve también los marcos que la recortan (`Place` y `redraw` en `images.cpp`).
 - Para duplicar (`copy.cpp`), `Place` repite el estado gráfico del original. La copia de un texto no puede quedar en la misma línea que otro: se unirían.
+- Texto vertical (`VerticalText.swift`, `vertical.cpp`): en una columna, `baseline` es el centro y `start`, la parte de arriba. Con una fuente vertical, los avances son negativos y `TJ` mueve en vertical.
+- El orden de las letras de PDFium cambia si la página está girada: para saber qué sigue a qué, usa el orden de los objetos.
 - Lo nuevo se dibuja al final con `Content::append`, nunca pegando instrucciones a mano: la página puede acabar con el estado gráfico cambiado.
 - Un fragmento sin texto puede ser un símbolo que PDFium no sabe leer: consérvalo, no lo des por vacío.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.

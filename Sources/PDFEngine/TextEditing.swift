@@ -63,7 +63,9 @@ extension PDFEngine {
     /// Reescribe parte de una línea. Con `forced`, siempre en esa fuente; si no, en la original siempre que se pueda.
     nonisolated func rewriting(_ line: [TextFragment], _ copies: [(fragment: TextFragment, of: Int)], _ change: LineChange, before: Scan, page: Int,
                                fonts: FontLibrary, forced: FontTraits? = nil) async throws -> TextEdit {
-
+        if line.contains(where: \.isVertical) {
+            return try await rewritingColumn(line, copies, change, before: before, page: page, fonts: fonts, forced: forced)
+        }
         let unicodes = change.text.unicodeScalars.map { $0.value == 0xA0 ? 32 : $0.value }
         // Las copias superpuestas cambian igual que el original: si no, el texto antiguo seguiría debajo.
         let rest = (line.enumerated().map { ($1, $0, false) } + copies.map { ($0.fragment, $0.of, true) })
@@ -127,6 +129,7 @@ extension PDFEngine {
         let text = Self.singleLine(new.text), style = new.style
         if text.isEmpty { return (self, true) }
         guard pageSizes.indices.contains(page), style.size > 0 else { throw PDFError.edit("Texto no válido.") }
+        if new.isVertical { return try await addingColumn(new, page: page, fonts: fonts) }
         let unicodes = text.unicodeScalars.map(\.value)
         guard let font = fonts.subset(for: FontTraits(name: style.fontName), text: unicodes) else { throw PDFError.missingGlyphs }
         let widths = Dictionary(uniqueKeysWithValues: zip(font.unicodes, font.widths))
@@ -194,7 +197,11 @@ public struct NewText: Sendable, Equatable {
     public let style: Style
     /// Dónde empieza la base de la línea, en puntos de la vista.
     public let origin: CGPoint
-    public init(text: String, style: Style, origin: CGPoint) { (self.text, self.style, self.origin) = (text, style, origin) }
+    /// De arriba abajo, en una columna.
+    public var isVertical = false
+    public init(text: String, style: Style, origin: CGPoint, isVertical: Bool = false) {
+        (self.text, self.style, self.origin, self.isVertical) = (text, style, origin, isVertical)
+    }
 }
 
 extension FontSubset {

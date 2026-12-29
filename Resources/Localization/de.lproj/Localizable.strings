@@ -420,3 +420,5 @@
 "Duplicar selección" = "Auswahl duplizieren";
 "No se ha podido duplicar" = "Objekt konnte nicht dupliziert werden";
 "Usar la letra del texto cercano" = "Schrift des nahen Texts verwenden";
+"Texto vertical" = "Vertikaler Text";
+"El texto es más largo que la página: una parte no se ve." = "Der Text ist länger als die Seite: Ein Teil ist nicht sichtbar.";

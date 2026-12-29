@@ -499,6 +499,28 @@ Límites:
 - Duplica dentro de la misma página.
 - La copia de una imagen no lleva el texto reconocido que tenga encima.
 
+### Fase 26. Texto vertical japonés
+- [x] Reconocer columnas y leerlas de derecha a izquierda, tanto con fuentes verticales como letra a letra, con palabras tumbadas y números derechos dentro.
+- [x] Editar, mover, duplicar, borrar, cambiar de tamaño, color y negrita una columna, también en páginas giradas.
+- [x] Añadir texto vertical. Se ofrece si el dispositivo o la app usan japonés, chino o coreano, o junto a un texto vertical.
+- [x] Escribir en japonés, chino y coreano, también en horizontal y en formularios. Antes la app rechazaba esas letras.
+- [x] Buscar una frase aunque siga en otra columna, y marcar o censurar por columnas.
+- [ ] Probarlo con un libro japonés de verdad.
+
+Decisiones:
+- Una letra es de una columna si su fuente escribe hacia abajo o si está justo debajo de la anterior en el orden del dibujo (`PageLetters`). Una tabla, con más separación, no cuenta.
+- Cada trozo se coloca con su matriz (`vertical.cpp`), porque los huecos de `TJ` solo se mueven en el sentido de la escritura. Después se deja el punto de escritura donde estaba.
+- Las fuentes del sistema para estos idiomas no se pueden recortar como las TrueType: `OutlineFont` hace una nueva con los contornos de las letras usadas. Se respeta el permiso de incrustación del fabricante.
+- Las comas, corchetes y rayas usan su forma vertical. Una o dos cifras van derechas en el hueco de una letra; las palabras latinas, tumbadas.
+- Entre letras japonesas o chinas, un hueco no es un espacio.
+
+Límites:
+- Al editar una columna se escribe en un campo horizontal.
+- Una frase larga no pasa a la columna siguiente: la columna crece hacia abajo.
+- Las lecturas pequeñas al lado (furigana) son columnas aparte y no se mueven con su texto.
+- Con la página girada y las letras colocadas una a una, la búsqueda puede no encontrar una frase.
+- El texto de imágenes escaneadas en vertical no se ha probado.
+
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.
 

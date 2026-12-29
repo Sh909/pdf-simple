@@ -211,6 +211,15 @@ enum TextEntry {
     private(set) var hasChosenStyle = false
     /// Letra del texto más cercano a donde se escribe.
     @ObservationIgnored private var nearbyStyle = NewText.Style()
+    /// Lo elegido para el texto nuevo; nil: como el texto cercano.
+    private var chosenVertical: Bool?
+    private var nearbyIsVertical = false
+    /// El texto nuevo se escribe de arriba abajo.
+    var isVerticalText: Bool { chosenVertical ?? nearbyIsVertical }
+    /// Solo se ofrece a quien lee japonés, chino o coreano, o junto a un texto vertical.
+    var offersVerticalText: Bool {
+        isVerticalText || nearbyIsVertical || ([LanguageSettings.shared.current.tag] + Locale.preferredLanguages).contains { tag in ["ja", "zh", "ko"].contains { tag.hasPrefix($0) } }
+    }
     /// Dónde se recuerda la letra. Lo pone la app: los tests no tocan sus preferencias.
     @ObservationIgnored private var styleSettings: UserDefaults?
     /// El texto está arriba de lo que se ve: la barra de formato lo taparía y se pone abajo.
@@ -498,7 +507,8 @@ enum TextEntry {
         hasExplainedCalculations = false
         tool = .none
         nearbyStyle = NewText.Style()
-        if styleSettings == nil { hasChosenStyle = false }
+        nearbyIsVertical = false
+        if styleSettings == nil { (hasChosenStyle, chosenVertical) = (false, nil) }
         if !hasChosenStyle { newTextStyle = nearbyStyle }
         hint = nil
         zoom = .fit
@@ -781,9 +791,10 @@ enum TextEntry {
         tool = .none
         updateBarPlace(point.y)
         do {
-            let lines = (elements?.items ?? []).filter { if case .text = $0.kind { $0.bounds.width > $0.bounds.height } else { false } }
+            let lines = (elements?.items ?? []).filter { if case .text = $0.kind { $0.isVertical || $0.bounds.width > $0.bounds.height } else { false } }
             let nearest = lines.min { distance($0.bounds, point) < distance($1.bounds, point) }
             nearbyStyle = nearest.map(NewText.Style.init(matching:)) ?? NewText.Style()
+            nearbyIsVertical = nearest?.isVertical == true
             if !hasChosenStyle { newTextStyle = nearbyStyle }
         }
         return pages[currentPage]
@@ -799,11 +810,17 @@ enum TextEntry {
         styleSettings?.set(style.saved, forKey: Self.styleKey)
     }
 
-    private static let styleKey = "NewTextStyle"
+    func chooseVertical(_ isVertical: Bool) {
+        chosenVertical = isVertical
+        styleSettings?.set(isVertical, forKey: Self.verticalKey)
+    }
+
+    private static let styleKey = "NewTextStyle", verticalKey = "NewTextIsVertical"
 
     /// Usa la última letra elegida, y recuerda las siguientes.
     func rememberStyle(in settings: UserDefaults) {
         styleSettings = settings
+        chosenVertical = settings.object(forKey: Self.verticalKey) as? Bool
         guard let style = settings.dictionary(forKey: Self.styleKey).flatMap(NewText.Style.init(saved:)) else { return }
         newTextStyle = style
         hasChosenStyle = true
@@ -813,15 +830,18 @@ enum TextEntry {
     func followNearbyStyle() {
         hasChosenStyle = false
         newTextStyle = nearbyStyle
-        styleSettings?.removeObject(forKey: Self.styleKey)
+        chosenVertical = nil
+        for key in [Self.styleKey, Self.verticalKey] { styleSettings?.removeObject(forKey: key) }
     }
 
     func addText(_ text: NewText, page: Int) async {
         guard !isEditing else { return }
-        let fonts = fonts
-        _ = await editAndSelect(page: page, failure: L("No se ha podido añadir el texto"), reason: Self.cannotAdd, { engine in
+        let fonts = fonts, isVertical = text.isVertical || isVerticalText
+        var text = text
+        text.isVertical = isVertical
+        _ = await editAndSelect(page: page, failure: L("No se ha podido añadir el texto"), reason: Self.cannotAdd, { [text] engine in
             let result = try await engine.addingText(text, page: page, fonts: fonts)
-            return (result.engine, result.fits ? nil : L("El texto es más ancho que la página: una parte no se ve."))
+            return (result.engine, result.fits ? nil : isVertical ? L("El texto es más largo que la página: una parte no se ve.") : L("El texto es más ancho que la página: una parte no se ve."))
         }) { $0.lastText }
     }
 

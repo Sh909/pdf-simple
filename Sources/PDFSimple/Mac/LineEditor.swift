@@ -97,9 +97,10 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
             return
         }
         guard case .line(let selection) = purpose else { return }
+        // Una columna se escribe en horizontal, a la altura de su primera letra.
         let box = selection.element.bounds
-        let width = min(max(box.width + 12, wanted.width + 12, 60), page.width), height = max(wanted.height, box.height + 4)
-        frame = CGRect(x: max(0, min(box.minX - 3, page.width - width)), y: box.midY - height / 2, width: width, height: height)
+        let width = min(max(box.width + 12, wanted.width + 12, 60), page.width), height = selection.element.isVertical ? wanted.height : max(wanted.height, box.height + 4)
+        frame = CGRect(x: max(0, min(box.minX - 3, page.width - width)), y: selection.element.isVertical ? box.minY - 2 : box.midY - height / 2, width: width, height: height)
     }
 
     func controlTextDidChange(_ notification: Notification) { fit() }

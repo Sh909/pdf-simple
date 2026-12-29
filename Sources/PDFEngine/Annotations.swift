@@ -121,14 +121,14 @@ extension PDFEngine {
     public func span(from start: CGPoint, to end: CGPoint, page index: Int) throws -> TextSpan? {
         let range = try withText(page: index) { page, text -> PageText.Match? in
             var best: [(index: Int, distance: CGFloat)] = [(-1, .infinity), (-1, .infinity)]
-            let pageTurns = Int(FPDFPage_GetRotation(page))
+            let pageTurns = Int(FPDFPage_GetRotation(page)), letters = PageLetters(page, text)
             for i in 0..<max(0, FPDFText_CountChars(text)) {
                 var (l, r, b, t) = (0.0, 0.0, 0.0, 0.0), matrix = FS_MATRIX()
                 guard FPDFText_GetCharBox(text, i, &l, &r, &b, &t) != 0, r > l, t > b else { continue }
-                let box = toView(CGRect(x: l, y: b, width: r - l, height: t - b), page: page, index: index)
+                let cell = letters.cells[i], box = toView(cell?.box ?? CGRect(x: l, y: b, width: r - l, height: t - b), page: page, index: index)
                 // En pantalla, la línea puede ir de arriba abajo por el giro de la página o del propio texto.
                 let turns = FPDFText_GetMatrix(text, i, &matrix) != 0 ? Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) : 0
-                let isVertical = (turns + pageTurns) % 2 != 0
+                let isVertical = ((turns + pageTurns) % 2 != 0) != (cell != nil)
                 for (k, point) in [start, end].enumerated() {
                     let dx = max(box.minX - point.x, 0, point.x - box.maxX), dy = max(box.minY - point.y, 0, point.y - box.maxY)
                     // Antes una letra de la misma línea, aunque esté más lejos.
@@ -165,15 +165,20 @@ extension PDFEngine {
 
     /// Esquinas de cada tramo, en coordenadas del PDF y según se lee el texto: arriba izquierda y derecha, abajo izquierda y derecha.
     private func quads(of ranges: [PageText.Match], page index: Int) throws -> [Double] {
-        try withText(page: index) { _, text in
-            ranges.flatMap { range -> [Double] in
+        try withText(page: index) { page, text in
+            let letters = PageLetters(page, text)
+            return ranges.flatMap { range -> [Double] in
                 guard range.lowerBound >= 0, range.upperBound <= Int(FPDFText_CountChars(text)) else { return [] }
                 var matrix = FS_MATRIX()
                 let hasMatrix = range.contains { FPDFText_IsGenerated(text, Int32($0)) == 0 && FPDFText_GetMatrix(text, Int32($0), &matrix) != 0 }
                 let turns = hasMatrix ? (Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) + 4) % 4 : 0
-                return (0..<max(0, FPDFText_CountRects(text, Int32(range.lowerBound), Int32(range.count)))).flatMap { i -> [Double] in
-                    var (l, t, r, b) = (0.0, 0.0, 0.0, 0.0)
-                    guard FPDFText_GetRect(text, i, &l, &t, &r, &b) != 0, r > l, t > b else { return [] }
+                return letters.boxes(of: range, in: text).flatMap { part -> [Double] in
+                    let l = Double(part.box.minX), r = Double(part.box.maxX), b = Double(part.box.minY), t = Double(part.box.maxY)
+                    // En una columna, el subrayado va a la derecha de lo que se lee.
+                    if let down = part.down {
+                        if abs(down.dy) > abs(down.dx) { return down.dy < 0 ? [l, t, l, b, r, t, r, b] : [r, b, r, t, l, b, l, t] }
+                        return down.dx > 0 ? [l, b, r, b, l, t, r, t] : [r, t, l, t, r, b, l, b]
+                    }
                     return switch turns {
                     case 1: [l, b, l, t, r, b, r, t]
                     case 2: [r, b, l, b, r, t, l, t]

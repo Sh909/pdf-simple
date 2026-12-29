@@ -256,6 +256,32 @@ extension TouchInterface { @MainActor @Suite struct TouchTests {
         }
     }
 
+    /// Una columna japonesa se edita en un campo horizontal, y el texto nuevo a su lado también sale vertical.
+    @Test func editingAColumn() async throws {
+        try await onScreen(downward()) { screen, page, _ in
+            let model = screen.model, column = try item(page, "名前はまだ無い。")
+            func hasColumn(_ text: String) -> Bool { page.elements?.items.contains { $0.isVertical && $0.kind == .text(text) } == true }
+            model.select(column)
+            try await screen.wait { page.selected == column }
+            page.beginEditing(column)
+            let editor = try #require(screen.view().subviews.compactMap { $0 as? LineEditor }.first)
+            #expect(editor.text == "名前はまだ無い。" && editor.frame.width > editor.frame.height)
+            editor.text = "名前はまだ有る。"
+            await model.finishTextEditing()
+            try await screen.wait { hasColumn("名前はまだ有る。") }
+            #expect(model.errorMessage == nil)
+            await model.startPlacingText()
+            try await screen.wait { page.tool == .text }
+            page.tap(at: CGPoint(x: 60, y: 60))
+            try await screen.wait { model.isAddingText }
+            #expect(model.isVerticalText)
+            let new = try #require(screen.view().subviews.compactMap { $0 as? LineEditor }.first)
+            new.text = "追記"
+            await model.finishTextEditing()
+            try await screen.wait { hasColumn("追記") }
+        }
+    }
+
     /// Un dedo censura letras o dibuja un recuadro, y dos desplazan.
     @Test func redactingWithAFinger() async throws {
         try await onScreen(elementsPDF()) { screen, page, _ in

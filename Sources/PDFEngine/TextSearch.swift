@@ -23,6 +23,11 @@ public struct PageText: Sendable {
                 known[scalar] = simple
             }
             for letter in simple where letter != 32 || (letters.last ?? 32) != 32 {
+                // El japonés y el chino no separan palabras: ahí un espacio es el cambio de línea o un hueco entre letras.
+                if letters.last == 32, letters.count > 1, Script.isIdeographic(letter) || Script.isIdeographic(letters[letters.count - 2]) {
+                    letters.removeLast()
+                    sources.removeLast()
+                }
                 letters.append(letter)
                 sources.append(source)
             }
@@ -84,13 +89,8 @@ extension PDFEngine {
     /// Recuadros de cada resultado, en puntos de la página: uno por línea.
     public func boxes(of matches: [PageText.Match], page index: Int) throws -> [[CGRect]] {
         try withText(page: index) { page, text in
-            matches.map { match in
-                (0..<max(0, FPDFText_CountRects(text, Int32(match.lowerBound), Int32(match.count)))).compactMap { i in
-                    var (l, t, r, b) = (0.0, 0.0, 0.0, 0.0)
-                    guard FPDFText_GetRect(text, i, &l, &t, &r, &b) != 0, r > l, t > b else { return nil }
-                    return toView(CGRect(x: l, y: b, width: r - l, height: t - b), page: page, index: index)
-                }
-            }
+            let letters = PageLetters(page, text)
+            return matches.map { letters.boxes(of: $0, in: text).map { toView($0.box, page: page, index: index) } }
         }
     }
 

@@ -420,3 +420,5 @@
 "Duplicar selección" = "選択項目を複製";
 "No se ha podido duplicar" = "複製できませんでした";
 "Usar la letra del texto cercano" = "近くのテキストの書式を使う";
+"Texto vertical" = "縦書き";
+"El texto es más largo que la página: una parte no se ve." = "テキストがページの高さを超えているため、一部が表示されません。";

@@ -99,12 +99,15 @@ extension PDFEngine {
         guard scale > 0, scale.isFinite, let first = line.first else { throw PDFError.edit("Tamaño no válido.") }
         let anchor = CGPoint(x: first.matrix.tx, y: first.matrix.ty)
         let shift = CGPoint(x: offset.dx * toPage.a + offset.dy * toPage.c, y: offset.dx * toPage.b + offset.dy * toPage.d)
+        let whole = CGAffineTransform(translationX: -anchor.x, y: -anchor.y).concatenating(CGAffineTransform(scaleX: scale, y: scale))
+            .concatenating(CGAffineTransform(translationX: anchor.x + shift.x, y: anchor.y + shift.y))
         let moves = try line.map { fragment in
             let m = fragment.matrix, determinant = m.a * m.d - m.b * m.c
             guard abs(determinant) > 1e-9 else { throw PDFError.edit("Texto sin tamaño.") }
             let x = (scale - 1) * (m.tx - anchor.x) + shift.x, y = (scale - 1) * (m.ty - anchor.y) + shift.y
             return cq_move(index: Int32(fragment.index), dx: Double((x * m.d - y * m.c) / determinant), dy: Double((y * m.a - x * m.b) / determinant))
         }
+        if line.contains(where: \.isVertical) { return try await finish(try await transforming(line, page: page, by: whole, color: color, before: before)) }
         let data = try await Task.detached(priority: .userInitiated) { [self] in
             try output { bytes, size, password, out, outSize, error, capacity in
                 func call(_ color: UnsafePointer<Double>?) -> Int32 {
@@ -114,21 +117,27 @@ extension PDFEngine {
                 return color.map { $0.withUnsafeBufferPointer { call($0.baseAddress) } } ?? call(nil)
             }
         }.value
-        let result = try await PDFEngine(data: data, password: password), after = try await result.scan(page: page)
-        // Cada letra está donde debe y el resto de la página no se ha movido.
-        let start = anchor.applying(toPage.inverted()), changed = Set(line.map(\.index))
-        let expected = CGAffineTransform(translationX: -start.x, y: -start.y).concatenating(CGAffineTransform(scaleX: scale, y: scale))
-            .concatenating(CGAffineTransform(translationX: start.x + offset.dx, y: start.y + offset.dy))
-        func isClose(_ a: CGRect, _ b: CGRect, _ margin: CGFloat) -> Bool {
-            abs(a.minX - b.minX) < margin && abs(a.minY - b.minY) < margin && abs(a.maxX - b.maxX) < margin && abs(a.maxY - b.maxY) < margin
+        if let result = try? await finish(data) { return result }
+        // Una letra suelta con una fuente vertical, por ejemplo.
+        return try await finish(try await transforming(line, page: page, by: whole, color: color, before: before))
+
+        func finish(_ data: Data) async throws -> PDFEngine {
+            let result = try await PDFEngine(data: data, password: password), after = try await result.scan(page: page)
+            // Cada letra está donde debe y el resto de la página no se ha movido.
+            let start = anchor.applying(toPage.inverted()), changed = Set(line.map(\.index))
+            let expected = CGAffineTransform(translationX: -start.x, y: -start.y).concatenating(CGAffineTransform(scaleX: scale, y: scale))
+                .concatenating(CGAffineTransform(translationX: start.x + offset.dx, y: start.y + offset.dy))
+            func isClose(_ a: CGRect, _ b: CGRect, _ margin: CGFloat) -> Bool {
+                abs(a.minX - b.minX) < margin && abs(a.minY - b.minY) < margin && abs(a.maxX - b.maxX) < margin && abs(a.maxY - b.maxY) < margin
+            }
+            guard result.pageSizes == pageSizes, after.images == before.images, after.texts.count == before.texts.count,
+                  zip(after.texts, before.texts).allSatisfy({ new, old in
+                      guard changed.contains(old.index) else { return isClose(new.bounds, old.bounds, 0.05) && new.color == old.color }
+                      let isColored = color.map { zip($0, new.color).allSatisfy { abs($0 * 255 - Double($1)) < 2 } } ?? (new.color == old.color)
+                      return isClose(new.bounds, old.bounds.applying(expected), max(0.5, 0.05 * new.size)) && isColored
+                  })
+            else { throw PDFError.edit("El resultado no ha superado la comprobación.") }
+            return result
         }
-        guard result.pageSizes == pageSizes, after.images == before.images, after.texts.count == before.texts.count,
-              zip(after.texts, before.texts).allSatisfy({ new, old in
-                  guard changed.contains(old.index) else { return isClose(new.bounds, old.bounds, 0.05) && new.color == old.color }
-                  let isColored = color.map { zip($0, new.color).allSatisfy { abs($0 * 255 - Double($1)) < 2 } } ?? (new.color == old.color)
-                  return isClose(new.bounds, old.bounds.applying(expected), max(0.5, 0.05 * new.size)) && isColored
-              })
-        else { throw PDFError.edit("El resultado no ha superado la comprobación.") }
-        return result
     }
 }
