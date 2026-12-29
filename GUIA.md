@@ -295,10 +295,26 @@ Límites:
 - No se ejecuta el JavaScript del documento: ni cálculos ni validaciones. La app avisa si hay cálculos.
 - No se rellenan los formularios que solo existen en XFA, ni los campos de contraseña o de firma digital.
 
+### Fase 15. Comprimir y proteger
+- [x] Tres niveles: sin tocar las imágenes, a 150 y a 96 puntos por pulgada. El texto y los dibujos no cambian.
+- [x] Poner, cambiar o quitar la contraseña de la copia (AES de 256 bits).
+- [x] La copia se comprueba antes de guardarla: se abre con la contraseña nueva y no sin ella.
+
+**Resultado (28-12-2026): superada.** Los cinco libros quedaron en el 48–85 % de su tamaño sin tocar las imágenes, en el 23–85 % a 150 ppp y en el 18–85 % a 96 ppp, en 5,2 s como máximo con todos los tests a la vez. En las páginas comparadas, la primera opción se ve idéntica y las otras cambian de media menos de 2,4 niveles sobre 255. En la app, un libro pasó de 20,4 a 3,8 MB con contraseña.
+
+Decisiones:
+- Se quitan los metadatos por imagen y los datos privados de los programas de diseño (`/Metadata`, `/PieceInfo`): eran hasta 16 MB. El título y el autor del documento se conservan.
+- Una imagen solo cambia si así ocupa bastante menos y se sabe a qué tamaño se ve. Se reduce en su propio espacio de color, sin convertirlo.
+- PDFKit y Vista Previa separan los acentos de la contraseña, al contrario que el estándar. La copia acepta las dos formas.
+- Con la edición restringida por el autor, la protección no se puede cambiar.
+
+Límites:
+- No se reducen las imágenes de 1 bit, JPEG 2000, con paleta o en espacio Lab.
+- La reducción no se ve antes de guardar.
+
 ### Siguientes fases
 Funciones habituales en los editores más conocidos (Acrobat, PDF Expert, Vista Previa, Stirling PDF) que encajan con las reglas del proyecto, por orden propuesto:
 
-- **15. Comprimir y proteger** la copia con contraseña.
 - **16. OCR local** para los escaneados, con Vision.
 
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.

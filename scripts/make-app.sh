@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 [ -f Vendor/PDFium/libpdfium.dylib ] || scripts/fetch-pdfium.sh
-[ -f Vendor/QPDF/lib/libqpdf.a ] || scripts/build-qpdf.sh
+[ -f Vendor/QPDF/lib/libqpdf.a ] && [ -f Vendor/QPDF/include/jpeglib.h ] || scripts/build-qpdf.sh
 
 FLAGS=(--scratch-path .build/app -c release --product PDFSimple --arch arm64 --arch x86_64)
 swift build "${FLAGS[@]}"

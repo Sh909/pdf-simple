@@ -16,6 +16,7 @@ struct MainView: View {
                     RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: 4).allowsHitTesting(false)
                 }
             }
+            .sheet(isPresented: $model.isChoosingCopy) { if let document = model.document { CopySheet(model: model, engine: document.engine) } }
             .sheet(item: $model.noteRequest) { NoteSheet(model: model, request: $0) }
             .sheet(isPresented: $model.isCreatingSignature) { SignatureSheet(model: model) }
             .dropDestination(for: URL.self) { urls, _ in
@@ -50,7 +51,7 @@ struct MainView: View {
                 Button("Aceptar") {}
                 Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             } message: { url in
-                Text("Se ha guardado «\(url.lastPathComponent)» en «\(url.deletingLastPathComponent().lastPathComponent)». El original no ha cambiado.")
+                Text("Se ha guardado «\(url.lastPathComponent)» en «\(url.deletingLastPathComponent().lastPathComponent)». \(model.savedNote.map { $0 + " " } ?? "")El original no ha cambiado.")
             }
             .alert("PDF protegido", isPresented: isPresent($model.passwordRequest), presenting: model.passwordRequest) { request in
                 SecureField("Contraseña", text: $password)
@@ -460,10 +461,15 @@ extension EditorModel {
     }
 
     /// Pide la carpeta y guarda. Devuelve si la copia se ha guardado.
-    @discardableResult func chooseFolderAndSave() async -> Bool {
+    @discardableResult func chooseFolderAndSave(options: CopyOptions = CopyOptions()) async -> Bool {
         await finishTextEditingBeforePanel()
         guard !isSaving, let folder = chooseFolder(message: "Elige la carpeta donde guardar la copia. El original no se modificará.") else { return false }
-        return await saveCopy(in: folder)
+        return await saveCopy(in: folder, options: options)
+    }
+
+    func chooseCopyOptions() async {
+        await finishTextEditingBeforePanel()
+        isChoosingCopy = document != nil && !isSaving
     }
 
     func chooseFolderAndExtract(at position: Int) async {

@@ -15,6 +15,7 @@
 - **Archivos:** unir varios PDF, extraer páginas y dividir un PDF en varios.
 - **Anotar:** resaltar, subrayar y tachar texto, y poner notas que otros programas también leen.
 - **Rellenar formularios:** escribir en los campos, marcar casillas y elegir opciones.
+- **Reducir** el tamaño de la copia y **protegerla** con contraseña (AES de 256 bits).
 - **Firmar** con tu firma manuscrita, dibujada o sacada de una foto.
 - **Buscar** texto en todo el documento, sin distinguir mayúsculas ni acentos.
 - **Deshacer y rehacer** todos los cambios, y uso con teclado.
@@ -54,6 +55,7 @@ El script descarga PDFium, compila qpdf y crea `build/PDF Simple.app` para Apple
 - El texto de una página escaneada es una imagen y no se puede editar (no hay OCR).
 - El contenido agrupado, como muchas fórmulas, se muestra pero no se edita.
 - Los subrayados y fondos no se mueven con el texto.
+- Al reducir, las imágenes en blanco y negro puro, JPEG 2000 o de paleta se quedan como están.
 - La firma es una imagen: no es una firma digital con certificado.
 - Las marcas no se mueven con el texto si después lo editas o lo mueves.
 - En los formularios, no recalcula los campos con fórmulas (avisa) ni crea campos nuevos.

@@ -68,6 +68,8 @@ scripts/make-app.sh       # genera build/PDF Simple.app
 - Las marcas y notas son anotaciones (`annotations.cpp`), con su propio dibujo y sin autor. PDFium y qpdf las numeran por su puesto en `/Annots`; esa lista puede estar compartida entre páginas.
 - Los campos de formulario (`forms.cpp`) se cambian por nombre: uno puede tener recuadros en varias páginas. Al rellenar, dibuja siempre su aspecto y quita `/XFA`, `/RV` e `/I`.
 - PDFium solo dibuja los formularios con `FPDF_FFLDraw`, no con `FPDF_ANNOT`.
+- La reducción y la contraseña son la última pasada al guardar (`cq_finish`): nunca se aplican al documento abierto.
+- Al proteger, la contraseña va con los acentos unidos (estándar) y separados (PDFKit): sin las dos, algún programa no abre la copia.
 - Las anotaciones no sirven para tapar ni sustituir contenido.
 - Las páginas de otro PDF se añaden siempre al final del archivo interno (`cq_append_pages`); dónde se ven lo decide la lista de páginas.
 - Con páginas de otro PDF, los nombres de destinos, capas, campos y etiquetas son de su documento: hay que traducirlos (`appendPages`).

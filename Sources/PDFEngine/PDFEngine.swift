@@ -75,11 +75,14 @@ public struct RenderedPage: @unchecked Sendable {
         }
     }
 
-    /// La contraseña en UTF-8 y, para los PDF antiguos, en Latin-1.
+    /// La contraseña en UTF-8 ; para los PDF antiguos, en Latin-1.
     private nonisolated static func encodings(of password: String?) -> [[CChar]?] {
         guard let password else { return [nil] }
-        return [String.Encoding.utf8, .isoLatin1].compactMap { password.data(using: $0)?.map { CChar(bitPattern: $0) } }
-            .map { $0 + [0] }
+        var all = [password.data(using: .utf8), password.data(using: .isoLatin1)].compactMap { $0 }
+        // La forma en la que se guardan las contraseñas modernas (véase CopyOptions).
+        let normal = Data(password.precomposedStringWithCompatibilityMapping.utf8)
+        if !all.contains(normal) { all.append(normal) }
+        return all.map { $0.map { CChar(bitPattern: $0) } + [0] }
     }
 
     /// PDF nuevo con solo las páginas indicadas y en ese orden, ya comprobado. No bloquea el dibujo de páginas.

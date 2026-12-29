@@ -177,6 +177,10 @@ enum TextEntry {
     /// Se está eligiendo cómo dividirlo.
     var isChoosingSplit = false
     var savedCopy: URL?
+    /// Lo que ha cambiado en la última copia: tamaño o contraseña.
+    private(set) var savedNote: String?
+    /// Se están eligiendo el tamaño y la contraseña de la copia.
+    var isChoosingCopy = false
     private(set) var isLoading = false
     private(set) var currentPage = 0
     /// Páginas elegidas en las miniaturas, por su posición original. Incluye siempre la que se ve.
@@ -938,15 +942,16 @@ enum TextEntry {
     // MARK: Guardar
 
     /// Guarda una copia en la carpeta. Devuelve si se ha podido.
-    @discardableResult func saveCopy(in folder: URL) async -> Bool {
+    @discardableResult func saveCopy(in folder: URL, options: CopyOptions = CopyOptions()) async -> Bool {
         guard let revision, !isSaving, !isEditing else { return false }
         isSaving = true
         defer { isSaving = false }
         let document = revision.document, name = document.name
         do {
-            let data = try await document.engine.export(pages: revision.pages)
+            let data = try await document.engine.export(pages: revision.pages, options: options)
             let url = try await Task.detached { try CopyWriter.write(data, copyOf: name, in: folder) }.value
             if document.fileID == self.document?.fileID { savedID = revision.id }
+            savedNote = Self.note(for: options, before: document.engine.byteCount, after: data.count)
             savedCopy = url
             return true
         } catch {
@@ -954,6 +959,21 @@ enum TextEntry {
             errorMessage = Self.saveMessage(for: error, folder: folder)
             return false
         }
+    }
+
+    static func fileSize(_ bytes: Int) -> String { Int64(bytes).formatted(.byteCount(style: .file)) }
+
+    private static func note(for options: CopyOptions, before: Int, after: Int) -> String? {
+        var parts: [String] = []
+        if options.size != .same {
+            parts.append(after < before ? "Ocupa \(fileSize(after)); antes, \(fileSize(before))." : "No se ha podido reducir más: ya estaba bien comprimido.")
+        }
+        switch options.protection {
+        case .keep: break
+        case .password: parts.append("Se abre con la contraseña que has elegido.")
+        case .none: parts.append("Se abre sin contraseña.")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     /// Guarda en un PDF nuevo solo unas páginas. No cuenta como guardar los cambios del documento.
@@ -965,6 +985,7 @@ enum TextEntry {
         let document = revision.document, name = CopyWriter.baseName(of: document.name) + " - " + Self.describe(positions)
         do {
             let data = try await document.engine.export(pages: positions.map { revision.pages[$0] })
+            savedNote = nil
             savedCopy = try await Task.detached { try CopyWriter.write(data, named: name, in: folder) }.value
             return true
         } catch {
@@ -1036,7 +1057,9 @@ enum TextEntry {
         }
         splitTask = task
         do {
-            savedCopy = try await task.value
+            let folder = try await task.value
+            savedNote = nil
+            savedCopy = folder
             return true
         } catch is CancellationError {
             return false

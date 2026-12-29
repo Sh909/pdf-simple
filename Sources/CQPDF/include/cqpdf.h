@@ -93,6 +93,10 @@ typedef struct { int page, annotation; double size, x, y; const uint32_t *text; 
 /// En casillas y opciones, `values` es el estado que se activa (ninguno: desactivar); `lines` y `font` son para los demás campos.
 int cq_fill_field(const uint8_t *pdf, size_t size, const char *password, int page, int annotation, const char *name, const char *const *values, size_t count,
                   const cq_line *lines, size_t lineCount, const cq_new_font *font, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Última pasada a la copia. `reduceSize`: quita datos internos y comprime más; con `dpi` > 0, también baja la resolución de las imágenes.
+enum { cq_keep_protection = 0, cq_protect = 1, cq_unprotect = 2 };
+int cq_finish(const uint8_t *pdf, size_t size, const char *password, int reduceSize, double dpi, int quality, int protection, const char *newPassword, const char *ownerPassword,
+              uint8_t **out, size_t *outSize, char *err, size_t errSize);
 void cq_free(uint8_t *p);
 #ifdef __cplusplus
 }

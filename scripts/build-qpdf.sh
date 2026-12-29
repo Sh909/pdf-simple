@@ -50,6 +50,7 @@ for l in qpdf jpeg; do
   lipo -create "$a" "$x" -output "$OUT/lib/lib$l.a"
 done
 cp -R "$TMP/qpdf-$QPDF/include/qpdf" "$OUT/include/"
+cp "$TMP"/arm64/out/include/j*.h "$OUT/include/"  # las usa CQPDF para volver a comprimir imágenes
 cp "$TMP/qpdf-$QPDF/LICENSE.txt" "$OUT/licenses/qpdf.txt"
 cp "$TMP/qpdf-$QPDF/NOTICE.md" "$OUT/licenses/qpdf-NOTICE.md"
 cp "$TMP/libjpeg-turbo-$JPEG/LICENSE.md" "$OUT/licenses/libjpeg-turbo.md"

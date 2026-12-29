@@ -23,6 +23,8 @@ import SwiftUI
                 Button("Cerrar") { closeKeyWindow() }.keyboardShortcut("w")
                 Button("Guardar copia…") { Task { await model.chooseFolderAndSave() } }.keyboardShortcut("s")
                     .disabled(model.document == nil || model.isSaving || model.isEditing)
+                Button("Reducir o proteger la copia…") { Task { await model.chooseCopyOptions() } }.keyboardShortcut("s", modifiers: [.command, .shift])
+                    .disabled(model.document == nil || model.isSaving || model.isEditing)
                 Button("Dividir en varios PDF…") { model.isChoosingSplit = true }.disabled(!model.canSplit)
             }
             CommandGroup(replacing: .undoRedo) {
