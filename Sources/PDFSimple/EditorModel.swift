@@ -555,7 +555,7 @@ enum TextEntry {
 
     // MARK: Añadir
 
-    private static let cannotAdd = L("La estructura de esta página no permite añadir nada con seguridad. El documento no ha cambiado.")
+    private static var cannotAdd: String { L("La estructura de esta página no permite añadir nada con seguridad. El documento no ha cambiado.") }
 
     /// Espera a que el usuario elija dónde escribir. Repetirlo lo cancela.
     func startPlacingText() async {
@@ -637,7 +637,7 @@ enum TextEntry {
 
     // MARK: Anotar
 
-    private static let cannotAnnotate = L("Este PDF no permite añadir anotaciones con seguridad. El documento no ha cambiado.")
+    private static var cannotAnnotate: String { L("Este PDF no permite añadir anotaciones con seguridad. El documento no ha cambiado.") }
 
     /// Marca la línea seleccionada o, si no hay ninguna, espera a que el usuario pase el ratón por el texto.
     func startMarking(_ mark: Mark? = nil) async {

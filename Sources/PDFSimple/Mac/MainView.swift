@@ -94,8 +94,11 @@ struct MainView: View {
             } description: {
                 Text(L("Arrastra un PDF aquí o ábrelo desde tu Mac."))
             } actions: {
-                Button(L("Abrir PDF…")) { model.chooseFile() }.buttonStyle(.borderedProminent)
-                Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }
+                HStack(spacing: 16) {
+                    Button(L("Abrir PDF…")) { model.chooseFile() }.buttonStyle(.borderedProminent)
+                    Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }
+                    LanguageMenu().menuStyle(.borderlessButton).fixedSize()
+                }
             }
         }
     }

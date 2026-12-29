@@ -90,7 +90,8 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Pasa a cada vista el documento y sus páginas juntos. Si una vista lee uno del modelo y recibe el otro, puede mezclar dos PDF y cerrar la app.
 - `onMove` puede avisar solo de la página arrastrada aunque haya varias seleccionadas: usa `targets(at:)`.
 - El campo de búsqueda convive con los menús: ⌘Z actúa sobre él si tiene el cursor (`isTyping`).
-- El idioma se decide en `Language`, antes de cargar la interfaz (`Launch.main`): el principal del dispositivo o inglés. Usa `L`, no `Text("…")` a secas.
+- El idioma lo lleva `LanguageSettings`: el elegido en la app, el principal del dispositivo o inglés. Usa `L`, no `Text("…")` a secas.
+- El idioma puede cambiar con la app abierta: no guardes un texto de `L` en un `static let` ni fuera de una vista sin rehacerlo al cambiar.
 - Un diálogo borra su petición al cerrarse, antes de ejecutar tareas del botón: pasa los datos al botón.
 
 ## Particularidades de iPhone y iPad

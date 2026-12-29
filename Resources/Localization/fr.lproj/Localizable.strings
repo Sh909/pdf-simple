@@ -320,3 +320,6 @@
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Voulez-vous enregistrer une copie de « %@ » avec les modifications ?";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Ouvrez-le depuis Fichiers. L’original n’est jamais modifié : une copie est toujours enregistrée.";
 "⌘Intro para guardar" = "⌘Retour pour enregistrer";
+"Idioma" = "Langue";
+"El del dispositivo" = "Celle de l’appareil";
+"Los menús del sistema cambian al volver a abrir la app." = "Les menus du système changent à la réouverture de l’app.";

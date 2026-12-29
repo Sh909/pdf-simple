@@ -165,7 +165,10 @@ struct MainView: View {
                 Menu(L("Anotar y firmar"), systemImage: "highlighter") { AnnotationCommands(model: model) }
             }
         } else {
-            ToolbarItem(placement: .topBarTrailing) { Button(L("Acerca de"), systemImage: "info.circle") { showsAbout = true } }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                LanguageMenu()
+                Button(L("Acerca de"), systemImage: "info.circle") { showsAbout = true }
+            }
         }
     }
 
@@ -183,6 +186,7 @@ struct MainView: View {
             Button(L("Abrir otro PDF…"), systemImage: "folder") { model.chooseFile() }
             Button(L("Unir varios PDF…"), systemImage: "doc.on.doc") { model.chooseFilesAndMerge() }
             Button(L("Cerrar"), systemImage: "xmark") { Task { await model.confirmAndClose() } }
+            LanguageMenu()
             Button(L("Acerca de PDF Simple"), systemImage: "info.circle") { showsAbout = true }
         }
     }

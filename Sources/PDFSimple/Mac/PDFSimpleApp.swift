@@ -13,6 +13,7 @@ struct PDFSimpleApp: App {
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button(L("Acerca de PDF Simple")) { delegate.about.show() }
+                LanguageMenu()
             }
             // No hay libro de ayuda: el comando estándar solo mostraría un error.
             CommandGroup(replacing: .help) {}

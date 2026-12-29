@@ -23,7 +23,7 @@ struct License: Identifiable, Hashable {
         }.sorted { ($0.rank, $0.name.lowercased()) < ($1.rank, $1.name.lowercased()) }
     }
 
-    private static let names = ["pdfium": "PDFium", "qpdf-NOTICE": L("qpdf (avisos)"), "pdfium-binaries": "PDFium (binarios)"]
+    private static var names: [String: String] { ["pdfium": "PDFium", "qpdf-NOTICE": L("qpdf (avisos)"), "pdfium-binaries": "PDFium (binarios)"] }
     /// Primero la app y lo principal; después, lo que va dentro de PDFium.
     private var rank: Int { ["PDF Simple", "PDFium", "PDFium (binarios)", "qpdf", L("qpdf (avisos)"), L("Fuentes Liberation")].firstIndex(of: name) ?? 99 }
 }

@@ -47,13 +47,14 @@ struct AboutView: View {
         if panel == nil {
             let new = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 660, height: 480),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-            new.title = L("Acerca de PDF Simple")
-            new.contentView = NSHostingView(rootView: AboutView(licenses: License.all()))
             new.isReleasedWhenClosed = false
             new.hidesOnDeactivate = false
             new.center()
             panel = new
         }
+        // El idioma ha podido cambiar desde la última vez.
+        panel?.title = L("Acerca de PDF Simple")
+        panel?.contentView = NSHostingView(rootView: AboutView(licenses: License.all()))
         panel?.makeKeyAndOrderFront(nil)
     }
 }

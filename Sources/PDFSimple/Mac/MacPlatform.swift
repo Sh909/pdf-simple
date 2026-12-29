@@ -5,10 +5,10 @@ import UniformTypeIdentifiers
 
 /// Lo que cambia entre el Mac y el iPhone o el iPad para las vistas y el modelo que comparten.
 @MainActor enum Platform {
-    static let privacy = L("Todo se hace en tu Mac. El PDF original nunca se modifica.")
-    static let keepSignature = L("Guardarla en este Mac para la próxima vez")
-    static let drawingHint = L("Dibuja aquí con el ratón o el trackpad")
-    static let recognizeHint = L("Para buscar en él, usa Página › Reconocer texto.")
+    static var privacy: String { L("Todo se hace en tu Mac. El PDF original nunca se modifica.") }
+    static var keepSignature: String { L("Guardarla en este Mac para la próxima vez") }
+    static var drawingHint: String { L("Dibuja aquí con el ratón o el trackpad") }
+    static var recognizeHint: String { L("Para buscar en él, usa Página › Reconocer texto.") }
 
     static func copy(_ text: String) {
         NSPasteboard.general.clearContents()

@@ -320,3 +320,6 @@
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Vrei să salvezi o copie a fișierului „%@” cu modificările?";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Deschide-l din Fișiere. Originalul nu este modificat niciodată: se salvează mereu o copie.";
 "⌘Intro para guardar" = "⌘Return pentru salvare";
+"Idioma" = "Limbă";
+"El del dispositivo" = "Cea a dispozitivului";
+"Los menús del sistema cambian al volver a abrir la app." = "Meniurile sistemului se schimbă când redeschizi aplicația.";

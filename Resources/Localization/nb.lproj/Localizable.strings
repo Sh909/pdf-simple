@@ -320,3 +320,6 @@
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Vil du lagre en kopi av «%@» med endringene?";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Åpne en fra Filer. Originalen endres aldri: det lagres alltid en kopi.";
 "⌘Intro para guardar" = "⌘Retur for å lagre";
+"Idioma" = "Språk";
+"El del dispositivo" = "Samme som enheten";
+"Los menús del sistema cambian al volver a abrir la app." = "Systemmenyene endres når du åpner appen på nytt.";

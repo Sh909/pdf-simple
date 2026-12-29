@@ -89,6 +89,8 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
         // Girada: la imagen anterior ya no sirve, porque la página tiene otra forma.
         let resized = edited && document.pageSizes[page] != self.document?.pageSizes[page]
         self.zoom = zoom
+        // Ha cambiado el idioma: lo que dice VoiceOver se rehace.
+        if !changed, pageView.accessibilityLabel != label { pageView.updateAccessibility() }
         pageView.accessibilityLabel = label
         self.document = document
         pageView.findSpan = { [weak self] start, end in

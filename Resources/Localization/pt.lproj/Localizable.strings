@@ -320,3 +320,6 @@
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Quer guardar uma cópia de “%@” com as alterações?";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Abra-o a partir da app Ficheiros. O original nunca é modificado: guarda-se sempre uma cópia.";
 "⌘Intro para guardar" = "⌘Return para guardar";
+"Idioma" = "Idioma";
+"El del dispositivo" = "O do dispositivo";
+"Los menús del sistema cambian al volver a abrir la app." = "Os menus do sistema mudam quando voltar a abrir a app.";

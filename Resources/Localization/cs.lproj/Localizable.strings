@@ -320,3 +320,6 @@
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Chcete uložit kopii souboru „%@“ se změnami?";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Otevřete ho z aplikace Soubory. Originál se nikdy nemění: vždy se ukládá kopie.";
 "⌘Intro para guardar" = "⌘Return pro uložení";
+"Idioma" = "Jazyk";
+"El del dispositivo" = "Podle zařízení";
+"Los menús del sistema cambian al volver a abrir la app." = "Systémové nabídky se změní po opětovném otevření aplikace.";

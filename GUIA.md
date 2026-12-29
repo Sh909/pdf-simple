@@ -354,6 +354,7 @@ Límites:
 ### Fase 18: idiomas
 - [x] Los 15 idiomas de Studiario: español, inglés, portugués, italiano, francés, alemán, griego, neerlandés, danés, noruego, polaco, checo, rumano, japonés y coreano.
 - [x] La app usa el idioma principal del dispositivo y, si no está, inglés.
+- [x] Se puede elegir otro idioma dentro de la app (`LanguageMenu`): cambia al momento y se recuerda.
 - [x] Un test comprueba que cada texto del código está en todos los idiomas, con los mismos huecos.
 - [ ] Revisión de las traducciones por hablantes nativos.
 
@@ -361,7 +362,9 @@ Decisiones:
 - La clave es el texto en español. Las traducciones son archivos `.strings`, que se copian tal cual: no hace falta Xcode.
 - El sistema pasaría al segundo idioma del usuario si el primero no está. `Language.alignSystem` lo evita, también en los menús y paneles de Apple, sin guardar nada en las preferencias.
 - También se traducen los nombres de las copias («- editado», «- edited»).
-- No hay selector propio: se puede elegir otro idioma para la app en los ajustes del sistema.
+- El idioma elegido se guarda en `AppleLanguages`, la misma preferencia que usa la pantalla de Ajustes del sistema: las dos coinciden.
+- Los menús y paneles de Apple (Copiar, Pegar, elegir archivos) no cambian hasta volver a abrir la app.
+- iOS no deja leer los idiomas del dispositivo mientras la app tiene uno elegido: `choose` quita primero el elegido.
 
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.

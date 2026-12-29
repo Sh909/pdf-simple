@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import os
 import Testing
 @testable import PDFEngine
 @testable import PDFSimple
@@ -85,8 +87,8 @@ private func literals(_ source: String) -> [(text: String, isLocalized: Bool, li
         for file in files where file.pathExtension == "swift" {
             for literal in literals(try String(contentsOf: file, encoding: .utf8)) {
                 if literal.isLocalized { used.insert(literal.text) }
-                // Nombres de carpetas y errores internos, que no se ven.
-                else if literal.text.contains(/[áéíóúñÁÉÍÓÚÑ¿¡«]|^[A-ZÁÉÍÓÚ][a-záéíóúñ]+ [a-záéíóúñ]+/), !literal.line.contains(/PDFError\.|appendingPathComponent\($/) {
+                // Nombres de carpetas y errores internos, que no se ven, y «Español», que no se traduce.
+                else if literal.text.contains(/[áéíóúñÁÉÍÓÚÑ¿¡«]|^[A-ZÁÉÍÓÚ][a-záéíóúñ]+ [a-záéíóúñ]+/), !literal.line.contains(/PDFError\.|appendingPathComponent\($/), literal.text != Language.spanish.name {
                     loose.append("\(file.lastPathComponent): \(literal.text)")
                 }
             }
@@ -123,6 +125,53 @@ private func literals(_ source: String) -> [(text: String, isLocalized: Bool, li
             #expect(CopyWriter.baseName(of: "Libro - \(mark) 2.pdf", mark: mark) == "Libro")
             for name in [mark, L("\(base) - dividido", in: bundle), L("\(base) - parte \(part)", in: bundle), L("página \(list)", in: bundle), L("páginas \(list)", in: bundle)] {
                 #expect(!name.contains("/") && !name.contains(":") && !name.hasPrefix("."), "\(language): \(name)")
+            }
+        }
+    }
+
+    /// Elegir un idioma cambia los textos, avisa a las vistas y se recuerda; volver al del dispositivo borra la elección.
+    @Test func theChosenLanguageIsAppliedAndRemembered() throws {
+        let domain = "local.pdfsimple.tests.\(UUID().uuidString)", device = ["fr-FR", "es-ES"], resources = try #require(Bundle(url: folder))
+        defer { UserDefaults.standard.removePersistentDomain(forName: domain) }
+        func saved() -> [String]? { UserDefaults.standard.persistentDomain(forName: domain)?["AppleLanguages"] as? [String] }
+        let settings = LanguageSettings(domain: domain, preferred: device, resources: resources)
+        #expect(settings.chosen == nil && settings.current == .french && L("Guardar", in: settings.bundle) == "Enregistrer")
+
+        let changes = OSAllocatedUnfairLock(initialState: 0)
+        withObservationTracking { _ = L("Guardar", in: settings.bundle) } onChange: { changes.withLock { $0 += 1 } }
+        settings.choose(.japanese, device: device)
+        #expect(changes.withLock { $0 } == 1)
+        #expect(settings.chosen == .japanese && L("Guardar", in: settings.bundle) == "保存" && saved() == ["ja", "fr-FR", "es-ES"])
+
+        // Al volver a abrir la app, el sistema pone delante lo guardado.
+        let reopened = LanguageSettings(domain: domain, preferred: try #require(saved()), resources: resources)
+        #expect(reopened.chosen == .japanese && reopened.current == .japanese)
+        settings.choose(.portuguese, device: device)
+        #expect(saved()?.first == "pt-PT" && Language(preferred: saved() ?? []) == .portuguese)
+        settings.choose(nil, device: device)
+        #expect(settings.chosen == nil && settings.current == .french && saved() == nil)
+        settings.choose(nil, device: ["zh-Hans", "es"])
+        #expect(settings.current == .english)
+    }
+
+    #if os(iOS)
+    /// iOS no deja leer aparte los idiomas del dispositivo: lo elegido antes no debe contarse como uno de ellos.
+    @Test func goesBackToTheLanguageOfTheDevice() {
+        let settings = LanguageSettings(), device = settings.current, other: Language = device == .greek ? .polish : .greek
+        settings.choose(other)
+        settings.choose(nil)
+        #expect(settings.chosen == nil && settings.current == device)
+    }
+    #endif
+
+    @Test func languagesAreListedByTheirOwnName() { #expect(Set(Language.allCases.map(\.name)).count == 15) }
+
+    /// Un texto guardado en una constante no cambiaría con el idioma.
+    @Test func noTextIsFrozen() throws {
+        let files = try #require(FileManager.default.enumerator(at: project.appendingPathComponent("Sources/PDFSimple"), includingPropertiesForKeys: nil)).compactMap { $0 as? URL }
+        for file in files where file.pathExtension == "swift" {
+            for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") {
+                #expect(!line.contains(/static let .*[^A-Za-z]L\("/), "\(file.lastPathComponent): \(line)")
             }
         }
     }

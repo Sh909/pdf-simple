@@ -320,3 +320,6 @@
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Vil du gemme en kopi af “%@” med ændringerne?";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Åbn en fra Arkiver. Originalen ændres aldrig: der gemmes altid en kopi.";
 "⌘Intro para guardar" = "⌘Retur for at gemme";
+"Idioma" = "Sprog";
+"El del dispositivo" = "Samme som enheden";
+"Los menús del sistema cambian al volver a abrir la app." = "Systemmenuer skifter, når du åbner appen igen.";

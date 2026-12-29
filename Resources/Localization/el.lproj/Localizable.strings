@@ -320,3 +320,6 @@
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Θέλετε να αποθηκεύσετε ένα αντίγραφο του «%@» με τις αλλαγές;";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Ανοίξτε το από τα Αρχεία. Το πρωτότυπο δεν τροποποιείται ποτέ: αποθηκεύεται πάντα ένα αντίγραφο.";
 "⌘Intro para guardar" = "⌘Return για αποθήκευση";
+"Idioma" = "Γλώσσα";
+"El del dispositivo" = "Της συσκευής";
+"Los menús del sistema cambian al volver a abrir la app." = "Τα μενού του συστήματος αλλάζουν όταν ανοίξετε ξανά την εφαρμογή.";

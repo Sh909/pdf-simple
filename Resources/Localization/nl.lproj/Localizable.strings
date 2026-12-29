@@ -320,3 +320,6 @@
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Wil je een kopie van ‘%@’ met de wijzigingen bewaren?";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Open er een via Bestanden. Het origineel wordt nooit gewijzigd: er wordt altijd een kopie bewaard.";
 "⌘Intro para guardar" = "⌘Return om te bewaren";
+"Idioma" = "Taal";
+"El del dispositivo" = "Die van het apparaat";
+"Los menús del sistema cambian al volver a abrir la app." = "Systeemmenu’s veranderen als je de app opnieuw opent.";

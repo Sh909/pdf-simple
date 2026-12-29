@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
     }
     static var keepSignature: String { isPad ? L("Guardarla en este iPad para la próxima vez") : L("Guardarla en este iPhone para la próxima vez") }
     static var drawingHint: String { isPad ? L("Dibuja aquí con el dedo o el Apple Pencil") : L("Dibuja aquí con el dedo") }
-    static let recognizeHint = L("Para buscar en él, usa Reconocer texto, en el menú Página.")
+    static var recognizeHint: String { L("Para buscar en él, usa Reconocer texto, en el menú Página.") }
 
     static func copy(_ text: String) { UIPasteboard.general.string = text }
     static func selectAll() { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }

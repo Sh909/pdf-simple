@@ -320,3 +320,6 @@
 "¿Quieres guardar una copia de «%@» con los cambios?" = "변경사항이 포함된 ‘%@’의 사본을 저장하겠습니까?";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "파일 앱에서 여십시오. 원본은 절대 수정되지 않으며 항상 사본이 저장됩니다.";
 "⌘Intro para guardar" = "저장하려면 ⌘Return";
+"Idioma" = "언어";
+"El del dispositivo" = "기기와 동일";
+"Los menús del sistema cambian al volver a abrir la app." = "시스템 메뉴는 앱을 다시 열면 변경됩니다.";

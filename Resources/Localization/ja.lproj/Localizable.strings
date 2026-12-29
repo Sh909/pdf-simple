@@ -320,3 +320,6 @@
 "¿Quieres guardar una copia de «%@» con los cambios?" = "変更を加えた“%@”のコピーを保存しますか？";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "「ファイル」から開いてください。元のファイルは変更されず、必ずコピーが保存されます。";
 "⌘Intro para guardar" = "⌘Returnで保存";
+"Idioma" = "言語";
+"El del dispositivo" = "デバイスと同じ";
+"Los menús del sistema cambian al volver a abrir la app." = "システムのメニューは、アプリを開き直すと変わります。";
