@@ -41,7 +41,7 @@ final class ElementAccessibility: NSAccessibilityElement {
     }
     override func accessibilityHelp() -> String? {
         if !element.isEditable { return L("No se puede editar") }
-        if case .annotation = element.kind { return L("Pulsa para seleccionarla. Suprimir la quita.") }
+        if case .annotation = element.kind { return element.isMovable ? L("Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita.") : L("Pulsa para seleccionarla. Suprimir la quita.") }
         return element.kind == .image ? L("Pulsa para seleccionarla. Las flechas la mueven.") : L("Pulsa para seleccionarlo. Intro lo edita y las flechas lo mueven.")
     }
     override func isAccessibilitySelected() -> Bool { view?.selected == element }
@@ -71,7 +71,8 @@ final class ElementAccessibility: NSAccessibilityElement {
                     action(L("Borrar")) { view, _ in view.deleteSelection() }]
         case .annotation(let annotation):
             let remove = action(L("Quitar")) { view, _ in view.deleteSelection() }
-            return annotation.type == .other ? [remove] : [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }, remove]
+            if annotation.isResizable { return [action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, remove] }
+                return !annotation.hasComment ? [remove] : [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }, remove]
         case .group: return nil
         }
     }

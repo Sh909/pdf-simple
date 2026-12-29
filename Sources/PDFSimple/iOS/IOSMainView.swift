@@ -27,6 +27,7 @@ struct MainView: View {
         .sheet(isPresented: $model.isChoosingCopy) { if let document = model.document { CopySheet(model: model, engine: document.engine) } }
         .sheet(item: $model.noteRequest) { NoteSheet(model: model, request: $0) }
         .sheet(isPresented: $model.isCreatingSignature) { SignatureSheet(model: model) }
+        .sheet(isPresented: $model.isChoosingStamp) { StampSheet(model: model) }
         .sheet(item: $model.photoRequest) { PhotoSheet(model: model, request: $0) }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: \.isPDF) else {
@@ -62,7 +63,8 @@ struct MainView: View {
                     } else {
                         PageCanvas(model: model, document: document, page: model.pages[model.currentPage],
                                    label: L("Página \(model.currentPage + 1) de \(model.pageCount)"), zoom: model.zoom, selection: model.selection,
-                                   tool: model.tool, mark: model.mark, markColor: model.markColor, redactionMode: model.redactionMode, newTextStyle: model.newTextStyle,
+                                   tool: model.tool, mark: model.mark, markColor: model.markColor, redactionMode: model.redactionMode, drawingStyle: model.drawingStyle,
+                                   drafts: model.drafts.filter { $0.page == model.pages[model.currentPage] }.map(\.drawing), newTextStyle: model.newTextStyle,
                                    matches: model.search.matches(on: model.pages[model.currentPage]), currentMatch: model.search.currentResult)
                     }
                 }
@@ -112,6 +114,7 @@ struct MainView: View {
     @ViewBuilder private var formatBar: some View {
         if model.tool == .mark { MarkBar(model: model) }
         else if model.tool == .redact { RedactionBar(model: model) }
+        else if model.tool == .draw { DrawingBar(model: model) }
         else if let format = model.textFormat {
             ViewThatFits(in: .horizontal) {
                 TextStyleBar(model: model, format: format)
@@ -126,6 +129,7 @@ struct MainView: View {
         case .note: L("Toca donde quieras poner la nota.")
         case .mark: model.hint ?? L("Pasa el dedo por el texto. Con dos dedos se desplaza la página.")
         case .redact: model.hint ?? (model.redactionMode == .text ? L("Pasa el dedo por el texto que quieras eliminar. Con dos dedos se desplaza la página.") : L("Dibuja con el dedo un recuadro sobre lo que quieras eliminar. Con dos dedos se desplaza la página."))
+        case .draw: model.hint ?? L("Dibuja con el dedo. Con dos dedos se desplaza la página.")
         case .none: model.selectionNotice ?? model.hint
         }
     }

@@ -101,6 +101,46 @@ void addNote(QPDF &pdf, int index, const double *m, const char *text) {
     append(pdf, page, a, box, s, OH::newDictionary());
 }
 
+void addDrawing(QPDF &pdf, int index, cq_drawing const &d) {
+    static const char *const names[] = {"/Line", "/Line", "/Square", "/Circle", "/Ink", "/Stamp"};
+    if (d.kind < cq_line_shape || d.kind > cq_stamp || !(d.box[2] > d.box[0]) || !(d.box[3] > d.box[1])) throw std::runtime_error("dibujo no válido");
+    auto page = pageAt(pdf, index);
+    Box box; box.add(d.box[0], d.box[1]); box.add(d.box[2], d.box[3]);
+    auto color = OH::newArray({OH::newReal(d.color[0], 4), OH::newReal(d.color[1], 4), OH::newReal(d.color[2], 4)});
+    auto a = OH::newDictionary();
+    a.replaceKey("/Subtype", OH::newName(names[d.kind]));
+    a.replaceKey("/C", color);
+    if (d.kind != cq_stamp) {
+        auto border = OH::newDictionary();
+        border.replaceKey("/W", OH::newReal(d.width, 4));
+        a.replaceKey("/BS", border);
+    }
+    auto strokes = OH::newArray();
+    const double *p = d.points;
+    for (size_t i = 0; i < d.strokes; ++i) {
+        auto stroke = OH::newArray();
+        for (size_t k = 0; k < d.lengths[i]; ++k) stroke.appendItem(OH::newReal(*p++, 3));
+        strokes.appendItem(stroke);
+    }
+    if (d.kind == cq_line_shape || d.kind == cq_arrow) {
+        if (d.strokes != 1 || d.lengths[0] != 4) throw std::runtime_error("línea no válida");
+        a.replaceKey("/L", strokes.getArrayItem(0));
+        if (d.kind == cq_arrow) {
+            a.replaceKey("/LE", OH::parse("[/None /ClosedArrow]"));
+            a.replaceKey("/IC", color); // punta rellena
+            a.replaceKey("/IT", OH::newName("/LineArrow"));
+            a.replaceKey("/Subj", OH::newString("Arrow")); // PDFium no sabe leer lo anterior
+        }
+    } else if (d.kind == cq_ink) {
+        if (d.strokes == 0) throw std::runtime_error("trazo no válido");
+        a.replaceKey("/InkList", strokes);
+    } else if (d.kind == cq_stamp) {
+        a.replaceKey("/Name", OH::newName("/Custom")); // sin nombre se entendería «Borrador»
+    }
+    if (d.text) a.replaceKey("/Contents", OH::newUnicodeString(d.text));
+    append(pdf, page, a, box, d.drawing, OH::newDictionary());
+}
+
 std::vector<OH> annotations(OH page, int index, int expected) {
     auto list = page.getKey("/Annots");
     auto all = list.isArray() ? list.getArrayAsVector() : std::vector<OH>();
@@ -118,6 +158,42 @@ void setText(QPDF &pdf, int index, int which, int expected, const char *text) {
     if (popup.isDictionary()) { popup.removeKey("/Contents"); popup.removeKey("/RC"); }
 }
 
+/// El dibujo se ajusta solo al recuadro (`/Rect`). Las coordenadas propias se cambian también: otros programas lo vuelven a dibujar con ellas.
+void moveAnnotation(QPDF &pdf, int index, int which, int expected, const double *scale, const double *offset) {
+    auto a = annotations(pageAt(pdf, index), which, expected)[size_t(which)];
+    if (!(scale[0] > 0) || !(scale[1] > 0)) throw std::runtime_error("tamaño no válido");
+    auto moved = [&](OH list) {
+        auto all = list.getArrayAsVector(), result = std::vector<OH>();
+        for (size_t i = 0; i < all.size(); ++i) {
+            if (!all[i].isNumber()) throw std::runtime_error("coordenadas no válidas");
+            result.push_back(OH::newReal(all[i].getNumericValue() * scale[i % 2] + offset[i % 2], 4));
+        }
+        return OH::newArray(result);
+    };
+    auto rect = a.getKey("/Rect");
+    if (!rect.isArray() || rect.getArrayNItems() != 4) throw std::runtime_error("anotación sin recuadro");
+    a.replaceKey("/Rect", moved(rect));
+    for (auto key : {"/L", "/Vertices", "/CL", "/QuadPoints"}) if (a.getKey(key).isArray()) a.replaceKey(key, moved(a.getKey(key)));
+    if (auto ink = a.getKey("/InkList"); ink.isArray()) {
+        auto strokes = OH::newArray();
+        for (auto &s : ink.getArrayAsVector()) strokes.appendItem(s.isArray() ? moved(s) : s);
+        a.replaceKey("/InkList", strokes);
+    }
+    if (scale[0] != 1 || scale[1] != 1) {
+        if (auto inner = a.getKey("/RD"); inner.isArray()) {
+            auto list = OH::newArray(); int i = 0;
+            for (auto &n : inner.getArrayAsVector()) list.appendItem(OH::newReal((n.isNumber() ? n.getNumericValue() : 0) * scale[i++ % 2], 4));
+            a.replaceKey("/RD", list);
+        }
+        if (auto border = a.getKey("/BS"); border.isDictionary() && border.getKey("/W").isNumber()) {
+            auto copy = border.shallowCopy();
+            copy.replaceKey("/W", OH::newReal(border.getKey("/W").getNumericValue() * std::sqrt(scale[0] * scale[1]), 4));
+            a.replaceKey("/BS", copy);
+        }
+    }
+    a.replaceKey("/M", now());
+}
+
 void deleteAnnotation(QPDF &pdf, int index, int which, int expected) {
     auto page = pageAt(pdf, index);
     annotations(page, which, expected);
@@ -132,6 +208,13 @@ int cq_add_mark(const uint8_t *p, size_t n, const char *password, int page, int 
 int cq_add_note(const uint8_t *p, size_t n, const char *password, int page, const double *matrix, const char *text,
                 uint8_t **out, size_t *on, char *err, size_t en) {
     return rewrite(p, n, password, [&](QPDF &pdf) { addNote(pdf, page, matrix, text); }, out, on, err, en);
+}
+int cq_add_drawing(const uint8_t *p, size_t n, const char *password, int page, const cq_drawing *drawing, uint8_t **out, size_t *on, char *err, size_t en) {
+    return rewrite(p, n, password, [&](QPDF &pdf) { addDrawing(pdf, page, *drawing); }, out, on, err, en);
+}
+int cq_move_annotation(const uint8_t *p, size_t n, const char *password, int page, int index, int expected, const double *scale, const double *offset,
+                       uint8_t **out, size_t *on, char *err, size_t en) {
+    return rewrite(p, n, password, [&](QPDF &pdf) { moveAnnotation(pdf, page, index, expected, scale, offset); }, out, on, err, en);
 }
 int cq_set_annotation_text(const uint8_t *p, size_t n, const char *password, int page, int index, int expected, const char *text,
                            uint8_t **out, size_t *on, char *err, size_t en) {

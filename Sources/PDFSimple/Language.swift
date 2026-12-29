@@ -44,6 +44,9 @@ enum Language: String, CaseIterable, Sendable {
     /// Como lo escribe el sistema. Para Apple, «pt» a secas es el portugués de Brasil.
     fileprivate var tag: String { self == .portuguese ? "pt-PT" : rawValue }
 
+    /// Para escribir fechas.
+    var locale: Locale { Locale(identifier: tag) }
+
     /// Textos del idioma. nil si la app no los lleva, como en los tests: se ve la clave, que es el texto en español.
     func bundle(in resources: Bundle = .main) -> Bundle? {
         resources.path(forResource: rawValue, ofType: "lproj").flatMap(Bundle.init(path:))

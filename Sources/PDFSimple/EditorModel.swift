@@ -160,12 +160,30 @@ enum TextEntry {
     /// El próximo clic en la página coloca un texto nuevo.
     var isPlacingText: Bool { tool == .text }
     /// Qué hace el ratón sobre la página, además de seleccionar.
-    enum Tool { case none, text, mark, note, redact }
+    enum Tool { case none, text, mark, note, redact, draw }
     /// Elegir una herramienta es ponerse a editar.
     private(set) var tool = Tool.none { didSet { if tool != .none { isReading = false } } }
     /// Marca y color que se usan al resaltar.
     var mark = Mark.highlight
     var markColor = MarkColor.yellow
+    /// Forma, color y grosor de lo que se dibuja.
+    var drawingStyle = Drawing.Style() { didSet { if drawingStyle != oldValue { releaseDrawing() } } }
+    /// Dibujo que aún no está en la imagen de la página.
+    struct Draft: Identifiable, Equatable {
+        let id = UUID()
+        let page: Int
+        var drawing: Drawing
+        /// Aún puede recibir más trazos.
+        var isOpen: Bool
+        /// Ya está en el documento.
+        var isApplied = false
+    }
+    private(set) var drafts: [Draft] = []
+    @ObservationIgnored private var draftTask: Task<Void, Never>?
+    @ObservationIgnored private var draftTimer: Task<Void, Never>?
+    /// Los trazos hechos con menos de esta pausa forman un solo dibujo.
+    @ObservationIgnored var strokePause = Duration.milliseconds(900)
+    var isChoosingStamp = false
     /// Qué se censura al arrastrar: letras o un rectángulo.
     enum RedactionMode: CaseIterable { case text, area }
     var redactionMode = RedactionMode.text
@@ -267,13 +285,13 @@ enum TextEntry {
 
     var pages: [Int] { revision?.pages ?? [] }
     var pageCount: Int { pages.count }
-    var hasUnsavedChanges: Bool { revision.map { $0.id != savedID || pendingFills > 0 } ?? false }
+    var hasUnsavedChanges: Bool { revision.map { $0.id != savedID || pendingFills > 0 || drafts.contains { !$0.isApplied } } ?? false }
     var canDeletePage: Bool { canDeletePages(at: currentPage) }
     var canRotatePage: Bool { document != nil && !isEditing }
     var canDeleteSelection: Bool { selection?.element.isEditable == true && !isEditing && !isEditingText }
     var canReplaceImage: Bool { canDeleteSelection && selection?.element.kind == .image }
     var canAdd: Bool { document != nil && !isEditing && !isEditingText }
-    var canUndo: Bool { !undoStack.isEmpty && !isEditing }
+    var canUndo: Bool { (!undoStack.isEmpty || drafts.contains(where: \.isOpen)) && !isEditing }
     var canRedo: Bool { !redoStack.isEmpty && !isEditing }
     var canGoBack: Bool { spread.lowerBound > 0 }
     var canGoForward: Bool { spread.upperBound < pageCount }
@@ -461,6 +479,7 @@ enum TextEntry {
 
     /// Empieza a editar un documento, sin nada del anterior.
     private func start(_ document: OpenDocument, isSaved: Bool) {
+        dropDrafts()
         undoStack = []
         redoStack = []
         selection = nil
@@ -509,6 +528,7 @@ enum TextEntry {
 
     /// Cierra el documento y descarta sus cambios.
     func close() {
+        dropDrafts()
         openID += 1
         cancelRecognition()
         cancelPassword(passwordRequest)
@@ -613,8 +633,14 @@ enum TextEntry {
         }) { found in changed.flatMap { new in found.items.first { $0.id == new.id } } }
     }
 
-    /// Mueve el texto o la imagen, o cambia el tamaño de la imagen.
+    /// Mueve el texto, la imagen o la anotación, o cambia su tamaño.
     func move(_ selection: Selection, to target: CGRect) async -> Bool {
+        if case .annotation = selection.element.kind {
+            guard selection.element.isMovable, !isEditing, !isEditingText else { return false }
+            return await editAndSelect(page: selection.page, failure: L("No se ha podido mover la anotación"), {
+                (try await $0.movingAnnotation(selection.element, page: selection.page, to: target), nil)
+            }) { found in found.items.first { $0.id == selection.element.id } }
+        }
         guard case .text = selection.element.kind else { return await moveImage(selection, to: target) }
         guard selection.element.isEditable, !isEditing, !isEditingText else { return false }
         return await editAndSelect(page: selection.page, failure: L("No se ha podido mover el texto"), {
@@ -726,7 +752,10 @@ enum TextEntry {
         tool = .text
     }
 
-    func cancelTool() { tool = .none }
+    func cancelTool() {
+        releaseDrawing()
+        tool = .none
+    }
 
     /// El usuario ha elegido el sitio. Devuelve la página, o nil si no se puede escribir ahora.
     func placeText(at point: CGPoint, in elements: PageElements?) -> Int? {
@@ -770,15 +799,20 @@ enum TextEntry {
 
     private func addImage(_ read: @escaping () async throws -> NewImage, box: @escaping (NewImage, CGPoint, CGSize) -> CGRect) async -> Bool {
         await finishTextEditing()
-        guard canAdd, let document, pages.indices.contains(currentPage) else { return false }
+        guard canAdd, let (page, size, center) = visibleCenter else { return false }
         tool = .none
-        let page = pages[currentPage], size = document.pageSizes[page]
-        let visible = (pageArea?.visiblePage ?? .null).intersection(CGRect(origin: .zero, size: size))
-        let center = visible.isEmpty ? CGPoint(x: size.width / 2, y: size.height / 2) : CGPoint(x: visible.midX, y: visible.midY)
         return await editAndSelect(page: page, failure: L("No se ha podido añadir la imagen"), reason: Self.cannotAdd, { engine in
             let image = try await read()
             return (try await engine.addingImage(image, page: page, in: box(image, center, size)), nil)
         }) { $0.lastImage }
+    }
+
+    /// Página actual, su tamaño y el centro de lo que se ve de ella.
+    private var visibleCenter: (page: Int, size: CGSize, center: CGPoint)? {
+        guard let document, pages.indices.contains(currentPage) else { return nil }
+        let page = pages[currentPage], size = document.pageSizes[page]
+        let visible = (pageArea?.visiblePage ?? .null).intersection(CGRect(origin: .zero, size: size))
+        return (page, size, visible.isEmpty ? CGPoint(x: size.width / 2, y: size.height / 2) : CGPoint(x: visible.midX, y: visible.midY))
     }
 
     private static func readImage(_ url: URL) async throws -> NewImage {
@@ -865,7 +899,7 @@ enum TextEntry {
 
     /// Abre la nota seleccionada, o el comentario de la marca.
     func editNote() {
-        guard canDeleteSelection, let selection, case .annotation(let annotation) = selection.element.kind, annotation.type != .other else { return }
+        guard canDeleteSelection, let selection, case .annotation(let annotation) = selection.element.kind, annotation.hasComment else { return }
         noteRequest = NoteRequest(page: selection.page, target: .existing(selection.element), text: annotation.text)
     }
 
@@ -883,6 +917,80 @@ enum TextEntry {
                 (try await $0.changingText(of: element, page: request.page, to: text), nil)
             }) { found in found.items.first { $0.id == element.id } }
         }
+    }
+
+    // MARK: Dibujar
+
+    /// Deja dibujar en la página hasta terminar.
+    func startDrawing() async {
+        await finishTextEditing()
+        guard canAdd else { return }
+        select(nil)
+        tool = tool == .draw ? .none : .draw
+    }
+
+    /// Se ve enseguida y se añade al documento en orden, sin esperar a los anteriores.
+    func addDrawing(_ drawing: Drawing, page: Int) {
+        guard tool == .draw, document != nil, pages.contains(page) else { return }
+        draftTimer?.cancel()
+        if let last = drafts.indices.last, drafts[last].isOpen, drafts[last].page == page, drafts[last].drawing.append(drawing) {} else {
+            releaseDrawing()
+            drafts.append(Draft(page: page, drawing: drawing, isOpen: true))
+        }
+        guard drawing.style.shape == .freehand else { releaseDrawing(); return }
+        draftTimer = Task { [weak self, strokePause] in
+            try? await Task.sleep(for: strokePause)
+            if !Task.isCancelled { self?.releaseDrawing() }
+        }
+    }
+
+    /// Ha empezado otro trazo: el dibujo sigue abierto.
+    func holdDrawing() { draftTimer?.cancel() }
+
+    /// El dibujo abierto ya no recibe más trazos.
+    func releaseDrawing() {
+        draftTimer?.cancel()
+        guard let index = drafts.lastIndex(where: \.isOpen) else { return }
+        drafts[index].isOpen = false
+        let draft = drafts[index], file = document?.fileID, previous = draftTask
+        draftTask = Task {
+            await previous?.value
+            while isEditing { try? await Task.sleep(for: .milliseconds(20)) }
+            guard let file, document?.fileID == file, pages.contains(draft.page) else { drafts.removeAll { $0.id == draft.id }; return }
+            let before = revision?.id
+            await edit(pages: [draft.page], staying: true, failure: L("No se ha podido añadir el dibujo"), reason: Self.cannotAnnotate) { engine in
+                (try await engine.addingDrawing(draft.drawing, page: draft.page), nil)
+            }
+            if revision?.id != before, let index = drafts.firstIndex(where: { $0.id == draft.id }) { drafts[index].isApplied = true } else { drafts.removeAll { $0.id == draft.id } }
+        }
+    }
+
+    /// Antes de guardar, cerrar o hacer otra cosa.
+    func finishDrawing() async {
+        releaseDrawing()
+        await draftTask?.value
+    }
+
+    /// La página ya se ha vuelto a dibujar con lo añadido.
+    func forgetAppliedDrafts() { if drafts.contains(where: \.isApplied) { drafts.removeAll(where: \.isApplied) } }
+
+    private func dropDrafts() {
+        draftTimer?.cancel()
+        drafts = []
+    }
+
+    /// Pone un sello en el centro de lo que se ve y lo deja seleccionado para ajustarlo.
+    @discardableResult func addStamp(_ text: String, date: Date? = nil, color: InkColor) async -> Bool {
+        await finishTextEditing()
+        guard canAdd, let (page, size, center) = visibleCenter else { return false }
+        tool = .none
+        let detail = date?.formatted(.dateTime.day().month().year().locale(LanguageSettings.shared.current.locale))
+        return await editAndSelect(page: page, failure: L("No se ha podido poner el sello"), reason: Self.cannotAnnotate, { engine in
+            let stamp = try Stamp(text, detail: detail, color: color), scale = min(1, size.width * 0.8 / stamp.size.width, size.height * 0.8 / stamp.size.height)
+            let w = stamp.size.width * scale, h = stamp.size.height * scale
+            let box = CGRect(x: min(max(center.x - w / 2, 0), size.width - w), y: min(max(center.y - h / 2, 0), size.height - h), width: w, height: h)
+            return (try await engine.addingStamp(stamp, page: page, in: box), nil)
+        }) { $0.lastAnnotation }
     }
 
     // MARK: Firmar
@@ -921,6 +1029,7 @@ enum TextEntry {
     func finishTextEditing(cancel: Bool = false) async {
         isEditingText = false
         isAddingText = false
+        await finishDrawing()
         guard let session = textEditor else { await fillTask?.value; return }
         textEditor = nil
         let entry = session.end()
@@ -1261,6 +1370,8 @@ enum TextEntry {
     }
 
     func undo() {
+        // Los trazos que aún no están en el documento son lo último que se ha hecho.
+        if canUndo, let open = drafts.lastIndex(where: \.isOpen) { draftTimer?.cancel(); drafts.remove(at: open); return }
         guard canUndo, let revision, let previous = undoStack.popLast() else { return }
         redoStack.append(revision)
         show(previous, at: firstDifference(previous))
@@ -1303,6 +1414,7 @@ enum TextEntry {
 
     /// Guarda una copia en la carpeta. Devuelve si se ha podido.
     @discardableResult func saveCopy(in folder: URL, options: CopyOptions = CopyOptions()) async -> Bool {
+        await finishDrawing()
         guard let revision, !isSaving, !isEditing else { return false }
         isSaving = true
         defer { isSaving = false }

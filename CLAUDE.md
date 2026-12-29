@@ -69,6 +69,8 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Un fragmento sin texto puede ser un símbolo que PDFium no sabe leer: consérvalo, no lo des por vacío.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
 - Las marcas y notas son anotaciones (`annotations.cpp`), con su propio dibujo y sin autor. PDFium y qpdf las numeran por su puesto en `/Annots`; esa lista puede estar compartida entre páginas.
+- Las formas y los sellos (`Drawing.swift`) llevan su dibujo y sus coordenadas. Al moverlos cambian las dos cosas: `cq_move_annotation`.
+- Lo dibujado espera en `drafts`: antes de guardar o cambiar de tarea, `finishTextEditing` (o `finishDrawing`) lo añade al documento.
 - Censurar (`redact.cpp`) es borrar: el recuadro negro solo señala el hueco. Si algo no se puede quitar por separado, lanza `Unsupported` y no cambies nada.
 - Una letra censurada deja en `TJ` un hueco de su misma anchura. Los números de letra de PDFium cambian con cada edición: no encadenes dos censuras con los de antes.
 - `removeUnreferencedResources` de qpdf conserva una imagen que se llama como una fuente en uso: usa también `Content::dropUnusedObjects`.

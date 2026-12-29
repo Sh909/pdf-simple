@@ -87,6 +87,23 @@ int cq_add_mark(const uint8_t *pdf, size_t size, const char *password, int page,
 /// Añade una nota. `matrix` lleva el cuadrado unidad al sitio del icono en la página; `text`, en UTF-8.
 int cq_add_note(const uint8_t *pdf, size_t size, const char *password, int page, const double *matrix, const char *text,
                 uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Dibujo puesto encima de la página. Todo en coordenadas de la página.
+enum { cq_line_shape = 0, cq_arrow = 1, cq_square = 2, cq_circle = 3, cq_ink = 4, cq_stamp = 5 };
+typedef struct {
+    int kind;
+    /// Instrucciones que lo dibujan, y el recuadro que ocupan (izquierda, abajo, derecha, arriba).
+    const char *drawing; double box[4];
+    /// Línea y flecha: principio y final. Trazos: los puntos de todos, seguidos; `lengths` dice cuántos números tiene cada uno.
+    const double *points; const size_t *lengths; size_t strokes;
+    double color[3], width;
+    /// Texto de un sello, en UTF-8; NULL si no lleva.
+    const char *text;
+} cq_drawing;
+int cq_add_drawing(const uint8_t *pdf, size_t size, const char *password, int page, const cq_drawing *drawing,
+                   uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Mueve una anotación o cambia su tamaño. `scale` y `offset` (x, y) van de su sitio al nuevo: no la gira.
+int cq_move_annotation(const uint8_t *pdf, size_t size, const char *password, int page, int index, int expected, const double *scale, const double *offset,
+                       uint8_t **out, size_t *outSize, char *err, size_t errSize);
 /// Cambia el texto de una anotación, por su posición en la página. `expected`: cuántas tiene la página.
 int cq_set_annotation_text(const uint8_t *pdf, size_t size, const char *password, int page, int index, int expected, const char *text,
                            uint8_t **out, size_t *outSize, char *err, size_t errSize);

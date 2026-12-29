@@ -56,7 +56,8 @@ final class ElementAccessibility: UIAccessibilityElement {
                 return [action(L("Reemplazar")) { view, _ in view.replaceImage() },
                         action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, remove] + moves
             case .annotation(let annotation):
-                return annotation.type == .other ? [remove] : [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }, remove]
+                if annotation.isResizable { return [action(L("Ampliar")) { $0.resize($1, by: 1.1) }, action(L("Reducir")) { $0.resize($1, by: 0.9) }, remove] + moves }
+                return (annotation.hasComment ? [action(annotation.type == .note ? L("Editar") : L("Comentar")) { view, _ in view.editNote() }] : []) + [remove] + (annotation.isMovable ? moves : [])
             case .group: return nil
             }
         }

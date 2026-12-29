@@ -126,7 +126,7 @@ private func annotations(_ found: PageElements) -> [Annotation] {
             "<</Type/Annot/Subtype/Square/Rect[100 100 150 150]/Contents(queda)>>",
         ])
         let engine = try await PDFEngine(data: source), found = try await engine.elements(page: 0)
-        #expect(annotations(found).map(\.type) == [.other, .note])
+        #expect(annotations(found).map(\.type) == [.shape(.rectangle), .note])
         let note = try #require(found.items.first { $0.isNote })
         let edited = everything(in: try await engine.changingText(of: note, page: 0, to: "nuevo").export(pages: [0]))
         #expect(!edited.contains("SECRETO-nota") && !edited.contains("SECRETO-rico") && !edited.contains("SECRETO-ventana"))

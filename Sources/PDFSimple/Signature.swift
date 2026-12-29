@@ -1,4 +1,5 @@
 import ImageIO
+import PDFEngine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -23,16 +24,7 @@ struct SignatureStore: Sendable {
 enum SignatureImage {
     static let lineWidth: CGFloat = 3
 
-    /// Trazo suave que pasa por los puntos medios.
-    static func path(_ points: [CGPoint]) -> CGPath {
-        let path = CGMutablePath()
-        guard let first = points.first, let last = points.last else { return path }
-        path.move(to: first)
-        if points.count < 3 { path.addLine(to: CGPoint(x: last.x + 0.01, y: last.y)); return path }
-        for (a, b) in zip(points.dropFirst(), points.dropFirst(2)) { path.addQuadCurve(to: CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), control: a) }
-        path.addLine(to: last)
-        return path
-    }
+    static func path(_ points: [CGPoint]) -> CGPath { Drawing.smooth(points) }
 
     static func png(strokes: [[CGPoint]], color: CGColor) -> Data? {
         let paths = strokes.filter { !$0.isEmpty }.map(path)

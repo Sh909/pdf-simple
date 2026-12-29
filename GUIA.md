@@ -279,7 +279,7 @@ Decisiones:
 
 Límites:
 - Las marcas no siguen al texto si después se edita, se mueve o se borra.
-- Las notas no se pueden mover: hay que quitarlas y ponerlas de nuevo.
+- Las notas se pueden mover desde la fase 24.
 
 ### Fase 14. Rellenar formularios
 - [x] Escribir en campos de una línea, de varias y de una letra por casilla; marcar casillas y opciones; elegir en desplegables y listas.
@@ -462,6 +462,25 @@ Límites:
 - Se pueden perder los últimos segundos, y lo que se esté escribiendo en una línea sin confirmar.
 - No se recupera el historial de deshacer.
 - Si se abren dos copias de la app a la vez, solo la primera guarda sus cambios.
+
+### Fase 24. Flechas, formas, dibujo y sellos
+- [x] Flecha, línea, rectángulo, óvalo y dibujo a mano (⌃⌘A), en cinco colores y tres grosores. En el Mac, con Mayúsculas salen rectos o proporcionados.
+- [x] Sellos con texto habitual o propio, con la fecha de hoy si se quiere, en todos los idiomas de la app.
+- [x] Mover, ampliar, reducir y quitar formas y sellos. Las notas y los cuadros de texto hechos con otro programa se pueden mover.
+- [x] Se ven igual en PDFium y en PDFKit, también en páginas giradas.
+
+Decisiones:
+- Son anotaciones estándar (`Line`, `Square`, `Circle`, `Ink`, `Stamp`) con su propio dibujo, así que otros programas las muestran y las pueden quitar. No llevan autor.
+- Al moverlas cambian el recuadro y también sus coordenadas (`moveAnnotation`): hay programas que las vuelven a dibujar con ellas.
+- Las letras de un sello son contornos, no texto con fuente: se ven en cualquier idioma y su texto queda en `/Contents`. Un emoji no tiene contorno y se rechaza.
+- Lo dibujado se ve al momento (`drafts`) y se añade al documento en orden. Los trazos a mano seguidos, con menos de 0,9 s entre ellos, forman un solo dibujo.
+- PDFium no sabe leer `/IT`: una flecha se distingue de una línea por `/Subj`.
+
+Límites:
+- El color y el grosor no se cambian después: hay que quitar la forma y dibujarla de nuevo.
+- Las formas no se rellenan, y al ampliarlas mantienen la proporción.
+- En iPhone y iPad, un trazo muy corto se entiende como un toque y sale un punto.
+- Una anotación bloqueada por otro programa no se mueve.
 
 ### Fuera del plan
 Quedan fuera la firma a distancia, la sincronización y la inteligencia artificial en la nube, porque necesitan red.

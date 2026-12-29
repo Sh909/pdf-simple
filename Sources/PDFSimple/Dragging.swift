@@ -5,16 +5,23 @@ extension PageElement {
     var isMovable: Bool {
         switch kind {
         case .text, .image: isEditable
-        case .group, .annotation: false
+        case .annotation(let annotation): annotation.isMovable
+        case .group: false
         }
     }
-    var isResizable: Bool { kind == .image && isEditable }
+    var isResizable: Bool {
+        switch kind {
+        case .image: isEditable
+        case .annotation(let annotation): annotation.isResizable
+        case .text, .group: false
+        }
+    }
 }
 extension CGRect {
     var area: CGFloat { width * height }
 }
 
-/// Texto o imagen que se está moviendo, o imagen que cambia de tamaño.
+/// Texto, imagen o anotación que se está moviendo o cambia de tamaño.
 struct Drag {
     enum Corner: CaseIterable {
         case topLeft, topRight, bottomLeft, bottomRight
@@ -44,7 +51,8 @@ struct Drag {
         }
         var sx = (old.width + (corner.isLeft ? -dx : dx)) / old.width, sy = (old.height + (corner.isTop ? -dy : dy)) / old.height
         let smallest = (x: min(1, Self.minSide / old.width), y: min(1, Self.minSide / old.height))
-        if freely { (sx, sy) = (max(sx, smallest.x), max(sy, smallest.y)) } else {
+        // Un dibujo se deformaría, y su línea con él.
+        if freely, element.kind == .image { (sx, sy) = (max(sx, smallest.x), max(sy, smallest.y)) } else {
             sx = max((sx + sy) / 2, smallest.x, smallest.y)
             sy = sx
         }

@@ -40,6 +40,8 @@ extension Annotation {
         case .mark(.underline): L("Texto subrayado")
         case .mark(.strikeOut): L("Texto tachado")
         case .note: L("Nota")
+        case .shape(let shape): shape.name
+        case .stamp: L("Sello")
         case .other: L("Anotación")
         }
     }
@@ -56,6 +58,8 @@ struct AnnotationCommands: View {
             command(L("Subrayar texto"), "underline", "u") { await model.startMarking(.underline) }
             command(L("Tachar texto"), "strikethrough", "x") { await model.startMarking(.strikeOut) }
             command(L("Añadir nota"), "note.text", "n") { await model.startPlacingNote() }
+            command(L("Dibujar flechas y formas"), "pencil.and.outline", "a") { await model.startDrawing() }
+            Button(L("Poner un sello…"), systemImage: "seal") { model.isChoosingStamp = true }
             Divider()
             command(L("Censurar texto"), "text.redaction", "r") { await model.startRedacting(.text) }
             command(L("Censurar zona"), "rectangle.fill", "z") { await model.startRedacting(.area) }
@@ -136,7 +140,7 @@ struct AnnotationBar: View {
                 if !annotation.text.isEmpty { Text(annotation.text).lineLimit(4).textSelection(.enabled) }
             }
             .frame(maxWidth: 380, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            if annotation.type != .other {
+            if annotation.hasComment {
                 Button(annotation.text.isEmpty ? L("Comentar…") : L("Editar…")) { model.editNote() }
             }
             Button(L("Quitar"), systemImage: "trash") { Task { await model.deleteSelection() } }.labelStyle(.titleOnly)

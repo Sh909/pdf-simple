@@ -16,6 +16,8 @@ struct PageCanvas: NSViewRepresentable {
     let mark: Mark
     let markColor: MarkColor
     let redactionMode: EditorModel.RedactionMode
+    let drawingStyle: Drawing.Style
+    let drafts: [Drawing]
     let newTextStyle: NewText.Style
     let matches: [PageText.Match]
     let currentMatch: SearchModel.Result?
@@ -27,6 +29,8 @@ struct PageCanvas: NSViewRepresentable {
         view.pageView.tool = tool
         view.pageView.markStyle = (mark, markColor)
         view.pageView.redactionMode = redactionMode
+        view.pageView.drawingStyle = drawingStyle
+        view.pageView.drafts = drafts
         view.pageView.editor?.apply(newTextStyle)
         view.showMatches(matches, current: currentMatch.flatMap { $0.page == page ? $0.match : nil })
     }
@@ -207,12 +211,13 @@ final class PageScrollView: NSScrollView, PageArea {
 final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     enum Content { case loading, image(CGImage), failed }
 
-    var content = Content.loading { didSet { if case .loading = content { isSharp = false }; if drag?.isApplying == true { drag = nil }; if marking?.isApplying == true { marking = nil }; needsDisplay = true } }
+    var content = Content.loading { didSet { if case .loading = content { isSharp = false }; if drag?.isApplying == true { drag = nil }; if marking?.isApplying == true { marking = nil }; model.forgetAppliedDrafts(); needsDisplay = true } }
     var isSharp = false
     var tool = EditorModel.Tool.none {
         didSet {
             guard tool != oldValue else { return }
             hovered = nil
+            stroke = nil
             if tool != .none { window?.makeFirstResponder(self) }
         }
     }
@@ -221,6 +226,9 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     var findSpan: (CGPoint, CGPoint) async -> (TextSpan, Int)? = { _, _ in nil }
     var pageNumber: () -> Int? = { nil }
     var redactionMode = EditorModel.RedactionMode.text { didSet { if redactionMode != oldValue { cancelMark() } } }
+    var drawingStyle = Drawing.Style()
+    /// Dibujos que aún no están en la imagen de la página.
+    var drafts: [Drawing] = [] { didSet { if drafts != oldValue { needsDisplay = true } } }
     private var isRedactingArea: Bool { tool == .redact && redactionMode == .area }
     var elements: PageElements? { didSet { hovered = nil; updateHover(); updateAccessibility() } }
     /// Resultados de la búsqueda: los recuadros de cada uno y cuál es el actual.
@@ -268,6 +276,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         drawFields()
         drawMatches()
         drawMarking()
+        drawDrafts()
         if let drag, drag.hasMoved { draw(drag); return }
         if let hovered, hovered != selected { outline(hovered, isSelected: false) }
         if let selected {
@@ -384,6 +393,28 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         context.restoreGState()
     }
 
+    // MARK: Dibujar
+
+    /// Por donde ha pasado el ratón en el trazo actual.
+    private var stroke: [CGPoint]? { didSet { needsDisplay = true } }
+    private var isRegular = false
+    private func drawing(_ points: [CGPoint]) -> Drawing? { Drawing(drawingStyle, through: points, page: bounds, isRegular: isRegular) }
+
+    private func drawDrafts() {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        for one in drafts + [stroke.flatMap(drawing)].compactMap({ $0 }) {
+            context.setFillColor(one.style.color.cgColor)
+            context.addPath(one.outline)
+            context.fillPath()
+        }
+    }
+
+    private func finishStroke() {
+        guard let stroke else { return }
+        if let drawing = drawing(stroke), let page = pageNumber() { model.addDrawing(drawing, page: page) }
+        self.stroke = nil
+    }
+
     // MARK: Ratón y teclado
 
     override var acceptsFirstResponder: Bool { true }
@@ -395,7 +426,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        if tool != .none { (tool == .note || isRedactingArea ? NSCursor.crosshair : .iBeam).set(); return }
+        if tool != .none { (tool == .note || tool == .draw || isRedactingArea ? NSCursor.crosshair : .iBeam).set(); return }
         let point = convert(event.locationInWindow, from: nil)
         if let field = field(at: point) {
             hovered = nil
@@ -431,6 +462,11 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         switch tool {
         case .text: addText(at: point); return
         case .note: model.placeNote(at: point); return
+        case .draw:
+            model.holdDrawing()
+            isRegular = event.modifierFlags.contains(.shift)
+            stroke = [point]
+            return
         case .mark:
             // La marca anterior puede seguir aplicándose: no hay que esperarla.
             if marking?.isApplying != false { cancelMark(); marking = Marking(start: point, end: point) }
@@ -446,7 +482,13 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
             activate(field)
             return
         }
-        let element = target(at: point, clicks: event.clickCount)
+        var element = target(at: point, clicks: event.clickCount)
+        clickedBelow = nil
+        // Lo que ya está seleccionado se arrastra; lo de debajo espera a que sea solo un clic.
+        if event.clickCount == 1, let selected, element != selected, selected.isMovable, case .annotation = selected.kind, elements?.element(at: point) == selected {
+            clickedBelow = element
+            element = selected
+        }
         if !model.isEditing, drag == nil {
             if let selected, selected.isResizable, let corner = corner(of: selected.bounds, at: point) {
                 drag = Drag(element: selected, corner: corner, start: point, target: selected.bounds)
@@ -474,8 +516,15 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     // MARK: Mover imágenes
 
     private var drag: Drag? { didSet { needsDisplay = true } }
+    /// Lo que hay debajo de la anotación seleccionada donde se ha pulsado.
+    private var clickedBelow: PageElement?
 
     override func mouseDragged(with event: NSEvent) {
+        if stroke != nil {
+            isRegular = event.modifierFlags.contains(.shift)
+            stroke?.append(convert(event.locationInWindow, from: nil))
+            return
+        }
         if tool == .mark || tool == .redact, marking?.isApplying == false {
             marking?.end = convert(event.locationInWindow, from: nil)
             updateMarking()
@@ -494,7 +543,12 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if stroke != nil { finishStroke(); return }
         if marking?.isApplying == false { finishMarking(); return }
+        if let below = clickedBelow {
+            clickedBelow = nil
+            if drag?.hasMoved != true { drag = nil; model.select(below); return }
+        }
         guard let drag, !drag.isApplying else { return }
         apply(drag)
     }
@@ -545,7 +599,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     func resize(_ element: PageElement, by factor: CGFloat) {
         guard let selection = model.selection else { return }
         let box = element.bounds, dx = box.width * (1 - factor) / 2, dy = box.height * (1 - factor) / 2
-        Task { await model.moveImage(selection, to: box.insetBy(dx: dx, dy: dy)) }
+        Task { _ = await model.move(selection, to: box.insetBy(dx: dx, dy: dy)) }
     }
 
     /// Tab recorre los campos del formulario y luego los elementos de arriba abajo; al pasar del último, el foco sale de la página.
@@ -781,6 +835,11 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
             switch event.keyCode {
             case 36 where tool == .text: addText(at: center)
             case 36 where tool == .note: model.placeNote(at: center)
+            case 36 where tool == .draw && drawingStyle.shape != .freehand:
+                let half = min(60, bounds.width / 4, bounds.height / 4)
+                isRegular = false
+                if let drawing = drawing([CGPoint(x: center.x - half, y: center.y + half / 2), CGPoint(x: center.x + half, y: center.y - half / 2)]), let page = pageNumber() { model.addDrawing(drawing, page: page) }
+            case 53 where stroke != nil: stroke = nil
             case 53: cancelMark(); model.cancelTool()
             default: super.keyDown(with: event)
             }

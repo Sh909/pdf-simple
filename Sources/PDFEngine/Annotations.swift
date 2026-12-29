@@ -8,12 +8,32 @@ public struct Annotation: Sendable, Equatable {
     public enum Kind: Sendable, Equatable {
         case mark(Mark)
         case note
-        /// Dibujo, sello, cuadro de texto… Solo se puede borrar.
+        case shape(Drawing.Shape)
+        case stamp
+        /// Cuadro de texto, polígono… Se puede mover y borrar.
         case other
     }
     public let type: Kind
     /// Texto de la nota, o comentario de la marca.
     public let text: String
+    /// Bloqueada por quien la hizo: no se mueve.
+    var isLocked = false
+
+    /// Las marcas van con su texto: no se mueven.
+    public var isMovable: Bool { if case .mark = type { false } else { !isLocked } }
+    public var isResizable: Bool {
+        switch type {
+        case .shape, .stamp: !isLocked
+        case .mark, .note, .other: false
+        }
+    }
+    /// Lleva un texto que se puede cambiar.
+    public var hasComment: Bool {
+        switch type {
+        case .mark, .note: true
+        case .shape, .stamp, .other: false
+        }
+    }
 }
 
 /// Marca sobre el texto, como la de un rotulador.
@@ -54,15 +74,26 @@ extension PDFEngine {
             guard let annotation = FPDFPage_GetAnnot(page, i) else { continue }
             defer { FPDFPage_CloseAnnot(annotation) }
             // Invisibles: oculta (2) o que solo sale al imprimir (32).
-            guard FPDFAnnot_GetFlags(annotation) & (2 | 32) == 0 else { continue }
+            let flags = FPDFAnnot_GetFlags(annotation)
+            guard flags & (2 | 32) == 0 else { continue }
+            func string(_ key: String) -> String {
+                let length = Int(FPDFAnnot_GetStringValue(annotation, key, nil, 0)) / 2
+                var text = [UInt16](repeating: 0, count: max(1, length))
+                _ = FPDFAnnot_GetStringValue(annotation, key, &text, UInt(text.count * 2))
+                return String(decoding: text.prefix { $0 != 0 }, as: UTF16.self)
+            }
             let type: Annotation.Kind
             switch FPDFAnnot_GetSubtype(annotation) {
             case FPDF_ANNOT_HIGHLIGHT: type = .mark(.highlight)
             case FPDF_ANNOT_UNDERLINE, FPDF_ANNOT_SQUIGGLY: type = .mark(.underline)
             case FPDF_ANNOT_STRIKEOUT: type = .mark(.strikeOut)
             case FPDF_ANNOT_TEXT: type = .note
-            case FPDF_ANNOT_FREETEXT, FPDF_ANNOT_LINE, FPDF_ANNOT_SQUARE, FPDF_ANNOT_CIRCLE, FPDF_ANNOT_POLYGON, FPDF_ANNOT_POLYLINE,
-                 FPDF_ANNOT_STAMP, FPDF_ANNOT_CARET, FPDF_ANNOT_INK: type = .other
+            case FPDF_ANNOT_LINE: type = .shape(string("Subj") == "Arrow" ? .arrow : .line)
+            case FPDF_ANNOT_SQUARE: type = .shape(.rectangle)
+            case FPDF_ANNOT_CIRCLE: type = .shape(.ellipse)
+            case FPDF_ANNOT_INK: type = .shape(.freehand)
+            case FPDF_ANNOT_STAMP: type = .stamp
+            case FPDF_ANNOT_FREETEXT, FPDF_ANNOT_POLYGON, FPDF_ANNOT_POLYLINE, FPDF_ANNOT_CARET: type = .other
             default: continue
             }
             var rect = FS_RECTF()
@@ -78,11 +109,7 @@ extension PDFEngine {
                     if FPDFAnnot_GetAttachmentPoints(annotation, k, &q) != 0 { areas.append(view([q.x1, q.x2, q.x3, q.x4], [q.y1, q.y2, q.y3, q.y4])) }
                 }
             }
-            let length = Int(FPDFAnnot_GetStringValue(annotation, "Contents", nil, 0)) / 2
-            var text = [UInt16](repeating: 0, count: max(1, length))
-            _ = FPDFAnnot_GetStringValue(annotation, "Contents", &text, UInt(text.count * 2))
-            let contents = String(decoding: text.prefix { $0 != 0 }, as: UTF16.self)
-            items.append(PageElement(kind: .annotation(Annotation(type: type, text: contents)), bounds: view([rect.left, rect.right], [rect.bottom, rect.top]),
+            items.append(PageElement(kind: .annotation(Annotation(type: type, text: string("Contents"), isLocked: flags & (64 | 128) != 0)), bounds: view([rect.left, rect.right], [rect.bottom, rect.top]),
                                      objects: [Int(i)], isEditable: true, areas: areas))
         }
         return (items, Int(count))
@@ -189,13 +216,35 @@ extension PDFEngine {
 
     /// Cambia el texto de una nota o el comentario de una marca.
     public nonisolated func changingText(of element: PageElement, page: Int, to text: String) async throws -> PDFEngine {
-        guard case .annotation(let annotation) = element.kind, annotation.type != .other else { throw PDFError.edit("No es una nota.") }
+        guard case .annotation(let annotation) = element.kind, annotation.hasComment else { throw PDFError.edit("No es una nota.") }
         let index = try await position(of: element, page: page)
         return try await annotating(page: page, adding: 0) { engine, count in
             try engine.output { bytes, size, password, out, outSize, error, capacity in
                 cq_set_annotation_text(bytes, size, password, Int32(page), index, count, text, out, outSize, error, capacity)
             }
         }
+    }
+
+    /// Mueve una anotación o cambia su tamaño.
+    public nonisolated func movingAnnotation(_ element: PageElement, page: Int, to target: CGRect) async throws -> PDFEngine {
+        let old = element.bounds
+        guard case .annotation(let annotation) = element.kind, annotation.isMovable, old.width > 0, old.height > 0, target.width > 0, target.height > 0
+        else { throw PDFError.edit("Esta anotación no se puede mover.") }
+        let index = try await position(of: element, page: page), toPage = try await viewToPage(page: page)
+        let view = CGAffineTransform(a: target.width / old.width, b: 0, c: 0, d: target.height / old.height,
+                                     tx: target.minX - old.minX * target.width / old.width, ty: target.minY - old.minY * target.height / old.height)
+        let matrix = toPage.inverted().concatenating(view).concatenating(toPage)
+        func clean(_ scale: CGFloat) -> Double { abs(scale - 1) < 1e-6 ? 1 : Double(scale) }
+        let scale = [clean(matrix.a), clean(matrix.d)], offset = [Double(matrix.tx), Double(matrix.ty)]
+        let result = try await annotating(page: page, adding: 0) { engine, count in
+            try engine.output { bytes, size, password, out, outSize, error, capacity in
+                cq_move_annotation(bytes, size, password, Int32(page), index, count, scale, offset, out, outSize, error, capacity)
+            }
+        }
+        guard let found = try await result.elements(page: page).items.first(where: { $0.id == element.id })?.bounds,
+              max(abs(found.minX - target.minX), abs(found.minY - target.minY), abs(found.maxX - target.maxX), abs(found.maxY - target.maxY)) < 1
+        else { throw PDFError.edit("La anotación no ha quedado en su sitio.") }
+        return result
     }
 
     nonisolated func deletingAnnotation(_ element: PageElement, page: Int) async throws -> PDFEngine {
@@ -212,7 +261,7 @@ extension PDFEngine {
         return Int32(index)
     }
 
-    private nonisolated func annotating(page: Int, adding: Int, _ change: @escaping @Sendable (PDFEngine, Int32) throws -> Data) async throws -> PDFEngine {
+    nonisolated func annotating(page: Int, adding: Int, _ change: @escaping @Sendable (PDFEngine, Int32) throws -> Data) async throws -> PDFEngine {
         let before = try await annotations(page: page).count
         let data = try await Task.detached(priority: .userInitiated) { [self] in try change(self, Int32(before)) }.value
         let result = try await PDFEngine(data: data, password: password), after = try await result.annotations(page: page).count

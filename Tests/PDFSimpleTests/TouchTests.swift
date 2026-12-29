@@ -200,6 +200,40 @@ extension TouchInterface { @MainActor @Suite struct TouchTests {
         }
     }
 
+    /// Un dedo dibuja y un toque pone un punto. Después, la forma seleccionada se arrastra.
+    @Test func drawingWithAFinger() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let model = screen.model, scroll = try screen.view()
+            func shapes() -> [Annotation.Kind] { (page.elements?.items ?? []).compactMap { if case .annotation(let a) = $0.kind { a.type } else { nil } } }
+            await model.startDrawing()
+            try await screen.wait { page.tool == .draw }
+            #expect(scroll.panGestureRecognizer.minimumNumberOfTouches == 2)
+            #expect(page.beginDrag(from: CGPoint(x: 40, y: 120), to: CGPoint(x: 50, y: 125)))
+            page.dragged(to: CGPoint(x: 120, y: 160))
+            page.endDrag()
+            #expect(model.drafts.count == 1)
+            try await screen.wait { shapes() == [.shape(.arrow)] && model.drafts.isEmpty }
+            model.drawingStyle.shape = .freehand
+            try await screen.wait { page.drawingStyle.shape == .freehand }
+            page.tap(at: CGPoint(x: 150, y: 100))
+            page.tap(at: CGPoint(x: 160, y: 100))
+            #expect(model.drafts.last?.drawing.strokes.count == 2)
+            try await screen.wait { shapes() == [.shape(.arrow), .shape(.freehand)] }
+            model.cancelTool()
+            try await screen.wait { page.tool == .none && page.isSharp }
+            #expect(scroll.panGestureRecognizer.minimumNumberOfTouches == 1)
+            let arrow = try #require(page.elements?.items.first { $0.kind == .annotation(Annotation(type: .shape(.arrow), text: "")) })
+            model.select(arrow)
+            try await screen.wait { page.selected == arrow }
+            let middle = arrow.bounds.middle
+            #expect(page.beginDrag(from: middle, to: middle))
+            page.dragged(to: CGPoint(x: middle.x + 30, y: middle.y + 20))
+            page.endDrag()
+            try await screen.wait { page.selected.map { abs($0.bounds.minX - arrow.bounds.minX - 30) < 1 && abs($0.bounds.minY - arrow.bounds.minY - 20) < 1 } == true }
+            #expect(model.errorMessage == nil)
+        }
+    }
+
     /// Un dedo censura letras o dibuja un recuadro, y dos desplazan.
     @Test func redactingWithAFinger() async throws {
         try await onScreen(elementsPDF()) { screen, page, _ in

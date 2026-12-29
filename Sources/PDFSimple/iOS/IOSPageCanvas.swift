@@ -16,6 +16,8 @@ struct PageCanvas: UIViewRepresentable {
     let mark: Mark
     let markColor: MarkColor
     let redactionMode: EditorModel.RedactionMode
+    let drawingStyle: Drawing.Style
+    let drafts: [Drawing]
     let newTextStyle: NewText.Style
     let matches: [PageText.Match]
     let currentMatch: SearchModel.Result?
@@ -27,6 +29,8 @@ struct PageCanvas: UIViewRepresentable {
         view.tool = tool
         view.pageView.markStyle = (mark, markColor)
         view.pageView.redactionMode = redactionMode
+        view.pageView.drawingStyle = drawingStyle
+        view.pageView.drafts = drafts
         (view.editor as? LineEditor)?.apply(newTextStyle)
         view.showMatches(matches, current: currentMatch.flatMap { $0.page == page ? $0.match : nil })
     }
@@ -54,8 +58,8 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
     var tool = EditorModel.Tool.none {
         didSet {
             pageView.tool = tool
-            // Al marcar o censurar, un dedo elige y dos desplazan.
-            panGestureRecognizer.minimumNumberOfTouches = tool == .mark || tool == .redact ? 2 : 1
+            // Al marcar, censurar o dibujar, un dedo elige y dos desplazan.
+            panGestureRecognizer.minimumNumberOfTouches = [.mark, .redact, .draw].contains(tool) ? 2 : 1
         }
     }
 
@@ -373,18 +377,21 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     private let model: EditorModel
     weak var scroll: PageScrollView?
     private let imageLayer = CALayer(), detailLayer = CALayer(), dragLayer = CALayer()
-    private let fieldLayer = CAShapeLayer(), matchLayer = CAShapeLayer(), currentMatchLayer = CAShapeLayer(), markLayer = CAShapeLayer()
+    private let fieldLayer = CAShapeLayer(), matchLayer = CAShapeLayer(), currentMatchLayer = CAShapeLayer(), markLayer = CAShapeLayer(), draftLayer = CALayer()
     private let outlineLayer = CAShapeLayer(), handleLayer = CAShapeLayer()
     private let failure = UILabel()
     private lazy var dragPan = UIPanGestureRecognizer(target: self, action: #selector(panned))
 
     var isSharp = false
-    var tool = EditorModel.Tool.none { didSet { if tool != oldValue { cancelMark() } } }
+    var tool = EditorModel.Tool.none { didSet { if tool != oldValue { cancelMark(); stroke = nil } } }
     var markStyle: (mark: Mark, color: MarkColor) = (.highlight, .yellow)
     /// Texto entre dos puntos de la página, y la página a la que pertenece.
     var findSpan: (CGPoint, CGPoint) async -> (TextSpan, Int)? = { _, _ in nil }
     var pageNumber: () -> Int? = { nil }
     var redactionMode = EditorModel.RedactionMode.text { didSet { if redactionMode != oldValue { cancelMark() } } }
+    var drawingStyle = Drawing.Style()
+    /// Dibujos que aún no están en la imagen de la página.
+    var drafts: [Drawing] = [] { didSet { if drafts != oldValue { drawDrafts() } } }
     private var isRedactingArea: Bool { tool == .redact && redactionMode == .area }
     var elements: PageElements? { didSet { updateAccessibility() } }
     /// Se conservan mientras se vuelve a leer la página, para poder seguir rellenando.
@@ -404,7 +411,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         backgroundColor = .white
         overrideUserInterfaceStyle = .light
         clipsToBounds = true
-        for one in [imageLayer, detailLayer, fieldLayer, matchLayer, currentMatchLayer, markLayer, dragLayer, outlineLayer, handleLayer] { layer.addSublayer(one) }
+        for one in [imageLayer, detailLayer, fieldLayer, matchLayer, currentMatchLayer, markLayer, draftLayer, dragLayer, outlineLayer, handleLayer] { layer.addSublayer(one) }
         for one in [imageLayer, detailLayer] { one.minificationFilter = .trilinear }
         fieldLayer.fillColor = CGColor(srgbRed: 0.2, green: 0.5, blue: 1, alpha: 0.16)
         matchLayer.fillColor = CGColor(srgbRed: 1, green: 0.85, blue: 0, alpha: 0.4)
@@ -445,6 +452,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         if case .loading = content { isSharp = false }
         if drag?.isApplying == true { drag = nil }
         if marking?.isApplying == true { marking = nil }
+        model.forgetAppliedDrafts()
         if case .image(let image) = content { pageImage = image } else { pageImage = nil }
         if case .failed = content { failure.isHidden = false } else { failure.isHidden = true }
         now { imageLayer.contents = pageImage }
@@ -536,6 +544,10 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         switch tool {
         case .text: if isInside { addText(at: point) }; return
         case .note: if isInside { model.placeNote(at: point) }; return
+        case .draw:
+            // Un toque a mano alzada es un punto, como el de una i.
+            if isInside, drawingStyle.shape == .freehand { stroke = [point]; finishStroke() }
+            return
         case .mark, .redact: return
         case .none: break
         }
@@ -598,6 +610,11 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     /// Devuelve si el arrastre es para lo seleccionado o para marcar, y no para desplazar la página.
     func beginDrag(from start: CGPoint, to now: CGPoint) -> Bool {
         guard !model.isEditingText else { return false }
+        if tool == .draw {
+            model.holdDrawing()
+            stroke = [start, now]
+            return true
+        }
         if tool == .mark {
             guard marking?.isApplying != false else { return false }
             marking = Marking(start: start, end: now)
@@ -636,7 +653,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         switch pan.state {
         case .began, .changed:
             dragged(to: pan.location(in: self))
-            guard followTask == nil else { return }
+            guard followTask == nil, stroke == nil else { return }
             // Junto a un borde la página sigue desplazándose aunque el dedo esté quieto.
             followTask = Task { [weak self] in
                 while !Task.isCancelled, let self, let scroll {
@@ -649,6 +666,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
             endDrag()
         default:
             stopFollowing()
+            stroke = nil
             if marking?.isApplying == false { cancelMark() }
             if drag?.isApplying == false { drag = nil }
         }
@@ -660,11 +678,11 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     }
 
     func endDrag() {
-        if marking?.isApplying == false { finishMarking() } else if let drag, !drag.isApplying { apply(drag) }
+        if stroke != nil { finishStroke() } else if marking?.isApplying == false { finishMarking() } else if let drag, !drag.isApplying { apply(drag) }
     }
 
     func dragged(to point: CGPoint) {
-        if marking?.isApplying == false {
+        if stroke != nil { stroke?.append(point) } else if marking?.isApplying == false {
             marking?.end = point
             updateMarking()
         } else if var drag, !drag.isApplying {
@@ -702,6 +720,28 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
             guard !Task.isCancelled, let self, let drag = self.drag, drag.isFromKeyboard, !drag.isApplying else { return }
             apply(drag)
         }
+    }
+
+    // MARK: Dibujar
+
+    /// Por donde ha pasado el dedo en el trazo actual.
+    private var stroke: [CGPoint]? { didSet { if stroke != oldValue { drawDrafts() } } }
+    private func drawing(_ points: [CGPoint]) -> Drawing? { Drawing(drawingStyle, through: points, page: bounds) }
+
+    private func drawDrafts() {
+        now {
+            draftLayer.sublayers = (drafts + [stroke.flatMap(drawing)].compactMap { $0 }).map { one in
+                let layer = CAShapeLayer()
+                (layer.path, layer.fillColor, layer.contentsScale) = (one.outline, one.style.color.cgColor, self.layer.contentsScale)
+                return layer
+            }
+        }
+    }
+
+    private func finishStroke() {
+        guard let stroke else { return }
+        if let drawing = drawing(stroke), let page = pageNumber() { model.addDrawing(drawing, page: page) }
+        self.stroke = nil
     }
 
     // MARK: Marcar texto
@@ -921,7 +961,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     func resize(_ element: PageElement, by factor: CGFloat) {
         guard let selection = model.selection else { return }
         let box = element.bounds, dx = box.width * (1 - factor) / 2, dy = box.height * (1 - factor) / 2
-        Task { await model.moveImage(selection, to: box.insetBy(dx: dx, dy: dy)) }
+        Task { _ = await model.move(selection, to: box.insetBy(dx: dx, dy: dy)) }
     }
 
     func updateAccessibility() {
