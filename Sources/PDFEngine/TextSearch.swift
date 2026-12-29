@@ -115,7 +115,7 @@ extension PDFEngine {
 
     /// De coordenadas del PDF a puntos de la vista.
     func toView(_ box: CGRect, page: FPDF_PAGE, index: Int) -> CGRect {
-        let precision: CGFloat = 100, size = pageSizes[index]
+        let size = pageSizes[index], precision = Self.precision(for: size)
         func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
             var dx: Int32 = 0, dy: Int32 = 0
             FPDF_PageToDevice(page, 0, 0, Int32(size.width * precision), Int32(size.height * precision), 0, Double(x), Double(y), &dx, &dy)

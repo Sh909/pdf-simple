@@ -55,6 +55,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Los punteros `FPDF_*` no salen de `PDFEngine`. La interfaz usa tipos de valor `Sendable`.
 - **No edites con PDFium.** `FPDFPage_GenerateContent` reescribe toda la página y la estropea en PDF reales.
 - El origen de coordenadas del PDF está abajo a la izquierda, y la página puede estar rotada. Convierte con `FPDF_DeviceToPage` y `FPDF_PageToDevice`.
+- Una página puede declarar un tamaño disparatado, y `Int32(…)` cierra la app si no cabe: usa `precision(for:)` y el límite de `render`.
 
 ## Reglas de edición con qpdf
 
@@ -86,6 +87,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - `removeUnreferencedResources` de qpdf conserva una imagen que se llama como una fuente en uso: usa también `Content::dropUnusedObjects`.
 - Los campos de formulario (`forms.cpp`) se cambian por nombre: uno puede tener recuadros en varias páginas. Al rellenar, dibuja siempre su aspecto y quita `/XFA`, `/RV` e `/I`.
 - PDFium solo dibuja los formularios con `FPDF_FFLDraw`, no con `FPDF_ANNOT`.
+- Los nombres de un PDF son bytes, no siempre UTF-8 («Männlich» en Latin-1, fuentes en Shift-JIS): antes de meterlos en JSON, `readable`, o `shownState` si hay que volver al original.
 - Para imprimir, `cq_flatten` dibuja las anotaciones en una copia sin protección que solo recibe el sistema: nunca se guarda. Imprime Core Graphics, que no dibuja anotaciones.
 - La reducción y la contraseña son la última pasada al guardar (`cq_finish`): nunca se aplican al documento abierto.
 - Al proteger, la contraseña va con los acentos unidos (estándar) y separados (PDFKit): sin las dos, algún programa no abre la copia.
@@ -98,6 +100,8 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Con páginas de otro PDF, los nombres de destinos, capas, campos y etiquetas son de su documento: hay que traducirlos (`appendPages`).
 - No llames a `getLabelsForPageRange` si el documento no tiene etiquetas: qpdf se cierra.
 - Al borrar, revisa también la estructura de accesibilidad y los recursos heredados: pueden conservar el contenido.
+- Un elemento de accesibilidad puede no decir su página (`/Pg`): la dicen sus hijos (`Structure` en `pages.cpp`).
+- Dos páginas pueden compartir anotaciones: al borrar una, no toques las de la que se queda.
 
 ## Particularidades de SwiftUI aquí
 

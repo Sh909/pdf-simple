@@ -242,7 +242,7 @@ extension PDFEngine {
     func viewToPage(page index: Int) throws -> CGAffineTransform {
         guard pageSizes.indices.contains(index), let page = FPDF_LoadPage(document, Int32(index)) else { throw PDFError.page(index) }
         defer { FPDF_ClosePage(page) }
-        let size = pageSizes[index], precision: CGFloat = 100
+        let size = pageSizes[index], precision = Self.precision(for: size)
         let width = Int32((size.width * precision).rounded()), height = Int32((size.height * precision).rounded())
         func point(_ x: Int32, _ y: Int32) -> CGPoint {
             var px = 0.0, py = 0.0

@@ -283,6 +283,8 @@ enum TextEntry {
     @ObservationIgnored private var isRecovering = false
     @ObservationIgnored private var recoversNewDocument = false
     @ObservationIgnored private var keptRevision: Int?
+    /// En iPhone y iPad, dónde están los cambios que se han dejado al pasar a segundo plano.
+    @ObservationIgnored private var keptStore: RecoveryStore?
     /// En el Mac, guarda los cambios mientras se trabaja.
     @ObservationIgnored private var keeper: RecoveryKeeper?
     @ObservationIgnored private var recoveryTask: Task<Void, Never>?
@@ -376,7 +378,15 @@ enum TextEntry {
         // Mientras tanto se ha podido guardar, cerrar o seguir editando.
         guard self.revision?.id == revision.id, hasUnsavedChanges else { return }
         let name = revision.document.name, origin = Self.origin(of: revision.document)
-        if await Task.detached(operation: { (try? store.save(data, name: name, origin: origin)) != nil }).value { keptRevision = revision.id }
+        if await Task.detached(operation: { (try? store.save(data, name: name, origin: origin)) != nil }).value { (keptRevision, keptStore) = (revision.id, store) }
+        forgetResolvedChanges()
+    }
+
+    /// Lo guardado, descartado o deshecho no se puede volver a ofrecer, aunque la app se cierre de golpe justo después.
+    private func forgetResolvedChanges() {
+        guard let keptStore, revision == nil || revision?.id == savedID else { return }
+        keptStore.clear()
+        (self.keptStore, keptRevision) = (nil, nil)
     }
 
     private static func origin(of document: OpenDocument) -> RecoveryStore.Origin {
@@ -412,6 +422,7 @@ enum TextEntry {
 
     /// Prepara una copia dentro de un momento, o borra la que hay si ya no queda nada pendiente.
     private func scheduleRecovery() {
+        forgetResolvedChanges()
         // La espera no vuelve a empezar con cada cambio: editando sin parar, la copia no llegaría nunca.
         // Borrarla sí es urgente: lo ya guardado no se puede volver a ofrecer.
         let isDone = revision == nil || revision?.id == savedID
@@ -458,7 +469,10 @@ enum TextEntry {
     /// Vuelve a abrir lo que quedó sin guardar. Sigue pendiente de guardar.
     func recover(from store: RecoveryStore) async {
         guard document == nil, let (data, url, isNew) = store.load() else { return }
+        // Desde ya: si pide la contraseña, se abrirá más tarde.
+        keptStore = store
         await recover(data, url: url, isNew: isNew)
+        keptRevision = revision?.id
     }
 
     private func recover(_ data: Data, url: URL, isNew: Bool) async {

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <qpdf/QPDF.hh>
 #include <qpdf/QPDFAcroFormDocumentHelper.hh>
 #include <qpdf/QPDFOutlineDocumentHelper.hh>
@@ -16,20 +17,22 @@ using Ids = std::set<QPDFObjGen>;
 namespace {
 bool in(Ids const &ids, OH o) { return o.isIndirect() && ids.count(o.getObjGen()) > 0; }
 
-/// Quita los marcadores que llevan a páginas borradas. Devuelve cuántos quedan en este nivel.
-size_t pruneOutlines(std::vector<QPDFOutlineObjectHelper> items, OH parent, Ids const &gone) {
+/// Quita los marcadores que llevan a páginas borradas. Devuelve cuántos quedan en este nivel; `changed`, si falta alguno en él o más abajo.
+size_t pruneOutlines(std::vector<QPDFOutlineObjectHelper> items, OH parent, Ids const &gone, bool &changed) {
     std::vector<OH> kept;
     long long total = 0;
+    bool below = false;
     for (auto &item : items) {
         auto o = item.getObjectHandle();
         bool dead = in(gone, item.getDestPage());
-        size_t kids = pruneOutlines(item.getKids(), o, gone);
+        size_t kids = pruneOutlines(item.getKids(), o, gone, below);
         if (dead && kids == 0) continue;
         if (dead) { o.removeKey("/Dest"); o.removeKey("/A"); }
         if (o.getKey("/Count").isInteger()) total += std::max(0LL, o.getKey("/Count").getIntValue());
         kept.push_back(o);
     }
-    if (kept.size() == items.size()) return kept.size();
+    if (kept.size() == items.size() && !below) return kept.size();
+    changed = true;
     if (kept.empty()) { for (auto k : {"/First", "/Last", "/Count"}) parent.removeKey(k); return 0; }
     for (size_t i = 0; i < kept.size(); ++i) {
         if (i) kept[i].replaceKey("/Prev", kept[i - 1]); else kept[i].removeKey("/Prev");
@@ -37,6 +40,7 @@ size_t pruneOutlines(std::vector<QPDFOutlineObjectHelper> items, OH parent, Ids 
     }
     parent.replaceKey("/First", kept.front());
     parent.replaceKey("/Last", kept.back());
+    // Cuántos se ven al abrirlo, también los de más abajo.
     total += (long long)kept.size();
     bool closed = parent.getKey("/Count").isInteger() && parent.getKey("/Count").getIntValue() < 0;
     parent.replaceKey("/Count", OH::newInteger(closed ? -total : total));
@@ -58,16 +62,37 @@ OH pruneFields(OH fields, Ids const &widgets, int depth = 0) {
     return out;
 }
 
-/// Borra los textos alternativos de los elementos de accesibilidad de páginas borradas.
-void cleanStructure(OH o, Ids const &gone, int depth = 0) {
-    if (!o.isDictionary() || depth > 50) return;
-    if (in(gone, o.getKey("/Pg")))
-        for (auto k : {"/ActualText", "/Alt", "/E", "/T"}) o.removeKey(k);
-    // Los hijos indirectos se visitan por su cuenta.
-    auto k = o.getKey("/K");
-    if (k.isDictionary() && !k.isIndirect()) cleanStructure(k, gone, depth + 1);
-    if (k.isArray()) for (auto &x : k.getArrayAsVector()) if (!x.isIndirect()) cleanStructure(x, gone, depth + 1);
-}
+/// Borra los textos de accesibilidad que describen algo de una página borrada.
+class Structure {
+    struct Pages { bool gone = false, kept = false; };
+    Ids const &gone, &annotations;
+    std::map<QPDFObjGen, Pages> known;
+
+public:
+    Structure(Ids const &gone, Ids const &annotations) : gone(gone), annotations(annotations) {}
+
+    /// Un elemento puede no decir su página: la dicen sus hijos. Su texto sustituye al de todos ellos.
+    Pages clean(OH o, int depth = 0) {
+        Pages found;
+        if (!o.isDictionary() || depth > 200) return found;
+        if (o.isIndirect()) {
+            auto [at, isNew] = known.insert({o.getObjGen(), found});
+            if (!isNew) return at->second;
+        }
+        auto page = o.getKey("/Pg");
+        if (in(gone, page) || in(annotations, o.getKey("/Obj"))) found.gone = true;
+        else if (page.isDictionary()) found.kept = true;
+        auto visit = [&](OH kid) { auto one = clean(kid, depth + 1); found.gone |= one.gone; found.kept |= one.kept; };
+        auto k = o.getKey("/K");
+        if (k.isDictionary()) visit(k);
+        if (k.isArray()) for (auto &x : k.getArrayAsVector()) visit(x);
+        if (found.gone) for (auto key : {"/ActualText", "/Alt", "/E"}) o.removeKey(key);
+        // El título de un apartado que sigue en otras páginas se conserva, salvo que sea de la borrada.
+        if (found.gone && (!found.kept || in(gone, page))) o.removeKey("/T");
+        if (o.isIndirect()) known[o.getObjGen()] = found;
+        return found;
+    }
+};
 
 /// Diccionarios de recursos que una página puede compartir con otras.
 Ids sharedResources(QPDFPageObjectHelper &page) {
@@ -118,15 +143,27 @@ void keepPages(QPDF &pdf, std::vector<int> const &wanted) {
         if (list.isArray()) for (auto &a : list.getArrayAsVector()) if (a.isIndirect()) annotations.insert(a.getObjGen());
     }
 
+    // Dos páginas pueden compartir anotaciones: las que usa una que se queda no se tocan.
+    for (int i : keep) {
+        auto list = pages[size_t(i)].getObjectHandle().getKey("/Annots");
+        if (list.isArray()) for (auto &a : list.getArrayAsVector()) if (a.isIndirect()) annotations.erase(a.getObjGen());
+    }
+
     QPDFOutlineDocumentHelper outlines(pdf);
-    if (outlines.hasOutlines()) pruneOutlines(outlines.getTopLevelOutlines(), root.getKey("/Outlines"), gone);
+    bool changed = false;
+    if (outlines.hasOutlines()) pruneOutlines(outlines.getTopLevelOutlines(), root.getKey("/Outlines"), gone, changed);
     auto open = root.getKey("/OpenAction");
     auto target = open.isDictionary() ? open.getKey("/D") : open;
     if (target.isArray() && target.getArrayNItems() > 0 && in(gone, target.getArrayItem(0))) root.removeKey("/OpenAction");
     auto form = root.getKey("/AcroForm");
     if (form.isDictionary() && form.getKey("/Fields").isArray())
         form.replaceKey("/Fields", pruneFields(form.getKey("/Fields"), annotations));
-    if (root.hasKey("/StructTreeRoot")) for (auto &o : pdf.getAllObjects()) cleanStructure(o, gone);
+    if (root.hasKey("/StructTreeRoot")) {
+        Structure structure(gone, annotations);
+        structure.clean(root.getKey("/StructTreeRoot"));
+        // También los que no cuelgan del árbol. Solo elementos: otros diccionarios usan esas claves para otra cosa.
+        for (auto &o : pdf.getAllObjects()) if (o.isDictionary() && (o.getKey("/Type").isNameAndEquals("/StructElem") || (o.hasKey("/S") && o.hasKey("/P") && o.hasKey("/K")) || in(gone, o.getKey("/Pg")))) structure.clean(o);
+    }
 
     for (size_t i = 0; i < pages.size(); ++i) if (!keep.count(int(i))) helper.removePage(pages[i]);
     // Si comparten recursos, las imágenes de las páginas borradas seguirían en el archivo.

@@ -52,6 +52,10 @@ public struct RenderedPage: @unchecked Sendable {
 
     /// Límite por imagen (unos 160 MB) para que un zoom alto no agote la memoria.
     static let maxPixels: CGFloat = 40_000_000
+    /// Una página puede declarar cualquier tamaño, y PDFium mide en enteros de 32 bits.
+    static let maxSide: CGFloat = 1_000_000_000
+    /// Unidades por punto para pedir medidas a PDFium.
+    static func precision(for size: CGSize) -> CGFloat { min(100, maxSide / max(size.width, size.height)) }
 
     public init(data: Data, password: String? = nil) throws {
         PDFLibrary.start()
@@ -184,7 +188,7 @@ public struct RenderedPage: @unchecked Sendable {
         defer { FPDF_ClosePage(page) }
 
         let size = pageSizes[index], area = area ?? CGRect(origin: .zero, size: size)
-        let scale = min(scale, (Self.maxPixels / max(1, area.width * area.height)).squareRoot())
+        let scale = min(scale, (Self.maxPixels / max(1, area.width * area.height)).squareRoot(), 100_000 / max(1, area.width, area.height), Self.maxSide / max(size.width, size.height))
         let width = max(1, Int((area.width * scale).rounded())), height = max(1, Int((area.height * scale).rounded()))
         let left = -Int32((area.minX * scale).rounded()), top = -Int32((area.minY * scale).rounded())
         let fullWidth = max(1, Int32((size.width * scale).rounded())), fullHeight = max(1, Int32((size.height * scale).rounded()))

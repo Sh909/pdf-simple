@@ -6,6 +6,7 @@
 #include <qpdf/JSON.hh>
 #include <qpdf/QPDFAcroFormDocumentHelper.hh>
 #include <qpdf/QPDFPageDocumentHelper.hh>
+#include <qpdf/QUtil.hh>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -17,7 +18,23 @@ enum { readOnly = 1, required = 1 << 1, multiline = 1 << 12, password = 1 << 13,
 
 std::string fmt(double d) { return OH::newReal(d, 4).unparse(); }
 double num(OH o) { return o.isNumber() ? o.getNumericValue() : 0; }
-std::string text(OH o) { return o.isString() ? o.getUTF8Value() : o.isName() ? o.getName().substr(1) : o.isStream() ? std::string() : ""; }
+bool isUTF8(std::string const &s) { bool high, valid, wide; QUtil::analyze_encoding(s, high, valid, wide); return !high || valid; }
+/// Los nombres de un PDF son bytes y pueden no estar en UTF-8, pero el JSON sí: con uno solo mal, no se leería ningún campo.
+std::string readable(std::string const &s) {
+    if (isUTF8(s)) return s;
+    std::string out; for (unsigned char c : s) out += QUtil::toUTF8(c);
+    return out;
+}
+std::string text(OH o) { return readable(o.isString() ? o.getUTF8Value() : o.isName() ? o.getName().substr(1) : std::string()); }
+/// El estado de una casilla tiene que poder volver a su nombre exacto: si no está en UTF-8, lleva una marca delante.
+std::string shownState(std::string const &name) { return isUTF8(name) ? name : "\x01" + readable(name); }
+std::string stateName(std::string const &shown) {
+    if (shown.empty() || shown[0] != 1) return shown;
+    std::string out; size_t at = 1;
+    while (at < shown.size()) { bool wrong = false; out += char(QUtil::get_next_utf8_codepoint(shown, at, wrong)); }
+    return out;
+}
+std::string fullName(QPDFFormFieldObjectHelper &f) { return readable(f.getFullyQualifiedName()); }
 
 struct Look { double w = 0, h = 0, border = 0; int turn = 0; };
 
@@ -77,7 +94,7 @@ std::string baseFont(Field &f, std::string const &name) {
     auto dr = f.getDefaultResources();
     auto fonts = dr.isDictionary() ? dr.getKey("/Font") : OH::newNull();
     auto font = fonts.isDictionary() && !name.empty() ? fonts.getKey(name) : OH::newNull();
-    return font.isDictionary() ? text(font.getKey("/BaseFont")) : name.empty() ? "" : name.substr(1);
+    return font.isDictionary() ? text(font.getKey("/BaseFont")) : name.empty() ? "" : readable(name.substr(1));
 }
 
 std::string listFields(QPDF &pdf) {
@@ -105,20 +122,21 @@ std::string listFields(QPDF &pdf) {
             auto number = [&](char const *key, double v) { add(key, JSON::makeNumber(fmt(v))); };
             int flags = f.getFlags(); auto s = style(f.getDefaultAppearance());
             add("page", JSON::makeInt((long long)p)); add("annotation", JSON::makeInt(i));
-            add("name", JSON::makeString(f.getFullyQualifiedName()));
-            add("label", JSON::makeString(f.getAlternativeName()));
+            add("name", JSON::makeString(fullName(f)));
+            add("label", JSON::makeString(readable(f.getAlternativeName())));
             add("kind", JSON::makeString(type));
             auto values = j.addDictionaryMember("values", JSON::makeArray());
             auto v = f.getInheritableFieldValue("/V");
             if (type == "check" || type == "radio") {
-                auto on = onState(w); add("state", JSON::makeString(on));
-                if (w.getKey("/AS").isName() ? text(w.getKey("/AS")) == on : text(v) == on) values.addArrayElement(JSON::makeString(on));
+                auto on = shownState(onState(w)); add("state", JSON::makeString(on));
+                auto now = w.getKey("/AS").isName() ? w.getKey("/AS") : v;
+                if ((now.isName() ? shownState(now.getName().substr(1)) : text(now)) == on) values.addArrayElement(JSON::makeString(on));
             } else {
                 add("state", JSON::makeString(""));
                 if (v.isArray()) { for (auto &x : v.getArrayAsVector()) values.addArrayElement(JSON::makeString(text(x))); }
                 else if (v.isStream()) {
                     auto b = v.getStreamData();
-                    values.addArrayElement(JSON::makeString(OH::newString(std::string(reinterpret_cast<char *>(b->getBuffer()), b->getSize())).getUTF8Value()));
+                    values.addArrayElement(JSON::makeString(text(OH::newString(std::string(reinterpret_cast<char *>(b->getBuffer()), b->getSize())))));
                 } else if (!text(v).empty()) values.addArrayElement(JSON::makeString(text(v)));
             }
             auto options = j.addDictionaryMember("options", JSON::makeArray());
@@ -257,17 +275,17 @@ void fill(QPDF &pdf, int page, int annotation, std::string const &name, std::vec
             auto w = annots.getArrayItem(i);
             if (!w.isDictionary() || !w.isIndirect() || !w.getKey("/Subtype").isNameAndEquals("/Widget")) continue;
             auto f = forms.getFieldForAnnotation(QPDFAnnotationObjectHelper(w));
-            if (f.isNull() || f.getFullyQualifiedName() != name) continue;
+            if (f.isNull() || fullName(f) != name) continue;
             auto k = kind(f);
             if (k.empty()) continue;
             if (int(p) == page && i == annotation) found = true;
             auto field = f.getObjectHandle();
             bool isNew = done.insert(field.getObjGen()).second;
             if (k == "check" || k == "radio") {
-                auto on = onState(w); bool active = !values.empty() && values[0] == on;
+                auto on = onState(w); bool active = !values.empty() && stateName(values[0]) == on;
                 drawCheck(pdf, w, on);
                 w.replaceKey("/AS", OH::newName(active ? "/" + on : "/Off"));
-                if (isNew) field.replaceKey("/V", OH::newName(values.empty() ? "/Off" : "/" + values[0]));
+                if (isNew) field.replaceKey("/V", OH::newName(values.empty() ? "/Off" : "/" + stateName(values[0])));
                 continue;
             }
             if (isNew) {

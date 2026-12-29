@@ -45,7 +45,7 @@ struct RecoveryStore: Sendable {
         for place in [folder, new] {
             let origin = (try? Data(contentsOf: place.appendingPathComponent(Self.originName))).flatMap { try? JSONDecoder().decode(Origin.self, from: $0) }
             guard place == folder || origin != nil,
-                  let url = try? FileManager.default.contentsOfDirectory(at: place, includingPropertiesForKeys: nil, options: .skipsHiddenFiles).first,
+                  let url = try? FileManager.default.contentsOfDirectory(at: place, includingPropertiesForKeys: nil, options: []).first(where: { $0.lastPathComponent != Self.originName && $0.lastPathComponent != ".DS_Store" }),
                   let data = try? Data(contentsOf: url) else { continue }
             let original = origin?.folder.map { URL(fileURLWithPath: $0, isDirectory: true).appendingPathComponent(url.lastPathComponent) }
             return (data, original ?? url, origin?.isNew ?? false)
