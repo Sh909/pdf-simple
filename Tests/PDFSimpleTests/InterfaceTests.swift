@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SwiftUI
 import Testing
@@ -36,3 +37,4 @@ import Testing
         }
     }
 }
+#endif

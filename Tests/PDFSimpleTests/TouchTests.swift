@@ -1,0 +1,362 @@
+#if os(iOS)
+import ImageIO
+import PDFKit
+import SwiftUI
+import Testing
+import UIKit
+import UniformTypeIdentifiers
+@testable import PDFEngine
+@testable import PDFSimple
+
+/// La pantalla de la app, en una ventana de verdad.
+@MainActor private final class Screen {
+    let model: EditorModel
+    let window: UIWindow
+    var scroll: PageScrollView? { model.pageArea as? PageScrollView }
+
+    init(_ model: EditorModel) throws {
+        self.model = model
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: MainView(model: model))
+        window.makeKeyAndVisible()
+    }
+
+    func view() throws -> PageScrollView {
+        let found = scroll
+        return try #require(found)
+    }
+
+    func wait(_ what: Comment = "", _ ready: () throws -> Bool) async throws {
+        for _ in 0..<500 {
+            if try ready() { return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(try ready(), what)
+    }
+
+    /// Página dibujada y analizada.
+    @discardableResult func ready() async throws -> PageView {
+        try await wait("la página no aparece") { scroll?.pageView.elements != nil && scroll?.pageView.isSharp == true }
+        return try view().pageView
+    }
+
+    func close() {
+        window.isHidden = true
+        window.rootViewController = nil
+        model.close()
+    }
+}
+
+@MainActor private func onScreen(_ data: Data, _ name: String = "doc.pdf", _ run: (Screen, PageView, URL) async throws -> Void) async throws {
+    let url = try tempFile(data, name), model = EditorModel(fonts: testFonts)
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    await model.open(url)
+    let screen = try Screen(model)
+    defer { screen.close() }
+    try await run(screen, try await screen.ready(), url)
+    // Regla 1: el original nunca se modifica.
+    #expect(try Data(contentsOf: url) == data)
+}
+
+@MainActor private func item(_ page: PageView, _ text: String) throws -> PageElement {
+    try #require(page.elements?.items.first { if case .text(let found) = $0.kind { found == text } else { false } }, "no está «\(text)»")
+}
+@MainActor private func image(_ page: PageView) throws -> PageElement { try #require(page.elements?.items.first { $0.kind == .image }) }
+private extension CGRect { var middle: CGPoint { CGPoint(x: midX, y: midY) } }
+
+/// En serie: comparten la pantalla y el teclado.
+@Suite(.serialized) enum TouchInterface {}
+
+/// Lo que se hace con el dedo sobre la página.
+extension TouchInterface { @MainActor @Suite struct TouchTests {
+    /// Un toque selecciona; otro, edita. La copia lleva lo nuevo y no conserva lo anterior.
+    @Test func tappingTwiceEditsTheLine() async throws {
+        try await onScreen(elementsPDF()) { screen, page, url in
+            let model = screen.model, line = try item(page, "SECRETO uno")
+            page.tap(at: line.bounds.middle)
+            #expect(model.selection?.element == line && screen.scroll?.editor == nil)
+            try await screen.wait { page.selected == line }
+            page.tap(at: line.bounds.middle)
+            let editor = try #require(screen.scroll?.editor as? LineEditor)
+            #expect(editor.text == "SECRETO uno" && editor.isFirstResponder && model.isEditingText)
+            // Se acerca para que la letra se pueda leer, y el campo cabe en la pantalla.
+            let scroll = try screen.view()
+            #expect(try #require(editor.font).pointSize >= 13 && editor.frame.width <= scroll.bounds.width)
+            editor.text = "Publico uno"
+            #expect(!editor.textFieldShouldReturn(editor))
+            try await screen.wait { model.canUndo && !model.isEditing && !model.isEditingText }
+            #expect(screen.scroll?.editor == nil && model.errorMessage == nil)
+            let folder = url.deletingLastPathComponent()
+            #expect(await model.saveCopy(in: folder))
+            let copy = try Data(contentsOf: try #require(model.savedCopy))
+            #expect(PDFDocument(data: copy)?.page(at: 0)?.string?.contains("Publico uno") == true)
+            #expect(!everything(in: copy).contains("SECRETO"))
+        }
+    }
+
+    @Test func cancellingLeavesTheDocumentAlone() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let line = try item(page, "queda")
+            screen.model.select(line)
+            page.beginEditing(line)
+            let editor = try #require(screen.scroll?.editor as? LineEditor)
+            editor.text = "otra cosa"
+            await screen.model.finishTextEditing(cancel: true)
+            #expect(!screen.model.canUndo && screen.scroll?.editor == nil)
+        }
+    }
+
+    /// El texto nuevo queda donde se veía el campo, también con la página girada.
+    @Test(arguments: [0, 90]) func newTextStaysWhereItWasTouched(rotate: Int) async throws {
+        try await onScreen(elementsPDF(rotate: rotate)) { screen, page, _ in
+            let model = screen.model
+            await model.startPlacingText()
+            try await screen.wait { page.tool == .text }
+            let spot = CGPoint(x: 60, y: 90)
+            page.tap(at: spot)
+            let editor = try #require(screen.scroll?.editor as? LineEditor)
+            #expect(model.isAddingText)
+            editor.text = "Hola"
+            var style = NewText.Style()
+            (style.size, style.family, style.isBold) = (24, .times, true)
+            model.chooseStyle(style)
+            try await screen.wait { editor.pageFontSize == 24 }
+            await model.finishTextEditing()
+            #expect(model.errorMessage == nil)
+            let added = try #require(try await model.document?.engine.scan(page: 0).texts.last)
+            #expect(added.text == "Hola" && added.size == 24 && added.font.bold && added.font.serif)
+            #expect(abs(added.bounds.minX - spot.x) < 3 && added.bounds.minY < spot.y && added.bounds.maxY > spot.y, "\(added.bounds)")
+        }
+    }
+
+    /// Solo se arrastra lo ya seleccionado. En otro caso el dedo desplaza la página.
+    @Test func draggingMovesOnlyTheSelection() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let model = screen.model, before = try image(page).bounds, start = before.middle, end = CGPoint(x: start.x + 60, y: start.y - 30)
+            #expect(!page.beginDrag(from: start, to: end))
+            page.tap(at: start)
+            try await screen.wait { page.selected?.kind == .image }
+            #expect(!page.beginDrag(from: CGPoint(x: before.maxX + 80, y: before.midY), to: end))
+            #expect(page.beginDrag(from: start, to: start))
+            page.dragged(to: end)
+            page.endDrag()
+            try await screen.wait { model.canUndo && !model.isEditing && page.selected != nil && page.selected?.bounds != before }
+            let after = try #require(page.selected).bounds
+            #expect(abs(after.minX - before.minX - 60) < 0.1 && abs(after.minY - before.minY + 30) < 0.1 && abs(after.width - before.width) < 0.1)
+            // Desde una esquina cambia el tamaño, con la misma proporción.
+            let corner = CGPoint(x: after.maxX, y: after.maxY)
+            try await screen.wait("no se puede cambiar el tamaño") { page.beginDrag(from: corner, to: corner) }
+            page.dragged(to: CGPoint(x: corner.x + 25, y: corner.y + 20))
+            page.endDrag()
+            try await screen.wait { !model.isEditing && page.selected != nil && page.selected?.bounds != after }
+            let bigger = try #require(page.selected).bounds
+            #expect(abs(bigger.width / bigger.height - after.width / after.height) < 0.01 && bigger.width > after.width + 20 && abs(bigger.minX - after.minX) < 0.1)
+        }
+    }
+
+    @Test func tapsNearSmallTextCount() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let line = try item(page, "columna"), zoom = try screen.view().zoomScale
+            page.tap(at: CGPoint(x: line.bounds.midX, y: line.bounds.minY - 8 / zoom))
+            #expect(screen.model.selection?.element == line)
+            page.tap(at: CGPoint(x: line.bounds.midX, y: line.bounds.minY - 40 / zoom))
+            #expect(screen.model.selection == nil)
+        }
+    }
+
+    /// Un dedo marca y dos desplazan. Un toque elige la marca y otro, el texto de debajo.
+    @Test func markingWithAFinger() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let model = screen.model, scroll = try screen.view(), line = try item(page, "columna").bounds
+            await model.startMarking(.highlight)
+            try await screen.wait { page.tool == .mark }
+            #expect(scroll.panGestureRecognizer.minimumNumberOfTouches == 2)
+            #expect(page.beginDrag(from: CGPoint(x: line.minX + 1, y: line.midY), to: line.middle))
+            page.dragged(to: CGPoint(x: line.maxX - 1, y: line.midY))
+            page.endDrag()
+            func isMark(_ element: PageElement?) -> Bool { if case .annotation = element?.kind { true } else { false } }
+            try await screen.wait { page.elements?.items.contains(where: isMark) == true }
+            model.cancelTool()
+            try await screen.wait { page.tool == .none }
+            #expect(scroll.panGestureRecognizer.minimumNumberOfTouches == 1)
+            page.tap(at: line.middle)
+            #expect(isMark(model.selection?.element))
+            try await screen.wait { isMark(page.selected) }
+            page.tap(at: line.middle)
+            #expect(model.selection?.element.kind == .text("columna"))
+        }
+    }
+
+    /// Pasar al campo siguiente guarda el anterior, y la página cambia sin cerrar el que se está escribiendo.
+    @Test func fillsAFormWithTheKeyboardButtons() async throws {
+        let form = rawPDF([
+            "<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[5 0 R 6 0 R 7 0 R]/DR<<\(helvetica)>>/DA(/F 12 Tf 0 g)>>>>",
+            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 300 300]>>",
+            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources<<\(helvetica)>>/Annots[5 0 R 6 0 R 7 0 R]>>", rawStream("BT /F 10 Tf 20 285 Td (Ficha) Tj ET"),
+            "<</Type/Annot/Subtype/Widget/F 4/FT/Tx/T(nombre)/Rect[20 240 180 260]/DA(/F 12 Tf 0 g)>>",
+            "<</Type/Annot/Subtype/Widget/F 4/FT/Tx/T(codigo)/MaxLen 3/Rect[20 200 180 220]/DA(/F 12 Tf 0 g)>>",
+            "<</Type/Annot/Subtype/Widget/F 4/FT/Btn/T(acepto)/Rect[20 160 34 174]/AS/Off/MK<</BC[0]>>>>",
+        ])
+        try await onScreen(form, "ficha.pdf") { screen, page, _ in
+            let model = screen.model
+            @MainActor func line(_ editor: (any PageEditor)?) -> UITextField? {
+                for view in editor?.subviews ?? [] { if let field = view as? UITextField { return field } }
+                return nil
+            }
+            @MainActor func button(_ title: String) throws -> UIBarButtonItem {
+                let accessory = line(screen.scroll?.editor)?.inputAccessoryView, bar = try #require(accessory as? UIToolbar)
+                return try #require(bar.items?.first { $0.title == title || $0.primaryAction?.title == title })
+            }
+            @MainActor func press(_ title: String) throws { let item = try button(title); try #require(item.primaryAction).performWithSender(item, target: nil) }
+            page.tap(at: try #require(page.fields.first { $0.name == "nombre" }).bounds.middle)
+            let first = try #require(screen.scroll?.editor)
+            line(first)?.text = "Ana"
+            try press("Campo siguiente")
+            let second = try #require(screen.scroll?.editor)
+            #expect(second !== first)
+            // Como el teclado: no deja pasar del límite de letras del campo.
+            line(second)?.insertText("12345")
+            #expect(line(second)?.text == "123")
+            try await screen.wait { model.pendingFills == 0 }
+            #expect(screen.scroll?.editor === second)
+            try press("Listo")
+            try await screen.wait { model.pendingFills == 0 && !model.isEditing }
+            page.tap(at: try #require(page.fields.first { $0.name == "acepto" }).bounds.middle)
+            try await screen.wait { model.pendingFills == 0 && !model.isEditing }
+            let engine = try #require(model.document?.engine), fields = try await engine.form().fields
+            #expect(fields.first { $0.name == "nombre" }?.values == ["Ana"] && fields.first { $0.name == "acepto" }?.isOn == true)
+            #expect(fields.first { $0.name == "codigo" }?.values == ["123"])
+        }
+    }
+
+    /// Si la vista se retira con un campo abierto, lo escrito no se pierde.
+    @Test func leavingTheScreenKeepsWhatWasWritten() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let line = try item(page, "queda")
+            screen.model.select(line)
+            page.beginEditing(line)
+            (screen.scroll?.editor as? LineEditor)?.text = "sigue"
+            screen.window.rootViewController = nil
+            try await screen.wait { screen.model.canUndo && !screen.model.isEditing }
+            let engine = try #require(screen.model.document?.engine), found = try await engine.elements(page: 0).items
+            #expect(found.contains { $0.kind == .text("sigue") } && !found.contains { $0.kind == .text("queda") })
+        }
+    }
+} }
+
+/// Lo que se ve: zoom, giro, búsqueda, miniaturas y VoiceOver.
+extension TouchInterface { @MainActor @Suite struct TouchViewTests {
+    /// Al ampliar se dibuja aparte lo visible; al editar, también se renueva.
+    @Test func zoomDrawsTheVisiblePart() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let scroll = try screen.view(), model = screen.model
+            #expect(scroll.renderedDetail == nil && scroll.contentSize.width <= scroll.bounds.width)
+            model.setScale(8)
+            try await screen.wait("sin detalle") { scroll.renderedDetail?.contains(scroll.visiblePage) == true && scroll.zoomScale == 8 }
+            #expect(!scroll.visiblePage.isEmpty && scroll.visiblePage != page.bounds)
+            model.zoom = .fit
+            try await screen.wait { scroll.renderedDetail == nil && scroll.zoomScale < 8 }
+            // La página queda centrada.
+            #expect(abs(scroll.contentInset.left - (scroll.bounds.width - scroll.contentSize.width) / 2) < 1)
+        }
+    }
+
+    @Test func swipingTurnsThePageOnlyWhenItFits() async throws {
+        try await onScreen(makePDF(pages: 3)) { screen, _, _ in
+            let model = screen.model, scroll = try screen.view()
+            scroll.turnPage(1)
+            #expect(model.currentPage == 1)
+            try await screen.ready()
+            model.setScale(6)
+            try await screen.wait { scroll.zoomScale == 6 }
+            scroll.turnPage(1)
+            #expect(model.currentPage == 1)
+        }
+    }
+
+    @Test func followsTheRotation() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let before = page.bounds.size
+            await screen.model.rotatePage(at: 0, clockwise: true)
+            try await screen.wait { page.bounds.size == CGSize(width: before.height, height: before.width) && page.isSharp && page.elements != nil }
+            let line = try item(page, "columna").bounds
+            #expect(line.height > line.width)
+        }
+    }
+
+    @Test func showsTheMatch() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let model = screen.model, scroll = try screen.view()
+            model.setScale(4)
+            try await screen.wait { scroll.zoomScale == 4 }
+            scroll.contentOffset = .zero
+            #expect(!scroll.visiblePage.contains(try item(page, "columna").bounds))
+            await model.startSearch()
+            model.search.query = "columna"
+            try await screen.wait("el resultado no se ve") { page.currentMatchBox.map(scroll.visiblePage.insetBy(dx: -1, dy: -1).contains) == true }
+            #expect(page.matchBoxes.count == 1)
+            model.search.close()
+            try await screen.wait { page.matchBoxes.isEmpty }
+        }
+    }
+
+    /// Cambiar de documento, borrar y deshacer con las miniaturas a la vista.
+    @Test func switchingDocumentsKeepsViewsConsistent() async throws {
+        let model = EditorModel(fonts: testFonts), screen = try Screen(model)
+        defer { screen.close() }
+        for pages in [3, 40, 2, 60] {
+            await model.open(try tempFile(makePDF(pages: pages), "\(pages).pdf"))
+            try await screen.ready()
+            model.goToPage(pages - 1)
+            try await Task.sleep(for: .milliseconds(40))
+            model.deleteCurrentPage()
+            try await Task.sleep(for: .milliseconds(40))
+            model.undo()
+            try await Task.sleep(for: .milliseconds(40))
+            #expect(model.pageCount == pages)
+        }
+    }
+
+    @Test func voiceOverSeesTheElements() async throws {
+        try await onScreen(elementsPDF()) { screen, page, _ in
+            let model = screen.model, found = try #require(page.accessibilityElements as? [ElementAccessibility])
+            #expect(found.map(\.accessibilityLabel) == ["SECRETO uno", "columna", "queda", "Imagen"])
+            #expect(found[0].accessibilityCustomActions?.prefix(2).map(\.name) == ["Editar", "Borrar"])
+            #expect(found[3].accessibilityCustomActions?.prefix(4).map(\.name) == ["Reemplazar", "Ampliar", "Reducir", "Borrar"])
+            #expect(found[3].accessibilityActivate() && model.selection?.element.kind == .image)
+            let before = try #require(model.selection).element.bounds
+            let right = try #require(found[3].accessibilityCustomActions?.first { $0.name == "Mover a la derecha" })
+            #expect(right.actionHandler?(right) == true)
+            try await screen.wait { model.canUndo && !model.isEditing && model.selection != nil }
+            #expect(abs(try #require(model.selection).element.bounds.minX - before.minX - 10) < 0.1)
+        }
+    }
+} }
+
+@MainActor @Suite struct IOSFileTests {
+    /// Las fotos del iPhone son HEIC: se añaden como JPEG, sin perder la orientación.
+    @Test func heicPhotosBecomeJPEG() throws {
+        let context = try #require(CGContext(data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
+        let picture = try #require(context.makeImage()), heic = try #require(encoded(picture, as: .heic, orientation: 6))
+        #expect(throws: (any Error).self) { try NewImage(data: heic) }
+        let jpeg = PhotoFormat.compatible(heic), image = try NewImage(data: jpeg)
+        #expect(image.width == 64 && image.height == 32)
+        let source = try #require(CGImageSourceCreateWithData(jpeg as CFData, nil))
+        #expect(CGImageSourceGetType(source) as String? == UTType.jpeg.identifier)
+        #expect((CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])?[kCGImagePropertyOrientation] as? Int == 6)
+        // PNG y JPEG no se tocan, y lo que no es una imagen tampoco.
+        for data in [try #require(encoded(picture, as: .png)), jpeg, Data("no".utf8)] { #expect(PhotoFormat.compatible(data) == data) }
+    }
+
+    @Test func readsChosenFilesAndNamesFolders() throws {
+        let url = try tempFile(Data("hola".utf8), "a.pdf")
+        #expect(try FileAccess.read(url) == Data("hola".utf8))
+        #expect(throws: (any Error).self) { try FileAccess.read(url.appendingPathExtension("no")) }
+        #expect(EditorModel.shownName(of: .documentsDirectory) == "PDF Simple")
+        #expect(EditorModel.shownName(of: URL(fileURLWithPath: "/x/File Provider Storage")).hasPrefix("En mi i"))
+    }
+}
+#endif

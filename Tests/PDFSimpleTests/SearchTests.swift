@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import PDFKit
 import SwiftUI
 import Testing
@@ -123,6 +127,7 @@ private func line(_ text: String, x: Int = 20, y: Int = 300) -> String { "BT /F 
         #expect(model.search.status == "Este PDF no tiene texto que buscar")
     }
 
+    #if os(macOS)
     /// La vista resalta los resultados y se desplaza hasta el actual.
     @Test func theViewShowsTheMatch() async throws {
         let model = try await opened([line("gato") + line("gato", y: 20), line("gato", y: 10)])
@@ -152,6 +157,7 @@ private func line(_ text: String, x: Int = 20, y: Int = 300) -> String { "BT /F 
         for _ in 0..<50 where canvas(window.contentView)?.matchBoxes.isEmpty == false { try await Task.sleep(for: .milliseconds(20)) }
         #expect(canvas(window.contentView)?.matchBoxes.isEmpty == true)
     }
+    #endif
 }
 
 /// Con PDF reales: compara las páginas encontradas con las de PDFKit.

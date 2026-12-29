@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import PDFKit
 import Testing
 @testable import PDFEngine
@@ -216,6 +220,7 @@ private func inked(_ engine: PDFEngine, _ field: FormField) async throws -> CGRe
         #expect(now.values == ["Ana Gil"])
     }
 
+    #if os(macOS)
     @Test func tabKeepsTheNextFieldOpen() async throws {
         let model = EditorModel(fonts: testFonts)
         await model.open(try tempFile(formPDF(), "ficha.pdf"))
@@ -238,6 +243,7 @@ private func inked(_ engine: PDFEngine, _ field: FormField) async throws -> CGRe
         let engine = try #require(model.document?.engine), name = try await field(engine, "nombre"), notes = try await field(engine, "notas")
         #expect(name.values == ["Ana"] && notes.values == ["a medias"] && view.pageView.fieldEditor == nil)
     }
+    #endif
 }
 
 /// Formularios reales: PDF_FORMS=/carpeta. Solo lee la carpeta.

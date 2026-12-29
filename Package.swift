@@ -29,9 +29,10 @@ let package = Package(
         .target(name: "PDFEngine", dependencies: ["CPDFium", "CQPDF"]),
         .executableTarget(name: "PDFSimple", dependencies: ["PDFEngine"]),
         .testTarget(name: "PDFSimpleTests", dependencies: ["PDFSimple", "PDFEngine"]),
-        // Prueba técnica de la fase 0. Su código pasará a PDFEngine en las fases 2 a 6.
+    ] + (sdk == nil ? [
+        // Prueba técnica de la fase 0. Su código pasará a PDFEngine en las fases 2 a 6. Solo en el Mac.
         .target(name: "Phase0", dependencies: ["CPDFium", "CQPDF"]),
         .testTarget(name: "Phase0Tests", dependencies: ["Phase0"]),
-    ],
+    ] : []),
     cxxLanguageStandard: .cxx20
 )

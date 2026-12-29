@@ -80,7 +80,7 @@ Para instalarla en un dispositivo necesitas un perfil de Apple que lo incluya. S
 
 - [GUIA.md](GUIA.md): diseño, decisiones técnicas y resultados de cada fase.
 - [CLAUDE.md](CLAUDE.md): reglas del proyecto. Se ha desarrollado con [Claude Code](https://claude.com/claude-code).
-- `scripts/test-parallel.sh` ejecuta los tests.
+- `scripts/test-parallel.sh` ejecuta los tests en el Mac y `scripts/test-ios.sh`, en un simulador de iPhone y otro de iPad.
 
 ## English
 

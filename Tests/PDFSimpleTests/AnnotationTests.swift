@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import PDFKit
 import SwiftUI
 import Testing
@@ -55,7 +59,7 @@ private func annotations(_ found: PageElements) -> [Annotation] {
         #expect(page.annotations.filter { $0.type == "Highlight" }.count == 1 && page.annotations.contains { $0.type == "Link" })
         let box = page.bounds(for: .mediaBox)
         let size = rotate == 0 ? box.size : CGSize(width: box.height, height: box.width)
-        let kit = try #require(page.thumbnail(of: CGSize(width: size.width * 2, height: size.height * 2), for: .mediaBox).cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let kit = try #require(page.thumbnail(of: CGSize(width: size.width * 2, height: size.height * 2), for: .mediaBox).pixels)
         for image in [new, kit] {
             var dark = 0, yellow = 0, white = 0
             let k = CGFloat(image.width) / size.width, area = element.bounds.insetBy(dx: 2, dy: 2)
@@ -156,13 +160,14 @@ private func annotations(_ found: PageElements) -> [Annotation] {
 
 @Suite struct SignatureTests {
     private func alphas(_ png: Data) throws -> (image: CGImage, clear: Double, solid: Double) {
-        let rep = try #require(NSBitmapImageRep(data: png)), image = try #require(rep.cgImage)
+        let image = try #require(SignatureImage.decode(png)), width = image.width, height = image.height
+        let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let bytes = try #require(context.data).assumingMemoryBound(to: UInt8.self)
         var clear = 0, solid = 0
-        for y in 0..<rep.pixelsHigh { for x in 0..<rep.pixelsWide {
-            let a = rep.colorAt(x: x, y: y)?.alphaComponent ?? 0
-            if a < 0.02 { clear += 1 } else if a > 0.9 { solid += 1 }
-        } }
-        let total = Double(rep.pixelsHigh * rep.pixelsWide)
+        for i in 0..<width * height { if bytes[i * 4 + 3] < 5 { clear += 1 } else if bytes[i * 4 + 3] > 229 { solid += 1 } }
+        let total = Double(width * height)
         return (image, Double(clear) / total, Double(solid) / total)
     }
 
@@ -186,13 +191,13 @@ private func annotations(_ found: PageElements) -> [Annotation] {
         context.setStrokeColor(CGColor(srgbRed: 0.1, green: 0.1, blue: 0.2, alpha: 1)); context.setLineWidth(6)
         context.move(to: CGPoint(x: 200, y: 200)); context.addCurve(to: CGPoint(x: 600, y: 300), control1: CGPoint(x: 300, y: 400), control2: CGPoint(x: 500, y: 100)); context.strokePath()
         let shaded = try #require(context.makeImage())
-        let photo = try #require(NSBitmapImageRep(cgImage: shaded).representation(using: .jpeg, properties: [:]))
+        let photo = try #require(encoded(shaded, as: .jpeg))
         let made = try #require(SignatureImage.png(photo: photo, color: .black)), (image, clear, solid) = try alphas(made)
         #expect(abs(image.width - 410) < 25 && image.height < 200 && clear > 0.85 && solid > 0.02, "\(image.width)x\(image.height) \(clear) \(solid)")
         // Un papel en blanco no es una firma.
         context.setFillColor(.white); context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         let empty = try #require(context.makeImage())
-        let blank = try #require(NSBitmapImageRep(cgImage: empty).representation(using: .png, properties: [:]))
+        let blank = try #require(encoded(empty, as: .png))
         #expect(SignatureImage.png(photo: blank, color: .black) == nil)
     }
 }
@@ -246,6 +251,7 @@ private func annotations(_ found: PageElements) -> [Annotation] {
         #expect(!model.hasSignature)
     }
 
+    #if os(macOS)
     /// Pasar el ratón por el texto lo marca; la herramienta sigue activa. Un clic en la marca la elige y otro, el texto.
     @Test func markingWithTheMouse() async throws {
         let model = try await opened()
@@ -285,6 +291,7 @@ private func annotations(_ found: PageElements) -> [Annotation] {
         try send(.leftMouseDown, middle); try send(.leftMouseUp, middle)
         #expect(model.selection?.element.kind == .text("primera linea"))
     }
+    #endif
 }
 
 /// Con PDF reales: marca una línea y pone una nota en varias páginas, y lo quita todo.

@@ -42,7 +42,8 @@ scripts/fetch-pdfium.sh   # descarga PDFium y comprueba su SHA-256
 scripts/build-qpdf.sh     # compila qpdf desde el código fuente (necesita cmake)
 swift build
 swift test
-scripts/test-parallel.sh  # los mismos tests en 5 procesos, más rápido (PDF_SAMPLES y PDF_FORMS: carpetas con PDF y formularios reales)
+scripts/test-parallel.sh  # los mismos tests en 6 procesos, más rápido (PDF_SAMPLES y PDF_FORMS: carpetas con PDF y formularios reales)
+scripts/test-ios.sh       # los tests en un simulador de iPhone y otro de iPad (FILTRO=TouchTests: solo algunos)
 swift scripts/make-icon.swift  # vuelve a dibujar Resources/AppIcon.icns
 scripts/make-app.sh       # genera build/PDF Simple.app
 scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulador, o «dispositivo [perfil]»)
@@ -98,6 +99,8 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Los selectores se abren con `Chooser`, que espera a que se cierre el menú o la hoja anterior.
 - Un aviso no aparece desde debajo de una hoja: cada pantalla lleva su `ModelAlerts`.
 - SwiftPM anota mal la versión del SDK; `make-ios-app.sh` la corrige con `vtool` o iOS usa el diseño antiguo.
+- Los tests son los mismos en Mac e iOS: lo propio de una plataforma va dentro de `#if os(…)`. Los táctiles (`TouchTests`) van en serie, dentro de `TouchInterface`.
+- No ejecutes a la vez los tests del Mac y los del simulador: con el equipo saturado fallan las esperas de la interfaz.
 
 ## Convenciones
 

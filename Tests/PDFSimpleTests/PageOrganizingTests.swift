@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import PDFEngine
 import PDFKit
 import SwiftUI
@@ -166,6 +170,7 @@ private func grays(_ image: CGImage) -> [UInt8] {
         #expect(page.string?.contains("cuarto") == true && page.rotation == 270)
     }
 
+    #if os(macOS)
     /// La página girada cambia de forma también en pantalla, y se puede seguir editando.
     @Test func theViewFollowsTheRotation() async throws {
         let model = try await opened(nestedPDF())
@@ -193,6 +198,7 @@ private func grays(_ image: CGImage) -> [UInt8] {
         await model.deleteSelection()
         #expect(model.errorMessage == nil && model.document?.pageSizes[2] == CGSize(width: 150, height: 300))
     }
+    #endif
 }
 
 /// Con PDF reales: invierte el libro y gira varias páginas.

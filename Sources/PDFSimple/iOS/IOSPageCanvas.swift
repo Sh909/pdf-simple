@@ -41,7 +41,8 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
     private var renderTask: Task<Void, Never>?
     private var elementsTask: Task<Void, Never>?
     private var renderedScale: CGFloat = 0
-    private var renderedDetail: CGRect?
+    /// Parte dibujada aparte al ampliar.
+    private(set) var renderedDetail: CGRect?
     private var detailScale: CGFloat = 0
     private var laidOutSize = CGSize.zero
     private var keyboardHeight: CGFloat = 0
@@ -302,7 +303,7 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
     /// Con la página entera a la vista, deslizar pasa de página.
     @objc private func swipedForward() { turnPage(1) }
     @objc private func swipedBack() { turnPage(-1) }
-    private func turnPage(_ step: Int) {
+    func turnPage(_ step: Int) {
         guard contentSize.width <= bounds.width + 1, tool == .none, editor == nil else { return }
         model.goToPage(model.currentPage + step)
     }
@@ -582,8 +583,13 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     /// El arrastre propio solo empieza sobre lo seleccionado, o marcando texto. En otro caso, se desplaza la página.
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         guard gesture === dragPan else { return true }
+        let now = dragPan.location(in: self), moved = dragPan.translation(in: self)
+        return beginDrag(from: CGPoint(x: now.x - moved.x, y: now.y - moved.y), to: now)
+    }
+
+    /// Devuelve si el arrastre es para lo seleccionado o para marcar, y no para desplazar la página.
+    func beginDrag(from start: CGPoint, to now: CGPoint) -> Bool {
         guard !model.isEditingText else { return false }
-        let now = dragPan.location(in: self), moved = dragPan.translation(in: self), start = CGPoint(x: now.x - moved.x, y: now.y - moved.y)
         if tool == .mark {
             guard marking?.isApplying != false else { return false }
             marking = Marking(start: start, end: now)
@@ -626,7 +632,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
             }
         case .ended:
             stopFollowing()
-            if marking?.isApplying == false { finishMarking() } else if let drag, !drag.isApplying { apply(drag) }
+            endDrag()
         default:
             stopFollowing()
             if marking?.isApplying == false { cancelMark() }
@@ -639,7 +645,11 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         followTask = nil
     }
 
-    private func dragged(to point: CGPoint) {
+    func endDrag() {
+        if marking?.isApplying == false { finishMarking() } else if let drag, !drag.isApplying { apply(drag) }
+    }
+
+    func dragged(to point: CGPoint) {
         if marking?.isApplying == false {
             marking?.end = point
             updateMarking()

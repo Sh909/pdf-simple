@@ -345,6 +345,7 @@ Decisiones:
 - La página entera se dibuja con 8 millones de píxeles como máximo; al ampliar, la parte visible se dibuja aparte.
 - Las fotos HEIC se convierten a JPEG antes de añadirlas.
 - Al pasar a segundo plano, lo no guardado se deja en la carpeta privada de la app. Se borra al guardar o descartar.
+- Los tests se ejecutan también en iOS: `test-ios.sh` monta una app mínima que los carga en un simulador. Los de `TouchTests` llaman a las mismas funciones que los gestos, sobre la pantalla real de la app; no simulan el dedo.
 
 Límites:
 - Un documento cada vez, también en el iPad.

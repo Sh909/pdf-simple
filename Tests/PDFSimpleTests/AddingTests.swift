@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import PDFKit
 import SwiftUI
 import Testing
@@ -162,6 +166,7 @@ private func difference(_ a: CGImage, _ b: CGImage, area: CGRect, scale: CGFloat
         #expect(model.errorMessage?.contains("PNG o JPEG") == true && !model.canUndo)
     }
 
+    #if os(macOS)
     /// Recorrido por la vista real: colocar, escribir, cambiar la letra y terminar.
     @Test(arguments: [0, 90]) func writtenTextStaysWhereItWasSeen(rotate: Int) async throws {
         let model = EditorModel(fonts: testFonts)
@@ -217,6 +222,7 @@ private func difference(_ a: CGImage, _ b: CGImage, area: CGRect, scale: CGFloat
         await model.finishTextEditing()
         #expect(model.pages == changes && model.document === before)
     }
+    #endif
 }
 
 /// Con PDF reales: añade un texto y una imagen y comprueba que solo cambia esa zona.

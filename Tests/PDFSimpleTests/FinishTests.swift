@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import Foundation
 import PDFKit
 import Testing
@@ -70,6 +74,7 @@ private func kinds(_ engine: PDFEngine) async throws -> [PageElement.Kind] { try
         #expect(License.all(in: root).map(\.name) == ["PDFium", "qpdf", "Fuentes Liberation", "zlib"])
     }
 
+    #if os(macOS)
     /// VoiceOver encuentra cada texto e imagen, en orden de lectura, y puede actuar sobre ellos.
     @Test func voiceOverSeesTheElements() async throws {
         let model = EditorModel()
@@ -88,6 +93,7 @@ private func kinds(_ engine: PDFEngine) async throws -> [PageElement.Kind] { try
         for _ in 0..<100 where model.isEditing || !model.canUndo || model.selection == nil { try await Task.sleep(for: .milliseconds(50)) }
         #expect(abs(try #require(model.selection).element.bounds.width - before.width * 0.9) < 0.1)
     }
+    #endif
 
     /// Comprobación final de la guía: cambiar, borrar, reemplazar, borrar página, deshacer, rehacer y guardar.
     @Test func wholeWorkflow() async throws {
