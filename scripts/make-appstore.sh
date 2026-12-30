@@ -116,7 +116,7 @@ if [ -n "$ARCHIVO" ]; then
   xcrun dsymutil "$BINARY" -o "$RESULT/dSYMs/$(basename "$LIBRARY").dSYM" 2>"$TMP/dsymutil.log" || { tail -5 "$TMP/dsymutil.log" >&2; fail "los símbolos de PDFium"; }
   uuids() { xcrun dwarfdump --uuid "$@" | awk '{print $2}' | sort; }
   [ "$(uuids "$EXE" "$BINARY")" = "$(uuids "$RESULT"/dSYMs/*.dSYM)" ] || fail "los símbolos no corresponden a los ejecutables"
-  $BUDDY -c 'Add :ArchiveVersion integer 2' -c "Add :CreationDate date $(LC_ALL=C date)" -c 'Add :Name string PDF Simple' -c 'Add :SchemeName string PDFSimple' \
+  $BUDDY -c 'Add :ArchiveVersion integer 2' -c "Add :CreationDate date $(LC_ALL=C date)" -c "Add :Name string PDF Simple $([ "$KIND" = mac ] && echo Mac || echo iPhone-iPad) $(date +%H.%M)" -c 'Add :SchemeName string PDFSimple' \
     -c 'Add :ApplicationProperties:ApplicationPath string Applications/PDF Simple.app' -c "Add :ApplicationProperties:CFBundleIdentifier string $ID" \
     -c "Add :ApplicationProperties:CFBundleShortVersionString string $(plutil -extract CFBundleShortVersionString raw "$INFO")" \
     -c "Add :ApplicationProperties:CFBundleVersion string $(plutil -extract CFBundleVersion raw "$INFO")" \
