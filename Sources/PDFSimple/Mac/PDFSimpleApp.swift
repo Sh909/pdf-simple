@@ -100,7 +100,7 @@ struct PDFSimpleApp: App {
     let about = AboutPanel()
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard model.hasUnsavedChanges || model.isEditingText else { return .terminateNow }
+        guard model.isUnresolved else { return .terminateNow }
         Task { sender.reply(toApplicationShouldTerminate: await model.confirmDiscardingChanges()) }
         return .terminateLater
     }

@@ -433,6 +433,7 @@ extension EditorModel {
         // Un archivo abierto desde el Finder llega a la vez que se recuperan los cambios de antes.
         if recoversChanges { await startRecovery(in: .standard) }
         await finishTextEditingBeforePanel()
+        await finishChange()
         guard hasUnsavedChanges, document != nil else { return true }
         guard !isConfirming else { return false }
         isConfirming = true

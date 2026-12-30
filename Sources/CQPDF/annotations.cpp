@@ -149,8 +149,29 @@ std::vector<OH> annotations(OH page, int index, int expected) {
     return all;
 }
 
+/// La anotación, para cambiarla. Si otra página enseña la misma, esta recibe una propia.
+OH ownAnnotation(QPDF &pdf, int index, int which, int expected) {
+    auto page = pageAt(pdf, index); auto all = annotations(page, which, expected);
+    auto a = all[size_t(which)], list = page.getKey("/Annots");
+    bool shared = false;
+    for (auto &other : QPDFPageDocumentHelper(pdf).getAllPages()) {
+        auto o = other.getObjectHandle(); auto shown = o.getKey("/Annots");
+        if (o.getObjGen() == page.getObjGen() || !shown.isArray()) continue;
+        if (list.isIndirect() && shown.isIndirect() && shown.getObjGen() == list.getObjGen()) shared = true;
+        else if (a.isIndirect()) for (auto &b : shown.getArrayAsVector()) shared |= b.isIndirect() && b.getObjGen() == a.getObjGen();
+        if (shared) break;
+    }
+    if (!shared) return a;
+    a = a.shallowCopy();
+    for (auto key : {"/NM", "/Popup", "/StructParent"}) a.removeKey(key);
+    a.replaceKey("/P", page);
+    all[size_t(which)] = pdf.makeIndirectObject(a);
+    page.replaceKey("/Annots", OH::newArray(all));
+    return all[size_t(which)];
+}
+
 void setText(QPDF &pdf, int index, int which, int expected, const char *text) {
-    auto a = annotations(pageAt(pdf, index), which, expected)[size_t(which)];
+    auto a = ownAnnotation(pdf, index, which, expected);
     if (*text) a.replaceKey("/Contents", OH::newUnicodeString(text)); else a.removeKey("/Contents");
     a.removeKey("/RC"); // el mismo texto, con formato
     a.replaceKey("/M", now());
@@ -160,7 +181,7 @@ void setText(QPDF &pdf, int index, int which, int expected, const char *text) {
 
 /// El dibujo se ajusta solo al recuadro (`/Rect`). Las coordenadas propias se cambian también: otros programas lo vuelven a dibujar con ellas.
 void moveAnnotation(QPDF &pdf, int index, int which, int expected, const double *scale, const double *offset) {
-    auto a = annotations(pageAt(pdf, index), which, expected)[size_t(which)];
+    auto a = ownAnnotation(pdf, index, which, expected);
     if (!(scale[0] > 0) || !(scale[1] > 0)) throw std::runtime_error("tamaño no válido");
     auto moved = [&](OH list) {
         auto all = list.getArrayAsVector(), result = std::vector<OH>();

@@ -113,6 +113,37 @@ private func annotations(_ found: PageElements) -> [Annotation] {
         #expect(corner.minX >= -0.1 && corner.minY >= -0.1)
     }
 
+    /// Dos páginas enseñan la misma nota: lo que se hace en una no cambia la otra.
+    @Test(arguments: [false, true]) func sharedBetweenPages(sharesList: Bool) async throws {
+        let list = sharesList ? "7 0 R" : "[6 0 R]"
+        let engine = try await PDFEngine(data: rawPDF([
+            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2/MediaBox[0 0 300 200]>>",
+            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots \(list)>>", rawStream("0 0 10 10 re f"), "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots \(list)>>",
+            "<</Type/Annot/Subtype/Text/Rect[50 50 70 70]/Contents(original)>>", "[6 0 R]",
+        ]))
+        let note = try #require(try await engine.elements(page: 0).lastAnnotation)
+        func texts(_ e: PDFEngine) async throws -> [[String]] {
+            let kit = try #require(PDFDocument(data: try await e.export(pages: [0, 1])))
+            return (0..<2).map { kit.page(at: $0)!.annotations.filter { $0.type == "Text" }.map { $0.contents ?? "" } }
+        }
+        #expect(try await texts(engine.deleting(note, page: 0)) == [[], ["original"]])
+        #expect(try await texts(engine.changingText(of: note, page: 0, to: "otra")) == [["otra"], ["original"]])
+    }
+
+    /// En una línea inclinada, la marca sigue la línea.
+    @Test func marksSlantedText() async throws {
+        let engine = try await PDFEngine(data: rawPDF([
+            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 300 300]>>",
+            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources<<\(helvetica)>>>>", rawStream("BT /F 20 Tf 0.8 0.6 -0.6 0.8 40 40 Tm (una linea inclinada) Tj ET"),
+        ]))
+        let match = try #require(try await engine.text(page: 0).matches(of: "una linea inclinada").first)
+        let span = TextSpan(ranges: [match], boxes: try await engine.boxes(of: [match], page: 0)[0])
+        let image = try await engine.marking(span, as: .highlight, color: .yellow, page: 0).render(page: 0, scale: 2).image
+        func shown(_ along: CGFloat, _ up: CGFloat) -> [Int] { rgb(image, CGPoint(x: 2 * (40 + along * 0.8 - up * 0.6), y: 2 * (300 - 40 - along * 0.6 - up * 0.8))) }
+        #expect(shown(2, -2.5)[2] < 200 && shown(155, -2.5)[2] < 200)
+        #expect(shown(80, 22) == [255, 255, 255] && shown(80, -10) == [255, 255, 255])
+    }
+
     /// Hecha con otro programa: ventana de texto, respuesta, texto con formato y estructura que apunta a ella.
     @Test func deletedNoteLeavesNothing() async throws {
         let source = rawPDF([

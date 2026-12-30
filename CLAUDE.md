@@ -85,6 +85,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Lo dibujado espera en `drafts`: antes de guardar o cambiar de tarea, `finishTextEditing` (o `finishDrawing`) lo añade al documento.
 - Censurar (`redact.cpp`) es borrar: el recuadro negro solo señala el hueco. Si algo no se puede quitar por separado, lanza `Unsupported` y no cambies nada.
 - Una letra censurada deja en `TJ` un hueco de su misma anchura. Los números de letra de PDFium cambian con cada edición: no encadenes dos censuras con los de antes.
+- El texto inclinado se censura y se marca con zonas inclinadas (`SlantedRun`): un rectángulo derecho deja letras en los extremos y toca las líneas vecinas.
 - `removeUnreferencedResources` de qpdf conserva una imagen que se llama como una fuente en uso: usa también `Content::dropUnusedObjects`.
 - Los campos de formulario (`forms.cpp`) se cambian por nombre: uno puede tener recuadros en varias páginas. Al rellenar, dibuja siempre su aspecto y quita `/XFA`, `/RV` e `/I`.
 - PDFium solo dibuja los formularios con `FPDF_FFLDraw`, no con `FPDF_ANNOT`.
@@ -102,7 +103,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - No llames a `getLabelsForPageRange` si el documento no tiene etiquetas: qpdf se cierra.
 - Al borrar, revisa también la estructura de accesibilidad y los recursos heredados: pueden conservar el contenido.
 - Un elemento de accesibilidad puede no decir su página (`/Pg`): la dicen sus hijos (`Structure` en `pages.cpp`).
-- Dos páginas pueden compartir anotaciones: al borrar una, no toques las de la que se queda.
+- Dos páginas pueden compartir anotaciones: al borrar una página o una nota, no toques las de la otra (`ownAnnotation`).
 
 ## Particularidades de SwiftUI aquí
 
@@ -120,6 +121,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - El campo de búsqueda convive con los menús: ⌘Z actúa sobre él si tiene el cursor (`isTyping`).
 - El idioma lo lleva `LanguageSettings`: el elegido en la app, el principal del dispositivo o inglés. Usa `L`, no `Text("…")` a secas.
 - El idioma puede cambiar con la app abierta: no guardes un texto de `L` en un `static let` ni fuera de una vista sin rehacerlo al cambiar.
+- Una orden puede llegar con otro cambio en marcha: antes de guardar, aplicar lo escrito o cerrar, espera con `finishChange()`. Para saber si se puede cerrar, `isUnresolved`.
 - Un diálogo borra su petición al cerrarse, antes de ejecutar tareas del botón: pasa los datos al botón.
 
 ## Particularidades de iPhone y iPad

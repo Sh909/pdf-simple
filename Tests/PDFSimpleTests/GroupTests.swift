@@ -548,3 +548,42 @@ private func open(_ engine: PDFEngine, _ group: PageElement? = nil, page: Int = 
         #expect(problems.isEmpty)
     }
 }
+
+/// Órdenes que llegan mientras otro cambio aún se está aplicando.
+@MainActor @Suite struct BusyModelTests {
+    private final class Writing: TextEditorSession {
+        let entry: TextEntry
+        init(_ entry: TextEntry) { self.entry = entry }
+        func end() -> TextEntry { entry }
+    }
+
+    /// Lo escrito no se pierde, y guardar incluye el cambio que estaba a medias.
+    @Test(arguments: ["cambiar", "añadir", "guardar", "extraer", "recuperar"]) func waitsForTheChange(_ what: String) async throws {
+        let file = try tempFile(elementsPDF(), "doc.pdf"), folder = file.deletingLastPathComponent(), model = EditorModel(fonts: testFonts)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        await model.open(file)
+        let items = try #require(try await model.document?.elements(0).items), line = try #require(items.first { $0.kind == .text("queda") })
+        let other = try #require(items.first { $0.kind == .text("columna") }), span = try #require(try await model.document?.engine.span(of: other, page: 0))
+        let entry = what == "cambiar" ? TextEntry.replace(EditorModel.Selection(element: line, page: 0), with: "escrito") : .add(NewText(text: "escrito", style: .init(), origin: CGPoint(x: 60, y: 120)), page: 0)
+        let store = RecoveryStore(folder: folder.appending(path: "recuperar"))
+        let field = Writing(entry), writes = what == "cambiar" || what == "añadir"
+        if writes { model.beginTextEditing(field) }
+        let marking = Task { await model.addMark(span, page: 0) }
+        while !model.isEditing { await Task.yield() }
+        // Cerrar ahora también perdería el cambio.
+        #expect(model.isUnresolved)
+        switch what {
+        case "guardar": #expect(await model.saveCopy(in: folder))
+        case "recuperar": await model.keepRecovery(in: store)
+        case "extraer": #expect(await model.extractPages(at: 0, in: folder))
+        default: await model.finishTextEditing()
+        }
+        #expect(await marking.value && model.errorMessage == nil)
+        let now = try #require(try await model.document?.elements(0).items)
+        #expect(now.contains { if case .annotation = $0.kind { true } else { false } })
+        if writes { #expect(now.contains { $0.kind == .text("escrito") }) } else {
+            let copy = try await PDFEngine(data: what == "recuperar" ? try #require(store.load()?.data) : Data(contentsOf: model.savedCopy ?? file)), saved = try await copy.elements(page: 0).items
+            #expect(saved.contains { if case .annotation = $0.kind { true } else { false } })
+        }
+    }
+}

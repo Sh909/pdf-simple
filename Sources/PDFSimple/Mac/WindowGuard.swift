@@ -34,7 +34,7 @@ struct WindowGuard: NSViewRepresentable {
 
 extension EditorModel {
     func confirmAndClose(_ window: NSWindow) {
-        guard hasUnsavedChanges || isEditingText else { return window.close() }
+        guard isUnresolved else { return window.close() }
         Task {
             guard await confirmDiscardingChanges() else { return }
             close()

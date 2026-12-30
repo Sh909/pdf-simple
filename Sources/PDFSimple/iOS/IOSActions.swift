@@ -117,6 +117,7 @@ extension EditorModel {
     /// Si hay cambios sin guardar, pregunta qué hacer. Devuelve si se puede continuar.
     func confirmDiscardingChanges() async -> Bool {
         await finishTextEditing()
+        await finishChange()
         guard hasUnsavedChanges, document != nil else { return true }
         guard !isConfirming else { return false }
         isConfirming = true

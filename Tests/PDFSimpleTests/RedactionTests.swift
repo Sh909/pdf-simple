@@ -135,6 +135,37 @@ private func redact(_ engine: PDFEngine, _ target: RedactionTarget, page: Int = 
         #expect(!leaks("OCULTO", out.data))
     }
 
+    /// Una línea inclinada se censura entera, sin tocar la de al lado y también dentro de un grupo.
+    @Test(arguments: [0.5, 2, 5, 10, 37, 45, 100, 215], [(0, false), (90, false), (0, true)])
+    func slantedText(degrees: Double, place: (rotate: Int, isGrouped: Bool)) async throws {
+        let a = degrees * .pi / 180, c = cos(a), s = sin(a), matrix = "\(c) \(s) \(-s) \(c)"
+        // La línea pasa por el centro de la página.
+        let x = 300 - 160 * c, y = 300 - 160 * s
+        let content = "BT /F 12 Tf \(matrix) \(x) \(y) Tm (Paciente Juan Prueba, Calle Falsa 123, fin) Tj 0 -16 Td (Vecina de abajo que se queda como estaba) Tj 0 32 Td (Vecina de arriba que se queda como estaba) Tj ET"
+        let form = "/Type/XObject/Subtype/Form/BBox[0 0 600 600]/Resources<<\(helvetica)>>"
+        let engine = try await PDFEngine(data: rawPDF([
+            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 600 600]>>",
+            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Rotate \(place.rotate)/Resources<<\(helvetica)/XObject<</X 5 0 R>>>>>>",
+            rawStream(place.isGrouped ? "/X Do" : content), rawStream(content, form),
+        ]))
+        for (secret, kept) in [("Paciente Juan Prueba, Calle Falsa 123, fin", ""), ("Juan Prueba", "Paciente , Calle Falsa 123, fin")] {
+            let span = try await word(secret, engine), out = try await engine.redacting(.text(span), page: 0)
+            let saved = try await out.engine.export(pages: [0]), text = try await PDFEngine(data: saved).plainText(page: 0)
+            func squeezed(_ s: String) -> String { s.filter { !$0.isWhitespace } }
+            #expect(squeezed(text).contains("Vecinadeabajoquesequedacomoestaba") && squeezed(text).contains("Vecinadearribaquesequedacomoestaba"))
+            #expect(squeezed(text).count == squeezed("Vecinadeabajoquesequedacomoestaba" + "Vecinadearribaquesequedacomoestaba" + kept).count, "\(text)")
+            for word in secret.split(separator: " ") where kept.isEmpty || !kept.contains(word) { #expect(!leaks(String(word), saved)) }
+            // El recuadro cubre la línea de punta a punta y no llega a las vecinas.
+            let image = try await out.engine.render(page: 0, scale: 2).image, toPage = try await engine.viewToPage(page: 0)
+            func shown(_ along: Double, _ up: Double) -> [Int] {
+                let p = CGPoint(x: x + along * c - up * s, y: y + along * s + up * c).applying(toPage.inverted())
+                return rgb(image, p.x, p.y, 2)
+            }
+            #expect(isBlack(shown(secret.count > 20 ? 6 : 60, 4)) && isBlack(shown(secret.count > 20 ? 200 : 100, 4)))
+            #expect(shown(80, -4.6).min()! > 200 && shown(80, 12.8).min()! > 200)
+        }
+    }
+
     @Test func protectedFiles() async throws {
         let engine = try await PDFEngine(data: makePDF(pages: 2, password: "clave"), password: "clave")
         let out = try await engine.redacting(.area(CGRect(x: 5, y: 5, width: 10, height: 10)), page: 1)

@@ -170,8 +170,16 @@ extension PDFEngine {
     private func quads(of ranges: [PageText.Match], page index: Int) throws -> [Double] {
         try withText(page: index) { page, text in
             let letters = try self.letters(page, text, index: index), count = letters.order?.count ?? Int(FPDFText_CountChars(text))
-            return ranges.flatMap { range -> [Double] in
-                guard range.lowerBound >= 0, range.upperBound <= count else { return [] }
+            var slanted: [Double] = [], straight: [Range<Int>] = []
+            for range in ranges where range.lowerBound >= 0 && range.upperBound <= count {
+                let (runs, rest) = letters.slanted(range, in: text)
+                slanted += runs.flatMap { run -> [Double] in
+                    let p = run.corners(from: -0.2, to: 0.75)
+                    return [p[3], p[2], p[0], p[1]].flatMap { [Double($0.x), Double($0.y)] }
+                }
+                straight += runs.isEmpty ? [range] : rest
+            }
+            return slanted + straight.flatMap { range -> [Double] in
                 var matrix = FS_MATRIX()
                 let hasMatrix = range.map(letters.source).contains { $0 >= 0 && FPDFText_IsGenerated(text, $0) == 0 && FPDFText_GetMatrix(text, $0, &matrix) != 0 }
                 let turns = hasMatrix ? (Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) + 4) % 4 : 0

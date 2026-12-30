@@ -10,25 +10,50 @@ public enum RedactionTarget: Sendable, Equatable {
     case area(CGRect)
 }
 
+/// Lo que se tapa y, dentro, lo que tiene que tocar una letra para borrarse. Cuatro esquinas seguidas, en puntos de la vista.
+private struct RedactionZone {
+    let box: [CGPoint], core: [CGPoint]
+    init(box: [CGPoint], core: [CGPoint]) { (self.box, self.core) = (box, core) }
+    init(_ box: CGRect, core: CGRect) { self.init(box: Self.corners(box), core: Self.corners(core)) }
+    static func corners(_ r: CGRect) -> [CGPoint] {
+        [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)]
+    }
+    var bounds: CGRect {
+        let x = box.map(\.x), y = box.map(\.y)
+        return CGRect(x: x.min() ?? 0, y: y.min() ?? 0, width: (x.max() ?? 0) - (x.min() ?? 0), height: (y.max() ?? 0) - (y.min() ?? 0))
+    }
+    var isBigEnough: Bool { hypot(box[1].x - box[0].x, box[1].y - box[0].y) >= 0.5 && hypot(box[3].x - box[0].x, box[3].y - box[0].y) >= 0.5 }
+    func holds(_ p: CGPoint) -> Bool {
+        let sides = (0..<4).map { i in
+            let a = core[i], b = core[(i + 1) % 4]
+            return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+        }
+        return sides.allSatisfy { $0 >= 0 } || sides.allSatisfy { $0 <= 0 }
+    }
+}
+/// Una letra que se ve y su centro, en puntos de la vista.
+private struct PlacedLetter { let scalar: Unicode.Scalar, middle: CGPoint, size: CGFloat }
+
 extension PDFEngine {
     /// Quita de verdad lo que hay en una zona (letras, píxeles, trazados, notas y campos) y deja un recuadro negro.
     /// `removedMore`: algún texto no se podía separar y se ha quitado entero.
     public nonisolated func redacting(_ target: RedactionTarget, page: Int) async throws -> (engine: PDFEngine, removedMore: Bool) {
         guard pageSizes.indices.contains(page) else { throw PDFError.page(page) }
         let toPage = try await viewToPage(page: page), frame = CGRect(origin: .zero, size: pageSizes[page])
-        var all: [(box: CGRect, core: CGRect)] = switch target {
-        case .area(let area): [area.standardized.intersection(frame)].map { ($0, $0) }
-        case .text(let span): try await boxes(of: span, page: page)
+        var areas: [RedactionZone] = switch target {
+        case .area(let area): [area.standardized.intersection(frame)].filter { !$0.isNull }.map { RedactionZone($0, core: $0) }
+        case .text(let span): try await zones(of: span, page: page, toView: toPage.inverted())
         }
         // Una lectura pequeña al lado (furigana) diría lo que se ha censurado.
-        if case .text = target { all += try await readings(beside: all.map(\.box), page: page, toPage: toPage).map { box in
+        if case .text = target { areas += try await readings(beside: areas.map(\.bounds), page: page, toPage: toPage).map { box in
             let size = min(box.width, box.height)
-            return (box, box.insetBy(dx: (box.width > box.height ? 0.1 : 0.25) * size, dy: (box.width > box.height ? 0.25 : 0.1) * size))
+            return RedactionZone(box, core: box.insetBy(dx: (box.width > box.height ? 0.1 : 0.25) * size, dy: (box.width > box.height ? 0.25 : 0.1) * size))
         } }
-        let areas = all.filter { !$0.box.isNull && $0.box.width >= 0.5 && $0.box.height >= 0.5 }
+        areas = areas.filter(\.isBigEnough)
         guard !areas.isEmpty else { throw PDFError.edit("Zona no válida.") }
 
         let zones = areas.map { cq_zone(box: Self.corners($0.box, toPage), core: Self.corners($0.core, toPage)) }
+        let chosen: [PlacedLetter] = if case .text(let span) = target { try await placedLetters(page: page, only: span.ranges) } else { [] }
         let before = try await scan(page: page)
         let work = Task.detached(priority: .userInitiated) { [self, texts = Int32(before.texts.count), images = Int32(before.images.count)] in
             var whole: Int32 = 0, isUnsupported = false
@@ -44,16 +69,24 @@ extension PDFEngine {
         let (data, whole) = try await work.value
         let result = try await PDFEngine(data: data, password: password)
         // Nada de lo elegido se puede seguir leyendo.
-        guard result.pageSizes == pageSizes, try await !result.hasText(in: areas.map(\.core), page: page) else { throw PDFError.cannotRedact }
+        guard result.pageSizes == pageSizes, try await !result.hasText(in: areas, or: chosen, page: page) else { throw PDFError.cannotRedact }
         return (result, whole)
     }
 
     /// Recuadros de unas letras. Para borrarlas basta con tocar su franja central: así no se van las líneas pegadas.
-    private func boxes(of span: TextSpan, page: Int) throws -> [(box: CGRect, core: CGRect)] {
+    private func zones(of span: TextSpan, page: Int, toView place: CGAffineTransform) throws -> [RedactionZone] {
         try withText(page: page) { loaded, text in
             let pageTurns = Int(FPDFPage_GetRotation(loaded)), letters = try self.letters(loaded, text, index: page), count = letters.order?.count ?? Int(FPDFText_CountChars(text))
-            return try span.ranges.flatMap { range -> [(box: CGRect, core: CGRect)] in
-                guard range.lowerBound >= 0, range.upperBound <= count else { throw PDFError.edit("El texto ya no está en la página.") }
+            guard span.ranges.allSatisfy({ $0.lowerBound >= 0 && $0.upperBound <= count }) else { throw PDFError.edit("El texto ya no está en la página.") }
+            var zones: [RedactionZone] = [], straight: [Range<Int>] = []
+            for range in span.ranges {
+                let (runs, rest) = letters.slanted(range, in: text)
+                zones += runs.map { run in
+                    RedactionZone(box: run.corners(from: SlantedRun.bottom, to: SlantedRun.top, margin: 0.03).map { $0.applying(place) }, core: run.corners(from: 0.1, to: 0.45).map { $0.applying(place) })
+                }
+                straight += runs.isEmpty ? [range] : rest
+            }
+            return zones + straight.flatMap { range -> [RedactionZone] in
                 var matrix = FS_MATRIX()
                 let hasMatrix = range.map(letters.source).contains { $0 >= 0 && FPDFText_IsGenerated(text, $0) == 0 && FPDFText_GetMatrix(text, $0, &matrix) != 0 }
                 let turns = hasMatrix ? Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) : 0
@@ -77,11 +110,11 @@ extension PDFEngine {
                             let width = 0.5 * min(part.box.width, part.box.height), length = hypot(down.dx, down.dy)
                             if length > 0 { cover = cover.union(toView(part.box.offsetBy(dx: -down.dy / length * width, dy: down.dx / length * width), page: loaded, index: page)) }
                         }
-                        return (cover, core)
+                        return RedactionZone(cover, core: core)
                     }
                     let core = isVertical ? box.insetBy(dx: 0.25 * box.width, dy: 0) : box.insetBy(dx: 0, dy: 0.25 * box.height)
                     // Un guion es muy bajo: el recuadro tiene al menos un par de puntos.
-                    return (box.insetBy(dx: isVertical ? -1 : -0.3, dy: isVertical ? -0.3 : -1), core)
+                    return RedactionZone(box.insetBy(dx: isVertical ? -1 : -0.3, dy: isVertical ? -0.3 : -1), core: core)
                 }
             }
         }
@@ -111,22 +144,32 @@ extension PDFEngine {
         }.map(bounds)
     }
 
-    private func hasText(in areas: [CGRect], page: Int) throws -> Bool {
+    /// Las letras que se ven en la página, o solo las de unos tramos.
+    private func placedLetters(page: Int, only ranges: [Range<Int>]? = nil) throws -> [PlacedLetter] {
         try withText(page: page) { loaded, text in
-            for i in 0..<max(0, FPDFText_CountChars(text)) where FPDFText_IsGenerated(text, i) != 1 {
+            let count = max(0, FPDFText_CountChars(text)), places: [Int32]
+            if let ranges { places = ranges.flatMap { $0 }.map(try self.letters(loaded, text, index: page).source) } else { places = Array(0..<count) }
+            return places.compactMap { i in
                 var (l, r, b, t) = (0.0, 0.0, 0.0, 0.0)
-                guard let scalar = Unicode.Scalar(FPDFText_GetUnicode(text, i)), !scalar.properties.isWhitespace,
-                      FPDFText_GetCharBox(text, i, &l, &r, &b, &t) != 0, r > l, t > b else { continue }
+                guard i >= 0, i < count, FPDFText_IsGenerated(text, i) != 1, let scalar = Unicode.Scalar(FPDFText_GetUnicode(text, i)), !scalar.properties.isWhitespace,
+                      FPDFText_GetCharBox(text, i, &l, &r, &b, &t) != 0, r > l, t > b else { return nil }
                 let box = toView(CGRect(x: l, y: b, width: r - l, height: t - b), page: loaded, index: page)
-                if areas.contains(where: { $0.contains(CGPoint(x: box.midX, y: box.midY)) }) { return true }
+                return PlacedLetter(scalar: scalar, middle: CGPoint(x: box.midX, y: box.midY), size: max(box.width, box.height))
             }
-            return false
         }
     }
 
-    private nonisolated static func corners(_ box: CGRect, _ toPage: CGAffineTransform) -> (Double, Double, Double, Double, Double, Double, Double, Double) {
-        let p = [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY), CGPoint(x: box.maxX, y: box.maxY), CGPoint(x: box.minX, y: box.maxY)]
-            .map { $0.applying(toPage) }
+    /// ¿Queda alguna letra en las zonas, o alguna de las elegidas en su mismo sitio?
+    private func hasText(in zones: [RedactionZone], or chosen: [PlacedLetter], page: Int) throws -> Bool {
+        let chosen = Dictionary(grouping: chosen, by: \.scalar)
+        return try placedLetters(page: page).contains { letter in
+            zones.contains { $0.holds(letter.middle) }
+                || chosen[letter.scalar]?.contains { hypot($0.middle.x - letter.middle.x, $0.middle.y - letter.middle.y) < 0.05 * letter.size } == true
+        }
+    }
+
+    private nonisolated static func corners(_ zone: [CGPoint], _ toPage: CGAffineTransform) -> (Double, Double, Double, Double, Double, Double, Double, Double) {
+        let p = zone.map { $0.applying(toPage) }
         return (p[0].x, p[0].y, p[1].x, p[1].y, p[2].x, p[2].y, p[3].x, p[3].y)
     }
 

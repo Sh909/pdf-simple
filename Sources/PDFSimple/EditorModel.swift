@@ -385,6 +385,7 @@ enum TextEntry {
     /// iOS puede cerrar la app en segundo plano: los cambios sin guardar se dejan en su carpeta privada.
     func keepRecovery(in store: RecoveryStore) async {
         await finishTextEditing()
+        await finishChange()
         guard let revision else { return }
         guard hasUnsavedChanges else { store.clear(); keptRevision = nil; return }
         guard keptRevision != revision.id, let data = try? await revision.document.engine.export(pages: revision.pages) else { return }
@@ -834,6 +835,14 @@ enum TextEntry {
         return true
     }
 
+    /// Espera a que termine el cambio en marcha. Reconocer texto puede tardar minutos: a eso no se le espera.
+    func finishChange() async {
+        while isEditing, recognition == nil { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+
+    /// Hay algo que se perdería al cerrar.
+    var isUnresolved: Bool { hasUnsavedChanges || isEditingText || (isEditing && recognition == nil) }
+
     /// Aplica un cambio a la página y lo añade al historial. Si falla, el documento queda como estaba.
     private func edit(page: Int, failure: String, reason: String? = nil,
                       _ change: (PDFEngine) async throws -> (PDFEngine, String?)) async {
@@ -1231,6 +1240,8 @@ enum TextEntry {
         textEditor = nil
         let entry = session.end()
         guard !cancel else { return }
+        // Con otro cambio a medias, lo escrito espera su turno: si no, se perdería.
+        await finishChange()
         switch entry {
         case .replace(let selection, let text): await replaceText(selection, with: text)
         case .add(let text, let page): await addText(text, page: page)
@@ -1612,6 +1623,7 @@ enum TextEntry {
     /// Guarda una copia en la carpeta. Devuelve si se ha podido.
     @discardableResult func saveCopy(in folder: URL, options: CopyOptions = CopyOptions()) async -> Bool {
         await finishDrawing()
+        await finishChange()
         guard let revision, !isSaving, !isEditing else { return false }
         isSaving = true
         defer { isSaving = false }
@@ -1639,6 +1651,7 @@ enum TextEntry {
     /// Copia para enviar a otra app. No cuenta como guardar los cambios: nadie asegura que se quede en algún sitio.
     func copyToShare(in folder: URL) async -> URL? {
         await finishTextEditing()
+        await finishChange()
         guard let revision, !isSaving, !isEditing else { return nil }
         isSaving = true
         defer { isSaving = false }
@@ -1659,6 +1672,7 @@ enum TextEntry {
         // Las páginas se eligen antes: lo que se esté escribiendo no cambia cuáles son.
         let chosen = position.map { targets(at: $0).map { pages[$0] } }, file = document?.fileID
         await finishTextEditing()
+        await finishChange()
         guard let revision, canPrint, revision.document.fileID == file, chosen?.isEmpty != true else { return nil }
         isSaving = true
         defer { isSaving = false }
@@ -1689,6 +1703,7 @@ enum TextEntry {
 
     /// Guarda en un PDF nuevo solo unas páginas. No cuenta como guardar los cambios del documento.
     @discardableResult func extractPages(at position: Int, in folder: URL) async -> Bool {
+        await finishChange()
         let positions = targets(at: position)
         guard let revision, !positions.isEmpty, !isSaving, !isEditing else { return false }
         isSaving = true
