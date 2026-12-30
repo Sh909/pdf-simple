@@ -1,4 +1,4 @@
-PDF Simple is a PDF editor that works entirely on the device. It needs no account, has no in-app purchases and makes no network connections.
+PDF Ease (the name is localized: "PDF Simple" in Spanish, "PDF Leicht" in German, and so on) is a PDF editor that works entirely on the device. It needs no account, has no in-app purchases and makes no network connections.
 
 How to try it:
 1. Open any PDF (Files on iPhone and iPad, Open PDF on Mac).

@@ -1,1 +1,3 @@
 CFBundleTypeName = "PDF Document";
+CFBundleName = "PDF Ease";
+CFBundleDisplayName = "PDF Ease";

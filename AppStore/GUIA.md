@@ -18,7 +18,7 @@ La app está preparada, pero no hay nada subido. Aquí está lo que falta, en or
 
 - **Identificador.** Ahora es `local.pdfsimple.app`, y no se puede cambiar una vez publicada. Conviene uno propio, por ejemplo `io.github.sh909.pdfsimple`. Con el mismo en Mac, iPhone y iPad es una sola compra. El script usa el del perfil: no hay que tocar el código.
   - Con un identificador nuevo, la app de la tienda no comparte firma guardada ni preferencias con la de GitHub, y las dos pueden convivir.
-- **Nombre.** «PDF Simple» puede estar ocupado: solo se sabe al crear la ficha. Alternativa: «PDF Simple: editar PDF».
+- **Nombre.** El de la ficha es más largo que el de la app («PDF Simple: Editar y Firmar»), para que aparezca al buscar «editar PDF». «Simple» se adapta a cada idioma («PDF Ease», «PDF Leicht», «シンプルPDF»…). Es el mismo nombre que se ve en el dispositivo (`InfoPlist.strings` y `L("PDF Simple")`): si cambias uno, cambia los dos. Si está ocupado, solo se sabe al crear la ficha: cambia lo que va detrás de los dos puntos.
 - **Precio** y países.
 - **Nombre del vendedor.** Con una cuenta individual, la tienda enseña tu nombre legal.
 
@@ -36,6 +36,8 @@ La app está preparada, pero no hay nada subido. Aquí está lo que falta, en or
 1. Publica antes la política de privacidad: `docs/privacidad.md` debe estar en la rama `main` de GitHub.
 2. Crea la app con las plataformas iOS y macOS. Categoría: Productividad.
 3. Copia los textos de `AppStore/metadata`. Una carpeta por idioma, con los nombres de fastlane.
+   - Si los cambias: nombre y subtítulo, 30 caracteres; texto promocional, 170; palabras clave, 100 bytes (una letra griega ocupa 2; una japonesa o coreana, 3).
+   - En las palabras clave, comas sin espacios y nada que ya esté en el nombre o el subtítulo. Solo funciones que la app tiene: no escanea con la cámara, no convierte a Word y no firma con certificado.
 4. Sube las capturas. En la pantalla de iPhone de 6,9 pulgadas, `iphone-*.jpg`; en la de iPad de 13, `ipad-*.jpg`; en Mac, `mac-*.jpg`. El número de cada archivo es su orden en la ficha.
 5. **Privacidad de la app:** «No se recopilan datos».
 6. **Clasificación por edades:** responde que no a todo. La app no tiene contenido propio, navegador ni chat.

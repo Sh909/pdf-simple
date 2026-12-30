@@ -1,1 +1,1 @@
-editor,podpis,sloučit,rozdělit,formulář,ocr,zvýraznit,stránky,sken,poznámky,začernit
+editor,upravit,vyplnit,sloučit,rozdělit,začernit,zvýraznit,podepsat,ocr,poznámky,heslo

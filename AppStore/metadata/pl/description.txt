@@ -1,4 +1,6 @@
-PDF Simple edytuje to, co naprawdę znajduje się w pliku PDF: tekst, obrazki i strony. Niczego nie zasłania białymi polami ani nie zamienia stron w zdjęcia. Zawsze zachowuje kopię, więc oryginał pozostaje bez zmian.
+Edytuj pliki PDF na iPhonie, iPadzie i Macu: poprawiaj tekst, zmieniaj obrazki, podpisuj umowy, wypełniaj formularze i utajniaj dane. Działa bez internetu i bez konta.
+
+Prosty PDF edytuje to, co naprawdę znajduje się w pliku PDF: tekst, obrazki i strony. Niczego nie zasłania białymi polami ani nie zamienia stron w zdjęcia. Zawsze zachowuje kopię, więc oryginał pozostaje bez zmian.
 
 EDYCJA
 • Zmieniaj, przesuwaj, usuwaj i dodawaj tekst, wybierając czcionkę, wielkość i kolor
@@ -16,7 +18,7 @@ PRYWATNOŚĆ
 • Bez konta, reklam i śledzenia. Dokumenty nie opuszczają urządzenia
 
 A TAKŻE
-• Rozpoznawaj tekst na zeskanowanych stronach (OCR)
+• Rozpoznawaj tekst na zeskanowanych stronach (OCR) w językach obsługiwanych przez system
 • Twórz PDF ze zdjęć
 • Czytaj jedną lub dwie strony naraz, szukaj, drukuj i zmniejszaj plik
 • Japoński tekst pionowy

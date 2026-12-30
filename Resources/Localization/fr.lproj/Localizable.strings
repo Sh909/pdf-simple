@@ -12,7 +12,8 @@
 "Abrir…" = "Ouvrir…";
 "Aceptar" = "OK";
 "Acerca de" = "À propos";
-"Acerca de PDF Simple" = "À propos de PDF Simple";
+"Acerca de PDF Simple" = "À propos de PDF Simplement";
+"PDF Simple" = "PDF Simplement";
 "Acercar" = "Zoom avant";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "Réduit aussi les images à 150 points par pouce. À peine visible.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "Réduit aussi les images à 96 points par pouce. Visible en agrandissant ou en imprimant.";
@@ -133,7 +134,7 @@
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "Ce groupe ne peut pas être dissocié sans changer l’aspect de la page. Le document n’a pas été modifié.";
 "Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado." = "Ce groupe ne contient que des dessins, que l’app ne peut pas modifier. Le document n’a pas été modifié.";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "Cet élément ne peut pas être modifié sans affecter le reste de la page. Le document n’a pas changé.";
-"Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "Ce formulaire calcule certains champs, ce que PDF Simple ne fait pas. Vérifiez les totaux.";
+"Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "Ce formulaire calcule certains champs, ce que PDF Simplement ne fait pas. Vérifiez les totaux.";
 "Extraer %lld páginas…" = "Extraire %lld pages…";
 "Extraer página…" = "Extraire la page…";
 "Firmar" = "Signer";
@@ -153,7 +154,7 @@
 "Guardarla en este Mac para la próxima vez" = "La conserver sur ce Mac pour la prochaine fois";
 "Guardarla en este iPad para la próxima vez" = "La conserver sur cet iPad pour la prochaine fois";
 "Guardarla en este iPhone para la próxima vez" = "La conserver sur cet iPhone pour la prochaine fois";
-"Guárdala bien: sin ella no se podrá abrir la copia, y PDF Simple no puede recuperarla." = "Conservez-le bien : sans lui, la copie ne pourra pas être ouverte et PDF Simple ne peut pas le récupérer.";
+"Guárdala bien: sin ella no se podrá abrir la copia, y PDF Simple no puede recuperarla." = "Conservez-le bien : sans lui, la copie ne pourra pas être ouverte et PDF Simplement ne peut pas le récupérer.";
 "Haz clic donde quieras escribir. Esc para cancelar." = "Cliquez là où vous voulez écrire. Esc pour annuler.";
 "Haz clic donde quieras poner la nota. Esc para cancelar." = "Cliquez là où vous voulez placer la note. Esc pour annuler.";
 "Hecho" = "OK";
@@ -228,8 +229,8 @@
 "Ocupa %@; antes, %@." = "Taille : %@ ; avant : %@.";
 "Olvidar la firma guardada" = "Oublier la signature enregistrée";
 "Original" = "D’origine";
-"PDF Simple incluye software de otros autores. Elige un nombre para leer su licencia." = "PDF Simple inclut des logiciels d’autres auteurs. Choisissez un nom pour lire sa licence.";
-"PDF Simple se cerró antes de que guardaras una copia de «%@». Aquí están tus cambios." = "PDF Simple s’est fermé avant que vous enregistriez une copie de « %@ ». Voici vos modifications.";
+"PDF Simple incluye software de otros autores. Elige un nombre para leer su licencia." = "PDF Simplement inclut des logiciels d’autres auteurs. Choisissez un nom pour lire sa licence.";
+"PDF Simple se cerró antes de que guardaras una copia de «%@». Aquí están tus cambios." = "PDF Simplement s’est fermé avant que vous enregistriez une copie de « %@ ». Voici vos modifications.";
 "PDF firmado" = "PDF signé";
 "PDF protegido" = "PDF protégé";
 "Para buscar en él, usa Página › Reconocer texto." = "Pour y faire une recherche, utilisez Page › Reconnaître le texte.";
@@ -326,7 +327,7 @@
 "qpdf (avisos)" = "qpdf (mentions)";
 "«%@» no contiene ninguna página." = "« %@ » ne contient aucune page.";
 "«%@» no es un PDF o está dañado." = "« %@ » n’est pas un PDF ou est endommagé.";
-"«%@» usa un tipo de protección que PDF Simple no admite." = "« %@ » utilise un type de protection que PDF Simple ne prend pas en charge.";
+"«%@» usa un tipo de protección que PDF Simple no admite." = "« %@ » utilise un type de protection que PDF Simplement ne prend pas en charge.";
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Voulez-vous enregistrer une copie de « %@ » avec les modifications ?";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Ouvrez-en un depuis Fichiers. L’original n’est jamais modifié : une copie est toujours enregistrée.";
 "⌘Intro para guardar" = "⌘Retour pour enregistrer";

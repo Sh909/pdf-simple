@@ -1,4 +1,6 @@
-PDF Simple redigerar det som verkligen finns i din PDF: texten, bilderna och sidorna. Inget täcks med vita rutor och sidorna görs inte om till bilder. Appen sparar alltid en kopia, så originalet förblir som det var.
+Redigera PDF:er på iPhone, iPad och Mac: rätta text, ändra bilder, signera avtal, fyll i formulär och censurera uppgifter. Fungerar offline och utan konto.
+
+PDF Enkelt redigerar det som verkligen finns i din PDF: texten, bilderna och sidorna. Inget täcks med vita rutor och sidorna görs inte om till bilder. Appen sparar alltid en kopia, så originalet förblir som det var.
 
 REDIGERA
 • Ändra, flytta, radera eller lägg till text, med typsnitt, storlek och färg
@@ -16,7 +18,7 @@ INTEGRITET
 • Inget konto, ingen reklam, ingen spårning. Dina dokument lämnar inte enheten
 
 OCH DESSUTOM
-• Känn igen text på skannade sidor (OCR)
+• Känn igen text på skannade sidor (OCR), på de språk som ditt system stöder
 • Skapa en PDF av bilder
 • Läs en eller två sidor i taget, sök, skriv ut och minska filstorleken
 • Vertikal japansk text

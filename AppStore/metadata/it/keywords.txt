@@ -1,1 +1,1 @@
-editor,firmare,oscurare,unire,dividere,annotare,modulo,ocr,evidenziare,comprimere,firma,pagine
+editor,compilare,unire,dividere,oscurare,annotare,evidenziare,comprimere,ocr,password,lettore,foto

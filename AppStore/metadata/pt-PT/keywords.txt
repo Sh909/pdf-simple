@@ -1,1 +1,1 @@
-editor,assinar,rasurar,juntar,dividir,anotar,formulário,ocr,realçar,comprimir,assinatura,páginas
+editor,preencher,juntar,dividir,rasurar,anotar,realçar,comprimir,ocr,assinatura,leitor,foto,rodar

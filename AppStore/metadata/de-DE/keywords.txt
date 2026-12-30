@@ -1,1 +1,1 @@
-editor,unterschreiben,schwärzen,zusammenfügen,teilen,formular,ocr,markieren,unterschrift,seiten
+editor,schwärzen,zusammenfügen,teilen,formular,signieren,unterschrift,bild,markieren,ocr,passwort

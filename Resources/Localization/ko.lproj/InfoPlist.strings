@@ -1,1 +1,3 @@
 CFBundleTypeName = "PDF 문서";
+CFBundleName = "쉬운 PDF";
+CFBundleDisplayName = "쉬운 PDF";

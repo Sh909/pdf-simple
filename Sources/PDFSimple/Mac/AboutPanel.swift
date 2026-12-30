@@ -11,7 +11,7 @@ struct AboutView: View {
             HStack(spacing: 16) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("PDF Simple").font(.title2.bold())
+                    Text(L("PDF Simple")).font(.title2.bold())
                     Text(L("Versión \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L("de desarrollo"))"))
                         .foregroundStyle(.secondary)
                     Text(Platform.privacy)

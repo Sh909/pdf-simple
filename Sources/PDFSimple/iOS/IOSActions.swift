@@ -137,7 +137,7 @@ extension EditorModel {
 
     /// Nombre de una carpeta como lo enseña la app Archivos.
     static func shownName(of folder: URL) -> String {
-        if folder.standardizedFileURL == URL.documentsDirectory.standardizedFileURL { return "PDF Simple" }
+        if folder.standardizedFileURL == URL.documentsDirectory.standardizedFileURL { return L("PDF Simple") }
         if folder.lastPathComponent == "File Provider Storage" { return UIDevice.current.userInterfaceIdiom == .pad ? L("En mi iPad") : L("En mi iPhone") }
         return (try? folder.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? folder.lastPathComponent
     }

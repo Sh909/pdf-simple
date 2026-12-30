@@ -1,1 +1,1 @@
-muokkaus,allekirjoitus,yhdistä,jaa,lomake,ocr,korosta,sivut,skannaus,huomautus,sensuroi
+editori,muokkaus,lomake,jaa,sensuroi,korosta,allekirjoitus,ocr,kuva,salasana,pakkaa,muistiinpano

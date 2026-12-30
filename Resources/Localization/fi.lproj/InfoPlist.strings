@@ -1,1 +1,3 @@
 CFBundleTypeName = "PDF-dokumentti";
+CFBundleName = "PDF Helposti";
+CFBundleDisplayName = "PDF Helposti";

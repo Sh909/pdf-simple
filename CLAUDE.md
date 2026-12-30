@@ -125,6 +125,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Un enlace externo pasa siempre por `linkToOpen`, que enseña la dirección y pregunta. `LinkTarget` solo admite http, https, mailto y tel.
 - El campo de búsqueda convive con los menús: ⌘Z actúa sobre él si tiene el cursor (`isTyping`).
 - El idioma lo lleva `LanguageSettings`: el elegido en la app, el principal del dispositivo o inglés. Usa `L`, no `Text("…")` a secas.
+- La app tiene un nombre en cada idioma («PDF Ease» en inglés): en pantalla, `L("PDF Simple")`. Las carpetas, el ejecutable y el `.app` se llaman siempre `PDF Simple`: en el Mac, el Finder solo traduce el nombre si coinciden.
 - El idioma puede cambiar con la app abierta: no guardes un texto de `L` en un `static let` ni fuera de una vista sin rehacerlo al cambiar.
 - Una orden puede llegar con otro cambio en marcha: antes de guardar, aplicar lo escrito o cerrar, espera con `finishChange()`. Para saber si se puede cerrar, `isUnresolved`.
 - Un diálogo borra su petición al cerrarse, antes de ejecutar tareas del botón: pasa los datos al botón.

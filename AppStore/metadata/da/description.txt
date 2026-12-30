@@ -1,4 +1,6 @@
-PDF Simple redigerer det, der faktisk er i din PDF: teksten, billederne og siderne. Intet dækkes med hvide felter, og siderne bliver ikke lavet om til fotos. Der arkiveres altid en kopi, så originalen forbliver, som den var.
+Rediger PDF’er på iPhone, iPad og Mac: ret tekst, skift billeder, underskriv kontrakter, udfyld formularer og bortrediger data. Virker offline og uden konto.
+
+PDF Nemt redigerer det, der faktisk er i din PDF: teksten, billederne og siderne. Intet dækkes med hvide felter, og siderne bliver ikke lavet om til fotos. Der arkiveres altid en kopi, så originalen forbliver, som den var.
 
 REDIGER
 • Ret, flyt, slet eller tilføj tekst med skrift, størrelse og farve
@@ -16,7 +18,7 @@ PRIVATLIV
 • Ingen konto, ingen reklamer, ingen sporing. Dine dokumenter forlader ikke din enhed
 
 OG DESUDEN
-• Genkend tekst på scannede sider (OCR)
+• Genkend tekst på scannede sider (OCR) på de sprog, dit system understøtter
 • Opret en PDF med fotos
 • Læs en eller to sider ad gangen, søg, udskriv, og gør arkivet mindre
 • Lodret japansk tekst

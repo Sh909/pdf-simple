@@ -39,7 +39,7 @@ struct MainView: View {
             .onOpenURL { url in Task { await model.confirmAndOpen(url) } }
             .onAppear { model.watchPageKeys() }
             .background(WindowGuard(model: model))
-            .navigationTitle(model.document?.name ?? "PDF Simple")
+            .navigationTitle(model.document?.name ?? L("PDF Simple"))
             .toolbar { toolbar }
             .alert(model.errorTitle, isPresented: isPresent($model.errorMessage)) {
                 Button(L("Aceptar")) {}

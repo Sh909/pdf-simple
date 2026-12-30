@@ -6,7 +6,7 @@ struct PDFSimpleApp: App {
     private var model: EditorModel { delegate.model }
 
     var body: some Scene {
-        Window("PDF Simple", id: "main") {
+        Window(L("PDF Simple"), id: "main") {
             MainView(model: model).frame(minWidth: 700, minHeight: 480)
                 .task {
                     // Se enseña para que se pueda abrir con otro programa.

@@ -1,4 +1,6 @@
-PDF Simple modifie ce qui se trouve vraiment dans votre PDF : le texte, les images et les pages. L’app ne masque rien avec des rectangles blancs et ne transforme pas les pages en photos. Elle enregistre toujours une copie : l’original reste tel quel.
+Modifiez vos PDF sur iPhone, iPad et Mac : corrigez le texte, changez les images, signez des contrats, remplissez des formulaires et caviardez des données. Hors ligne et sans compte.
+
+PDF Simplement modifie ce qui se trouve vraiment dans votre PDF : le texte, les images et les pages. L’app ne masque rien avec des rectangles blancs et ne transforme pas les pages en photos. Elle enregistre toujours une copie : l’original reste tel quel.
 
 MODIFIER
 • Changez, déplacez, supprimez ou ajoutez du texte, avec sa police, sa taille et sa couleur
@@ -16,7 +18,7 @@ CONFIDENTIALITÉ
 • Sans compte, sans publicité et sans suivi. Vos documents ne quittent pas votre appareil
 
 ET AUSSI
-• Reconnaissez le texte des pages numérisées (OCR)
+• Reconnaissez le texte des pages numérisées (OCR), dans les langues prises en charge par votre système
 • Créez un PDF à partir de photos
 • Lisez une ou deux pages à la fois, recherchez, imprimez et réduisez la taille
 • Texte vertical japonais

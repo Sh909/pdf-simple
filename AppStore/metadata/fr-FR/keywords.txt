@@ -1,1 +1,1 @@
-éditeur,signer,caviarder,fusionner,diviser,annoter,formulaire,ocr,surligner,signature,pages,scanner
+éditeur,texte,image,formulaire,diviser,caviarder,annoter,surligner,compresser,ocr,signature,lecteur

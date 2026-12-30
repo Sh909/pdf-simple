@@ -1,1 +1,3 @@
 CFBundleTypeName = "Dokument PDF";
+CFBundleName = "Prosty PDF";
+CFBundleDisplayName = "Prosty PDF";

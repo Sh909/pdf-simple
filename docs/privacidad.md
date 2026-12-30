@@ -1,8 +1,8 @@
-# Política de privacidad de PDF Simple
+# Política de privacidad de PDF Simple (PDF Ease)
 
 *[English version below](#privacy-policy)*
 
-Última actualización: 29 de diciembre de 2026. Se aplica a PDF Simple para Mac, iPhone y iPad.
+Última actualización: 29 de diciembre de 2026. Se aplica a PDF Simple para Mac, iPhone y iPad. En otros idiomas, la app se llama de otra forma: «PDF Ease» en inglés, por ejemplo.
 
 **PDF Simple no recoge ningún dato.** No tiene cuentas, anuncios, estadísticas ni seguimiento, y no se conecta a internet.
 
@@ -34,7 +34,7 @@ Si esta política cambia, se publicará aquí con su nueva fecha. Para cualquier
 
 # Privacy Policy
 
-Last updated: December 29, 2026. Applies to PDF Simple for Mac, iPhone and iPad.
+Last updated: December 29, 2026. Applies to PDF Simple for Mac, iPhone and iPad, called PDF Ease in English and by a similar name in other languages.
 
 **PDF Simple collects no data.** It has no accounts, ads, analytics or tracking, and it does not connect to the internet.
 

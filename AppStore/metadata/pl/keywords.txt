@@ -1,1 +1,1 @@
-edytor,podpis,łączenie,dzielenie,formularz,ocr,zakreślanie,strony,skan,notatki,utajnij
+edytor,wypełnij,łączenie,dzielenie,utajnij,zakreślanie,podpis,ocr,notatki,hasło,scal,zdjęcia

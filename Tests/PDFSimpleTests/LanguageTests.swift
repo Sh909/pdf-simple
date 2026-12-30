@@ -106,6 +106,22 @@ private func literals(_ source: String) -> [(text: String, isLocalized: Bool, li
         }
     }
 
+    /// El nombre es el mismo bajo el icono, en los menús, en los textos y en la ficha de la App Store.
+    @Test(arguments: Language.allCases) func theAppHasItsNameInEachLanguage(language: Language) throws {
+        let system = try #require(NSDictionary(contentsOf: folder.appendingPathComponent("\(language.rawValue).lproj/InfoPlist.strings")) as? [String: String])
+        let name = L("PDF Simple", in: try bundle(language))
+        #expect(system["CFBundleDisplayName"] == name && system["CFBundleName"] == name)
+        #expect((name == "PDF Simple") == (language == .spanish))
+        if language != .spanish {
+            for (key, text) in try table(language) where key.contains("PDF Simple") { #expect(text.contains(name), "\(key)") }
+        }
+        let store = [.english: "en-US", .spanish: "es-ES", .portuguese: "pt-PT", .french: "fr-FR", .german: "de-DE", .dutch: "nl-NL", .norwegian: "no"][language] ?? language.rawValue
+        for (file, start) in [("name", "\(name)[  ]?: "), ("description", "")] {
+            let text = try String(contentsOf: project.appendingPathComponent("AppStore/metadata/\(store)/\(file).txt"), encoding: .utf8)
+            #expect(start.isEmpty ? text.contains(name) : text.range(of: "^" + start, options: .regularExpression) != nil, "\(file): \(text.prefix(60))")
+        }
+    }
+
     @Test func gapsAreFilledInEachLanguage() throws {
         let done = 3, total = 12, name = "a_b_*c*.pdf"
         #expect(L("Leídas \(done) de \(total) páginas", in: try bundle(.english)) == "3 of 12 pages read")

@@ -12,7 +12,8 @@
 "Abrir…" = "열기…";
 "Aceptar" = "확인";
 "Acerca de" = "정보";
-"Acerca de PDF Simple" = "PDF Simple에 관하여";
+"Acerca de PDF Simple" = "쉬운 PDF에 관하여";
+"PDF Simple" = "쉬운 PDF";
 "Acercar" = "확대";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "이미지도 인치당 150픽셀로 낮춥니다. 거의 티가 나지 않습니다.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "이미지도 인치당 96픽셀로 낮춥니다. 확대하거나 인쇄하면 티가 납니다.";
@@ -133,7 +134,7 @@
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "페이지의 모양을 바꾸지 않고는 이 그룹을 해제할 수 없습니다. 문서는 변경되지 않았습니다.";
 "Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado." = "이 그룹에는 앱에서 편집할 수 없는 그림만 있습니다. 문서는 변경되지 않았습니다.";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "이 항목을 수정하면 페이지의 나머지 부분에 영향을 줍니다. 문서는 변경되지 않았습니다.";
-"Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "이 양식에는 자동으로 계산되는 필드가 있지만 PDF Simple은 계산하지 않습니다. 합계를 확인하십시오.";
+"Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "이 양식에는 자동으로 계산되는 필드가 있지만 쉬운 PDF는 계산하지 않습니다. 합계를 확인하십시오.";
 "Extraer %lld páginas…" = "선택한 페이지 %lld개 추출…";
 "Extraer página…" = "페이지 추출…";
 "Firmar" = "서명";
@@ -153,7 +154,7 @@
 "Guardarla en este Mac para la próxima vez" = "다음에 사용하도록 이 Mac에 저장";
 "Guardarla en este iPad para la próxima vez" = "다음에 사용하도록 이 iPad에 저장";
 "Guardarla en este iPhone para la próxima vez" = "다음에 사용하도록 이 iPhone에 저장";
-"Guárdala bien: sin ella no se podrá abrir la copia, y PDF Simple no puede recuperarla." = "잘 보관하십시오. 암호가 없으면 사본을 열 수 없으며 PDF Simple에서도 복구할 수 없습니다.";
+"Guárdala bien: sin ella no se podrá abrir la copia, y PDF Simple no puede recuperarla." = "잘 보관하십시오. 암호가 없으면 사본을 열 수 없으며 쉬운 PDF에서도 복구할 수 없습니다.";
 "Haz clic donde quieras escribir. Esc para cancelar." = "입력할 위치를 클릭하십시오. 취소하려면 Esc를 누르십시오.";
 "Haz clic donde quieras poner la nota. Esc para cancelar." = "메모를 넣을 위치를 클릭하십시오. 취소하려면 Esc를 누르십시오.";
 "Hecho" = "완료";
@@ -228,8 +229,8 @@
 "Ocupa %@; antes, %@." = "크기: %@(이전: %@).";
 "Olvidar la firma guardada" = "저장된 서명 지우기";
 "Original" = "원래 색상";
-"PDF Simple incluye software de otros autores. Elige un nombre para leer su licencia." = "PDF Simple에는 다른 제작자의 소프트웨어가 포함되어 있습니다. 이름을 선택하면 라이선스를 읽을 수 있습니다.";
-"PDF Simple se cerró antes de que guardaras una copia de «%@». Aquí están tus cambios." = "‘%@’의 사본을 저장하기 전에 PDF Simple이 종료되었습니다. 변경사항은 다음과 같습니다.";
+"PDF Simple incluye software de otros autores. Elige un nombre para leer su licencia." = "쉬운 PDF에는 다른 제작자의 소프트웨어가 포함되어 있습니다. 이름을 선택하면 라이선스를 읽을 수 있습니다.";
+"PDF Simple se cerró antes de que guardaras una copia de «%@». Aquí están tus cambios." = "‘%@’의 사본을 저장하기 전에 쉬운 PDF가 종료되었습니다. 변경사항은 다음과 같습니다.";
 "PDF firmado" = "서명된 PDF";
 "PDF protegido" = "보호된 PDF";
 "Para buscar en él, usa Página › Reconocer texto." = "검색하려면 페이지 › 텍스트 인식을 사용하십시오.";
@@ -326,7 +327,7 @@
 "qpdf (avisos)" = "qpdf(고지)";
 "«%@» no contiene ninguna página." = "‘%@’에 페이지가 없습니다.";
 "«%@» no es un PDF o está dañado." = "‘%@’은(는) PDF가 아니거나 손상되었습니다.";
-"«%@» usa un tipo de protección que PDF Simple no admite." = "‘%@’은(는) PDF Simple에서 지원하지 않는 보호 유형을 사용합니다.";
+"«%@» usa un tipo de protección que PDF Simple no admite." = "‘%@’은(는) 쉬운 PDF에서 지원하지 않는 보호 유형을 사용합니다.";
 "¿Quieres guardar una copia de «%@» con los cambios?" = "변경사항이 포함된 ‘%@’의 사본을 저장하겠습니까?";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "파일 앱에서 여십시오. 원본은 절대 수정되지 않으며 항상 사본이 저장됩니다.";
 "⌘Intro para guardar" = "저장하려면 ⌘Return";

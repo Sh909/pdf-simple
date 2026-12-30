@@ -1,4 +1,6 @@
-PDF Simple muokkaa sitä, mitä PDF:ssä todella on: tekstiä, kuvia ja sivuja. Mitään ei peitetä valkoisilla laatikoilla eikä sivuja muuteta kuviksi. Appi tallentaa aina kopion, joten alkuperäinen pysyy ennallaan.
+Muokkaa PDF-tiedostoja iPhonessa, iPadissa ja Macissa: korjaa tekstiä, vaihda kuvia, allekirjoita sopimuksia, täytä lomakkeita ja sensuroi tietoja. Toimii ilman verkkoa ja tiliä.
+
+PDF Helposti muokkaa sitä, mitä PDF:ssä todella on: tekstiä, kuvia ja sivuja. Mitään ei peitetä valkoisilla laatikoilla eikä sivuja muuteta kuviksi. Appi tallentaa aina kopion, joten alkuperäinen pysyy ennallaan.
 
 MUOKKAA
 • Muuta, siirrä, poista tai lisää tekstiä ja valitse fontti, koko ja väri
@@ -16,7 +18,7 @@ TIETOSUOJA
 • Ei tiliä, ei mainoksia, ei seurantaa. Dokumenttisi eivät poistu laitteeltasi
 
 LISÄKSI
-• Tunnista skannattujen sivujen teksti (OCR)
+• Tunnista skannattujen sivujen teksti (OCR) järjestelmäsi tukemilla kielillä
 • Luo PDF kuvista
 • Lue yksi tai kaksi sivua kerrallaan, etsi, tulosta ja pienennä tiedostoa
 • Japanin pystysuora teksti

@@ -1,1 +1,1 @@
-editor,underskriv,flet,opdel,formular,ocr,fremhæv,underskrift,sider,scan,noter,bortrediger
+editor,formular,opdel,bortrediger,fremhæv,underskrift,ocr,billede,noter,adgangskode,komprimer,foto

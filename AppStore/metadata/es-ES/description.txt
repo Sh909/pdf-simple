@@ -1,3 +1,5 @@
+Edita PDF en tu iPhone, iPad y Mac: corrige texto, cambia imágenes, firma contratos, rellena formularios y censura datos. Funciona sin conexión y sin cuenta.
+
 PDF Simple edita lo que hay de verdad dentro de tu PDF: el texto, las imágenes y las páginas. No tapa nada con recuadros blancos ni convierte las páginas en fotos. Y siempre guarda una copia, así que el original se queda como estaba.
 
 EDITA
@@ -16,7 +18,7 @@ PRIVACIDAD
 • Sin cuenta, sin anuncios y sin seguimiento. Tus documentos no salen de tu dispositivo
 
 Y ADEMÁS
-• Reconoce el texto de páginas escaneadas (OCR)
+• Reconoce el texto de páginas escaneadas (OCR), en los idiomas que admite tu sistema
 • Crea un PDF con fotos
 • Lee una o dos páginas a la vez, busca, imprime y reduce el tamaño
 • Texto vertical japonés

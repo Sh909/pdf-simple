@@ -1,4 +1,6 @@
-PDF Simple edits what is really inside your PDF: the text, the images and the pages. It doesn’t cover anything with white boxes or turn pages into pictures. And it always saves a copy, so your original stays as it was.
+Edit PDFs on your iPhone, iPad and Mac: fix text, change images, sign contracts, fill in forms and redact data. Works offline, with no account.
+
+PDF Ease edits what is really inside your PDF: the text, the images and the pages. It doesn’t cover anything with white boxes or turn pages into pictures. And it always saves a copy, so your original stays as it was.
 
 EDIT
 • Change, move, delete or add text, with its font, size and color
@@ -16,7 +18,7 @@ PRIVACY
 • No account, no ads, no tracking. Your documents never leave your device
 
 AND ALSO
-• Recognize text in scanned pages (OCR)
+• Recognize text in scanned pages (OCR), in the languages your system supports
 • Create a PDF from photos
 • Read one or two pages at a time, search, print and reduce file size
 • Japanese vertical text

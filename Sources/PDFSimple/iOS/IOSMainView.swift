@@ -370,7 +370,7 @@ struct AboutView: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("PDF Simple").font(.title2.bold())
+                        Text(L("PDF Simple")).font(.title2.bold())
                         Text(L("Versión \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L("de desarrollo"))")).foregroundStyle(.secondary)
                         Text(Platform.privacy)
                     }

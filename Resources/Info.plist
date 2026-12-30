@@ -8,6 +8,7 @@
 	<key>CFBundleIdentifier</key><string>local.pdfsimple.app</string>
 	<key>CFBundleName</key><string>PDF Simple</string>
 	<key>CFBundleDisplayName</key><string>PDF Simple</string>
+	<key>LSHasLocalizedDisplayName</key><true/>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundlePackageType</key><string>APPL</string>

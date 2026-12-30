@@ -12,7 +12,8 @@
 "Abrir…" = "Άνοιγμα…";
 "Aceptar" = "ΟΚ";
 "Acerca de" = "Πληροφορίες";
-"Acerca de PDF Simple" = "Πληροφορίες για το PDF Simple";
+"Acerca de PDF Simple" = "Πληροφορίες για το PDF Εύκολα";
+"PDF Simple" = "PDF Εύκολα";
 "Acercar" = "Μεγέθυνση";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "Επιπλέον, μειώνει τις εικόνες στα 150 πίξελ ανά ίντσα. Μόλις που φαίνεται.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "Επιπλέον, μειώνει τις εικόνες στα 96 πίξελ ανά ίντσα. Φαίνεται στη μεγέθυνση ή στην εκτύπωση.";
@@ -133,7 +134,7 @@
 "Este grupo no se puede deshacer sin que la página se vea distinta. El documento no ha cambiado." = "Δεν είναι δυνατή η κατάργηση αυτής της ομαδοποίησης χωρίς να αλλάξει η εμφάνιση της σελίδας. Το έγγραφο δεν άλλαξε.";
 "Este grupo solo contiene dibujos, y la app no puede editarlos. El documento no ha cambiado." = "Αυτή η ομάδα περιέχει μόνο σχέδια, τα οποία η εφαρμογή δεν μπορεί να επεξεργαστεί. Το έγγραφο δεν άλλαξε.";
 "Este elemento no se puede modificar sin afectar al resto de la página. El documento no ha cambiado." = "Αυτό το στοιχείο δεν μπορεί να αλλάξει χωρίς να επηρεαστεί η υπόλοιπη σελίδα. Το έγγραφο δεν άλλαξε.";
-"Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "Αυτή η φόρμα υπολογίζει ορισμένα πεδία και το PDF Simple δεν το κάνει. Ελέγξτε τα σύνολα.";
+"Este formulario calcula algunos campos y PDF Simple no lo hace. Revisa los totales." = "Αυτή η φόρμα υπολογίζει ορισμένα πεδία και το PDF Εύκολα δεν το κάνει. Ελέγξτε τα σύνολα.";
 "Extraer %lld páginas…" = "Εξαγωγή %lld σελίδων…";
 "Extraer página…" = "Εξαγωγή σελίδας…";
 "Firmar" = "Υπογραφή";
@@ -153,7 +154,7 @@
 "Guardarla en este Mac para la próxima vez" = "Διατήρηση σε αυτό το Mac για την επόμενη φορά";
 "Guardarla en este iPad para la próxima vez" = "Διατήρηση σε αυτό το iPad για την επόμενη φορά";
 "Guardarla en este iPhone para la próxima vez" = "Διατήρηση σε αυτό το iPhone για την επόμενη φορά";
-"Guárdala bien: sin ella no se podrá abrir la copia, y PDF Simple no puede recuperarla." = "Φυλάξτε το καλά: χωρίς αυτό το αντίγραφο δεν ανοίγει, και το PDF Simple δεν μπορεί να το ανακτήσει.";
+"Guárdala bien: sin ella no se podrá abrir la copia, y PDF Simple no puede recuperarla." = "Φυλάξτε το καλά: χωρίς αυτό το αντίγραφο δεν ανοίγει, και το PDF Εύκολα δεν μπορεί να το ανακτήσει.";
 "Haz clic donde quieras escribir. Esc para cancelar." = "Κάντε κλικ εκεί που θέλετε να γράψετε. Esc για ακύρωση.";
 "Haz clic donde quieras poner la nota. Esc para cancelar." = "Κάντε κλικ εκεί που θέλετε τη σημείωση. Esc για ακύρωση.";
 "Hecho" = "Τέλος";
@@ -228,8 +229,8 @@
 "Ocupa %@; antes, %@." = "Μέγεθος: %@· πριν: %@.";
 "Olvidar la firma guardada" = "Διαγραφή της αποθηκευμένης υπογραφής";
 "Original" = "Αρχικό";
-"PDF Simple incluye software de otros autores. Elige un nombre para leer su licencia." = "Το PDF Simple περιλαμβάνει λογισμικό άλλων δημιουργών. Επιλέξτε ένα όνομα για να διαβάσετε την άδειά του.";
-"PDF Simple se cerró antes de que guardaras una copia de «%@». Aquí están tus cambios." = "Το PDF Simple έκλεισε προτού αποθηκεύσετε ένα αντίγραφο του «%@». Εδώ είναι οι αλλαγές σας.";
+"PDF Simple incluye software de otros autores. Elige un nombre para leer su licencia." = "Το PDF Εύκολα περιλαμβάνει λογισμικό άλλων δημιουργών. Επιλέξτε ένα όνομα για να διαβάσετε την άδειά του.";
+"PDF Simple se cerró antes de que guardaras una copia de «%@». Aquí están tus cambios." = "Το PDF Εύκολα έκλεισε προτού αποθηκεύσετε ένα αντίγραφο του «%@». Εδώ είναι οι αλλαγές σας.";
 "PDF firmado" = "Υπογεγραμμένο PDF";
 "PDF protegido" = "Προστατευμένο PDF";
 "Para buscar en él, usa Página › Reconocer texto." = "Για να κάνετε αναζήτηση σε αυτό, χρησιμοποιήστε την εντολή Σελίδα › Αναγνώριση κειμένου.";
@@ -326,7 +327,7 @@
 "qpdf (avisos)" = "qpdf (ειδοποιήσεις)";
 "«%@» no contiene ninguna página." = "Το «%@» δεν περιέχει καμία σελίδα.";
 "«%@» no es un PDF o está dañado." = "Το «%@» δεν είναι PDF ή έχει υποστεί ζημιά.";
-"«%@» usa un tipo de protección que PDF Simple no admite." = "Το «%@» χρησιμοποιεί έναν τύπο προστασίας που δεν υποστηρίζει το PDF Simple.";
+"«%@» usa un tipo de protección que PDF Simple no admite." = "Το «%@» χρησιμοποιεί έναν τύπο προστασίας που δεν υποστηρίζει το PDF Εύκολα.";
 "¿Quieres guardar una copia de «%@» con los cambios?" = "Θέλετε να αποθηκεύσετε ένα αντίγραφο του «%@» με τις αλλαγές;";
 "Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia." = "Ανοίξτε ένα από τα Αρχεία. Το πρωτότυπο δεν τροποποιείται ποτέ: αποθηκεύεται πάντα ένα αντίγραφο.";
 "⌘Intro para guardar" = "⌘Return για αποθήκευση";
