@@ -111,6 +111,11 @@ if [ -n "$ARCHIVO" ]; then
   RESULT="$OUT/PDF Simple.xcarchive"; LIST="$RESULT/Info.plist"
   mkdir -p "$RESULT/Products/Applications" "$RESULT/dSYMs"
   ditto "$APP" "$RESULT/Products/Applications/PDF Simple.app"; cp -R "$DSYM" "$RESULT/dSYMs/PDF Simple.app.dSYM"
+  # PDFium llega compilado y sin su dSYM, y Xcode avisa al validar. Este solo lleva los nombres de sus funciones, sin líneas de código.
+  BINARY="$LIBRARY"; [ "$KIND" = mac ] || BINARY="$LIBRARY/PDFium"
+  xcrun dsymutil "$BINARY" -o "$RESULT/dSYMs/$(basename "$LIBRARY").dSYM" 2>"$TMP/dsymutil.log" || { tail -5 "$TMP/dsymutil.log" >&2; fail "los símbolos de PDFium"; }
+  uuids() { xcrun dwarfdump --uuid "$@" | awk '{print $2}' | sort; }
+  [ "$(uuids "$EXE" "$BINARY")" = "$(uuids "$RESULT"/dSYMs/*.dSYM)" ] || fail "los símbolos no corresponden a los ejecutables"
   $BUDDY -c 'Add :ArchiveVersion integer 2' -c "Add :CreationDate date $(LC_ALL=C date)" -c 'Add :Name string PDF Simple' -c 'Add :SchemeName string PDFSimple' \
     -c 'Add :ApplicationProperties:ApplicationPath string Applications/PDF Simple.app' -c "Add :ApplicationProperties:CFBundleIdentifier string $ID" \
     -c "Add :ApplicationProperties:CFBundleShortVersionString string $(plutil -extract CFBundleShortVersionString raw "$INFO")" \
