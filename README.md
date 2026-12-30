@@ -41,7 +41,7 @@
 
 ## Instalación
 
-1. Descarga `PDF-Simple-1.13.4.zip` desde [la última versión](https://github.com/Sh909/pdf-simple/releases/latest) y ábrelo.
+1. Descarga `PDF-Simple-1.13.5.zip` desde [la última versión](https://github.com/Sh909/pdf-simple/releases/latest) y ábrelo.
 2. Arrastra **PDF Simple** a la carpeta Aplicaciones y ábrela.
 3. macOS avisará de que no puede verificarla, porque no está notarizada por Apple. Ve a **Ajustes del Sistema › Privacidad y seguridad** y pulsa **Abrir igualmente**. Solo hace falta la primera vez.
 
