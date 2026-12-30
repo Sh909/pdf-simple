@@ -30,7 +30,8 @@ Sources/PDFSimple/    App: modelo y vistas comunes
   Mac/  iOS/          Interfaz de cada plataforma, dentro de #if os(…)
 Sources/Phase0/       Prueba técnica; su código pasará a PDFEngine
 Tests/
-Resources/            Info.plist, icono, fuentes y traducciones (Localization)
+Resources/            Info.plist, icono, fuentes, traducciones (Localization), privacidad y permisos de la App Store
+AppStore/             Guía para publicar, ficha en 17 idiomas y notas para la revisión
 Vendor/               PDFium y qpdf; lo generan los scripts, no se edita
 scripts/              Descarga, compilación, tests y empaquetado
 ```
@@ -46,6 +47,7 @@ scripts/test-parallel.sh  # los mismos tests en 6 procesos, más rápido (PDF_SA
 scripts/test-ios.sh       # los tests en un simulador de iPhone y otro de iPad (FILTRO=TouchTests: solo algunos)
 swift scripts/make-icon.swift  # vuelve a dibujar Resources/AppIcon.icns
 scripts/make-app.sh       # genera build/PDF Simple.app
+scripts/make-appstore.sh  # prepara los paquetes de la App Store, «mac» o «ios»; no sube nada (AppStore/GUIA.md)
 scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulador, o «dispositivo [perfil]»)
 ```
 
@@ -111,7 +113,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 
 - Usa `@ViewState` en lugar de `@State`: en el SDK 27, `@State` es una macro que solo funciona con Xcode.
 - No sustituyas el delegado de la ventana: SwiftUI deja de abrir archivos. Para interceptar el cierre, usa `WindowGuard`.
-- La app del Mac no está en un sandbox: sus archivos van en `Application Support/PDF Simple`, nunca en `Application Support` a secas.
+- La app del Mac de GitHub no está en un sandbox; la de la App Store (`make-appstore.sh`), sí: lo nuevo tiene que funcionar en las dos. Sus archivos van en `Application Support/PDF Simple`, nunca en `Application Support` a secas.
 - Los cambios sin guardar se copian solos (`RecoveryKeeper`): al cerrar la app con todo resuelto hay que llamar a `endRecovery`. En los tests, usa `startRecovery(in:)` con una carpeta temporal.
 - La página se dibuja a mano: cada elemento necesita su `ElementAccessibility` para existir en VoiceOver. Al cambiar la lista (abrir o cerrar un grupo), `speak` dice dónde sigue; nunca mientras se escribe.
 - El campo de una línea inclinada se gira con ella (`WritingLine`). En el Mac, actívalo recto y gíralo después: si no, AppKit tapa las líneas vecinas.
@@ -141,6 +143,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 
 - Todo texto que se ve va en español dentro de `L("…")`; ese texto es la clave. Tradúcelo en los 16 `Resources/Localization/*.lproj/Localizable.strings`: `LanguageTests` falla si falta o sobra alguno. Identificadores del código en inglés.
 - No compongas frases uniendo trozos traducidos ni metas nombres con género o caso en un hueco: escribe frases enteras.
+- Si la app empieza a usar datos, permisos o red, actualiza `PrivacyInfo.xcprivacy`, `AppStore.entitlements` y `docs/privacidad.md`.
 - Traduce según el sitio donde sale el texto y con el término que use Apple en ese idioma (`.loctable` de AppKit, PDFKit y Vista Previa). Ojo con lo ambiguo: «marcar» no es «mostrar», y en japonés y coreano «3 páginas» no puede leerse «página 3».
 - En polaco, checo y rumano, los números van fuera de la frase («Usuń strony (5)») para no depender del plural.
 - Sin `try!` ni desempaquetados forzados fuera de los tests.

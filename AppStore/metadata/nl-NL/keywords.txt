@@ -1,0 +1,1 @@
+editor,ondertekenen,samenvoegen,splitsen,formulier,ocr,markeren,handtekening,pagina,scan,zwartlakken

@@ -25,6 +25,7 @@ rm -rf "$APP"
 mkdir -p "$FRAMEWORK" "$APP/Licenses"
 cp "$BIN" "$APP/PDFSimple"
 cp Resources/iOS/Info.plist "$APP/Info.plist"
+cp Resources/PrivacyInfo.xcprivacy "$APP/"
 cp -R Resources/Fonts "$APP/Fonts"
 cp -R Resources/Localization/*.lproj "$APP/"
 cp -R Vendor/PDFium/licenses "$APP/Licenses/PDFium"
@@ -40,6 +41,9 @@ for pair in CFBundleIdentifier=local.pdfsimple.pdfium CFBundleExecutable=PDFium 
   CFBundleInfoDictionaryVersion=6.0 CFBundleShortVersionString=1.0 CFBundleVersion=8230 MinimumOSVersion=17.0; do
   plutil -insert "${pair%%=*}" -string "${pair#*=}" "$FRAMEWORK/Info.plist"
 done
+# PDFium lleva su propia declaración: lee archivos, pero no las preferencias.
+cp Resources/PrivacyInfo.xcprivacy "$FRAMEWORK/"
+plutil -remove NSPrivacyAccessedAPITypes.0 "$FRAMEWORK/PrivacyInfo.xcprivacy"
 for p in "$APP/Info.plist" "$FRAMEWORK/Info.plist"; do plutil -insert CFBundleSupportedPlatforms -json "[\"$PLATFORM\"]" "$p"; done
 
 ICON="$(mktemp -d)"; trap 'rm -rf "$ICON"' EXIT
@@ -48,6 +52,8 @@ xcrun actool Resources/iOS/Assets.xcassets --compile "$APP" --platform $SDK --mi
 /usr/libexec/PlistBuddy -c "Merge $ICON/icon.plist" "$APP/Info.plist"
 
 EXE="$APP/PDFSimple"
+# make-appstore.sh los guarda aparte, para leer los informes de cierres.
+[ -z "${DSYM:-}" ] || xcrun dsymutil "$EXE" -o "$DSYM"
 strip -S "$EXE"
 # SwiftPM anota como SDK la versión mínima, y iOS usaría el diseño antiguo.
 VERSION="$(xcrun --sdk $SDK --show-sdk-version)"

@@ -37,7 +37,7 @@
 - **El original nunca se modifica.** Siempre se guarda una copia.
 - **Edita el contenido real del PDF.** No tapa el texto con rectángulos blancos ni convierte la página en una imagen.
 - **Lo borrado desaparece.** El texto eliminado no se puede extraer de la copia.
-- **Todo ocurre en tu dispositivo.** Sin conexión, cuentas ni telemetría.
+- **Todo ocurre en tu dispositivo.** Sin conexión, cuentas ni telemetría. [Política de privacidad](docs/privacidad.md).
 
 ## Instalación
 

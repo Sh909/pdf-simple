@@ -1,0 +1,1 @@
+editor,semnătură,combinare,divizare,formular,ocr,evidențiere,pagini,scanare,note,cenzurare

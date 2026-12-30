@@ -1,0 +1,25 @@
+PDF Simple redigerar det som verkligen finns i din PDF: texten, bilderna och sidorna. Inget täcks med vita rutor och sidorna görs inte om till bilder. Appen sparar alltid en kopia, så originalet förblir som det var.
+
+REDIGERA
+• Ändra, flytta, radera eller lägg till text, med typsnitt, storlek och färg
+• Lägg till, ersätt, flytta och ändra storlek på bilder
+• Ordna om, rotera, radera, extrahera och slå ihop sidor, eller dela upp en PDF
+
+GRANSKA OCH SIGNERA
+• Markera, stryk under och lägg till anteckningar, pilar, former och stämplar
+• Fyll i formulär
+• Signera med din handskrivna signatur
+
+INTEGRITET
+• Censurera text eller områden: innehållet tas bort från filen, det täcks inte bara över
+• Skydda kopian med ett lösenord
+• Inget konto, ingen reklam, ingen spårning. Dina dokument lämnar inte enheten
+
+OCH DESSUTOM
+• Känn igen text på skannade sidor (OCR)
+• Skapa en PDF av bilder
+• Läs en eller två sidor i taget, sök, skriv ut och minska filstorleken
+• Vertikal japansk text
+• 17 språk och stöd för VoiceOver
+
+Vissa PDF-filer innehåller delar som inte kan ändras säkert. Då meddelar appen det och lämnar dokumentet som det var. Signaturen är en bild, inte en digital signatur med certifikat.

@@ -1,0 +1,1 @@
+editor,sign,redact,merge,split,annotate,form,ocr,highlight,compress,signature,scan,document,pages

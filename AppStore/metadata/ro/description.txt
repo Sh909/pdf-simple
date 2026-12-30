@@ -1,0 +1,25 @@
+PDF Simple editează ce se află cu adevărat în PDF: textul, imaginile și paginile. Nu acoperă nimic cu casete albe și nu transformă paginile în poze. Salvează întotdeauna o copie, deci originalul rămâne așa cum era.
+
+EDITARE
+• Modificați, mutați, ștergeți sau adăugați text, cu font, dimensiune și culoare
+• Adăugați, înlocuiți, mutați și redimensionați imagini
+• Reordonați, rotiți, ștergeți, extrageți și combinați pagini sau divizați un PDF
+
+VERIFICARE ȘI SEMNARE
+• Evidențiați, subliniați și adăugați note, săgeți, forme și ștampile
+• Completați formulare
+• Semnați cu semnătura dvs. de mână
+
+INTIMITATE
+• Cenzurați text sau zone: conținutul este eliminat din fișier, nu doar acoperit
+• Protejați copia cu o parolă
+• Fără cont, fără reclame, fără urmărire. Documentele nu părăsesc dispozitivul
+
+ȘI ÎN PLUS
+• Recunoașteți textul din paginile scanate (OCR)
+• Creați un PDF din poze
+• Citiți una sau două pagini odată, căutați, tipăriți și reduceți dimensiunea
+• Text vertical japonez
+• 17 limbi și compatibilitate cu VoiceOver
+
+Unele PDF-uri conțin elemente care nu pot fi modificate în siguranță. În acest caz, aplicația vă anunță și lasă documentul așa cum era. Semnătura este o imagine, nu o semnătură digitală cu certificat.

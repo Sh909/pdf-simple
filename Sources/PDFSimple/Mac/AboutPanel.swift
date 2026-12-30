@@ -15,6 +15,7 @@ struct AboutView: View {
                     Text(L("Versión \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L("de desarrollo"))"))
                         .foregroundStyle(.secondary)
                     Text(Platform.privacy)
+                    PrivacyLink()
                 }
                 Spacer()
             }

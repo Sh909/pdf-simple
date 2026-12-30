@@ -1,0 +1,25 @@
+PDF Simple muokkaa sitä, mitä PDF:ssä todella on: tekstiä, kuvia ja sivuja. Mitään ei peitetä valkoisilla laatikoilla eikä sivuja muuteta kuviksi. Appi tallentaa aina kopion, joten alkuperäinen pysyy ennallaan.
+
+MUOKKAA
+• Muuta, siirrä, poista tai lisää tekstiä ja valitse fontti, koko ja väri
+• Lisää, korvaa ja siirrä kuvia tai muuta niiden kokoa
+• Järjestä, käännä, poista, erota ja yhdistä sivuja tai jaa PDF osiin
+
+TARKISTA JA ALLEKIRJOITA
+• Korosta, alleviivaa ja lisää muistiinpanoja, nuolia, kuvioita ja leimoja
+• Täytä lomakkeita
+• Allekirjoita käsin piirretyllä allekirjoituksella
+
+TIETOSUOJA
+• Sensuroi tekstiä tai alueita: sisältö poistetaan tiedostosta, sitä ei vain peitetä
+• Suojaa kopio salasanalla
+• Ei tiliä, ei mainoksia, ei seurantaa. Dokumenttisi eivät poistu laitteeltasi
+
+LISÄKSI
+• Tunnista skannattujen sivujen teksti (OCR)
+• Luo PDF kuvista
+• Lue yksi tai kaksi sivua kerrallaan, etsi, tulosta ja pienennä tiedostoa
+• Japanin pystysuora teksti
+• 17 kieltä ja VoiceOver-tuki
+
+Joissakin PDF-tiedostoissa on osia, joita ei voi muuttaa turvallisesti. Silloin appi kertoo siitä ja jättää dokumentin ennalleen. Allekirjoitus on kuva, ei varmenteeseen perustuva digitaalinen allekirjoitus.

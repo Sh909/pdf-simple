@@ -588,6 +588,6 @@ No añadas al repositorio documentos con datos personales.
 
 ## 9. Distribución
 
-En iPhone y iPad hace falta un perfil de Apple para instalarla, y una cuenta de pago de Apple Developer para TestFlight o la App Store.
+En iPhone y iPad hace falta un perfil de Apple para instalarla, y una cuenta de pago de Apple Developer para TestFlight o la App Store. Los pasos están en `AppStore/GUIA.md`.
 
 La firma local basta para usar la app en tu Mac. Para que otras personas la abran sin avisos de seguridad hacen falta una cuenta de Apple Developer, firma Developer ID (también de `libpdfium.dylib`) y notarización. Queda fuera de esta versión.

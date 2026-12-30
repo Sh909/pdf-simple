@@ -1,0 +1,72 @@
+# Publicar PDF Simple en la App Store
+
+La app está preparada, pero no hay nada subido. Aquí está lo que falta, en orden. Las pantallas de Apple cambian: si algo no coincide, manda lo que diga App Store Connect.
+
+## Qué hay preparado
+
+| Qué | Dónde |
+|---|---|
+| Paquetes de Mac (`.pkg`) y de iPhone y iPad (`.ipa`) | `scripts/make-appstore.sh`, en `build/appstore` |
+| Sandbox del Mac: solo archivos elegidos e impresión | `Resources/AppStore.entitlements` |
+| Manifiesto de privacidad | `Resources/PrivacyInfo.xcprivacy` |
+| Política de privacidad, enlazada desde la app | `docs/privacidad.md` |
+| Ficha en 17 idiomas | `AppStore/metadata` |
+| Notas para la revisión | `AppStore/notas-revision.txt` |
+| Capturas en 17 idiomas, 8 por dispositivo | `build/appstore/capturas` (fuera de git) |
+
+## 1. Decisiones
+
+- **Identificador.** Ahora es `local.pdfsimple.app`, y no se puede cambiar una vez publicada. Conviene uno propio, por ejemplo `io.github.sh909.pdfsimple`. Con el mismo en Mac, iPhone y iPad es una sola compra. El script usa el del perfil: no hay que tocar el código.
+  - Con un identificador nuevo, la app de la tienda no comparte firma guardada ni preferencias con la de GitHub, y las dos pueden convivir.
+- **Nombre.** «PDF Simple» puede estar ocupado: solo se sabe al crear la ficha. Alternativa: «PDF Simple: editar PDF».
+- **Precio** y países.
+- **Nombre del vendedor.** Con una cuenta individual, la tienda enseña tu nombre legal.
+
+## 2. Cuenta y certificados
+
+1. Inscríbete en el [Apple Developer Program](https://developer.apple.com/programs/) (de pago, anual). El perfil actual del iPhone no sirve para la tienda.
+2. En [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources), crea:
+   - el identificador de la app, sin servicios extra;
+   - los certificados **Apple Distribution** y **Mac Installer Distribution**;
+   - dos perfiles **App Store Connect**: uno de iOS y otro de Mac.
+3. En App Store Connect, acepta los contratos. Para vender en la Unión Europea hay que declarar si eres comerciante; si lo eres, la tienda enseña tus datos de contacto.
+
+## 3. Ficha en App Store Connect
+
+1. Publica antes la política de privacidad: `docs/privacidad.md` debe estar en la rama `main` de GitHub.
+2. Crea la app con las plataformas iOS y macOS. Categoría: Productividad.
+3. Copia los textos de `AppStore/metadata`. Una carpeta por idioma, con los nombres de fastlane.
+4. Sube las capturas. En la pantalla de iPhone de 6,9 pulgadas, `iphone-*.jpg`; en la de iPad de 13, `ipad-*.jpg`; en Mac, `mac-*.jpg`. El número de cada archivo es su orden en la ficha.
+5. **Privacidad de la app:** «No se recopilan datos».
+6. **Clasificación por edades:** responde que no a todo. La app no tiene contenido propio, navegador ni chat.
+7. Pega `AppStore/notas-revision.txt` en las notas para la revisión.
+
+## 4. Cifrado
+
+App Store Connect preguntará por el cifrado con cada paquete. **La declaración es tuya**; estos son los datos:
+
+- La app protege y abre PDF con contraseña con AES y otros algoritmos estándar, incluidos en qpdf y PDFium. No usa los de Apple ni ninguno propio, y no cifra comunicaciones.
+- Corresponde a «algoritmos de cifrado estándar en lugar de, o además de, los del sistema de Apple».
+- Con esa respuesta, Apple puede pedir la declaración francesa de cifrado para vender en Francia. Si no la tienes, puedes quitar Francia de los países al principio.
+- Por eso `Info.plist` no lleva `ITSAppUsesNonExemptEncryption`. Cuando Apple te confirme la respuesta, puedes añadirla para que no vuelva a preguntar.
+
+Más información: [cumplimiento de exportación](https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance/).
+
+## 5. Crear y subir los paquetes
+
+```sh
+scripts/make-appstore.sh mac  mac.provisionprofile
+scripts/make-appstore.sh ios  ios.mobileprovision
+```
+
+Sin perfil hacen un ensayo: todo menos la firma de distribución. Sube los dos paquetes con [Transporter](https://apps.apple.com/app/transporter/id1450874784), que los comprueba antes de enviarlos. Cada subida necesita un `CFBundleVersion` mayor que la anterior, en los dos `Info.plist`.
+
+Guarda las carpetas `.dSYM` de `build/appstore`: sirven para leer los informes de cierres de esa versión.
+
+## 6. Antes de enviar a revisión
+
+- [ ] Probar los dos paquetes con TestFlight, en un Mac, un iPhone y un iPad de verdad.
+- [ ] Abrir, editar, censurar, guardar, imprimir y reconocer texto.
+- [ ] Abrir el enlace de la política de privacidad desde «Acerca de».
+- [ ] Que alguien que hable cada idioma lea su ficha, o publicar primero los que puedas revisar.
+- [ ] Elegir publicación manual, para decidir el día.

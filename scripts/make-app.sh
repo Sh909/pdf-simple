@@ -6,7 +6,7 @@ cd "$ROOT"
 [ -f Vendor/PDFium/libpdfium.dylib ] || scripts/fetch-pdfium.sh
 [ -f Vendor/QPDF/lib/libqpdf.a ] && [ -f Vendor/QPDF/include/jpeglib.h ] || scripts/build-qpdf.sh
 
-FLAGS=(--scratch-path .build/app -c release --product PDFSimple --arch arm64 --arch x86_64)
+FLAGS=(--scratch-path "${BUILD_PATH:-.build/app}" -c release --product PDFSimple --arch arm64 --arch x86_64)
 swift build "${FLAGS[@]}"
 BIN="$(swift build "${FLAGS[@]}" --show-bin-path)/PDFSimple"
 
@@ -16,6 +16,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resourc
 cp "$BIN" "$APP/Contents/MacOS/PDFSimple"
 cp Resources/Info.plist "$APP/Contents/"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+cp Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
 cp Vendor/PDFium/libpdfium.dylib "$APP/Contents/Frameworks/"
@@ -29,6 +30,8 @@ EXE="$APP/Contents/MacOS/PDFSimple"
 otool -l "$EXE" | sed -nE 's/^ +path (.*) \(offset.*/\1/p' | sort -u | while IFS= read -r r; do
   case "$r" in /usr/lib/*|@*) ;; *) install_name_tool -delete_rpath "$r" "$EXE" ;; esac
 done
+# make-appstore.sh los guarda aparte, para leer los informes de cierres.
+[ -z "${DSYM:-}" ] || dsymutil "$EXE" -o "$DSYM"
 # Los datos de depuración llevan las rutas de este Mac.
 strip -S "$EXE"
 install_name_tool -add_rpath @executable_path/../Frameworks "$EXE"

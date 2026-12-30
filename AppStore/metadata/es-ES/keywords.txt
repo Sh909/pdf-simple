@@ -1,0 +1,1 @@
+editor,firmar,censurar,unir,dividir,anotar,formulario,ocr,subrayar,comprimir,firma,escanear,páginas

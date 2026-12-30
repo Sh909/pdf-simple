@@ -20,7 +20,7 @@ struct PDFSimpleApp: App {
                 LanguageMenu()
             }
             // No hay libro de ayuda: el comando estándar solo mostraría un error.
-            CommandGroup(replacing: .help) {}
+            CommandGroup(replacing: .help) { PrivacyLink() }
             CommandGroup(replacing: .newItem) {
                 Button(L("Abrir…")) { model.chooseFile() }.keyboardShortcut("o")
                 Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }.keyboardShortcut("o", modifiers: [.command, .shift])

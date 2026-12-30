@@ -1,6 +1,15 @@
-import Foundation
+import SwiftUI
 
 /// Licencia de una biblioteca o fuente incluida en la app.
+/// Enlace a la política de privacidad. La App Store pide que también esté dentro de la app.
+struct PrivacyLink: View {
+    static let address = "https://github.com/Sh909/pdf-simple/blob/main/docs/privacidad.md"
+
+    var body: some View {
+        if let url = URL(string: Self.address) { Link(L("Política de privacidad"), destination: url) }
+    }
+}
+
 struct License: Identifiable, Hashable {
     let name: String
     let text: String
