@@ -78,7 +78,60 @@ private struct Slanted {
         #expect(!line.touches(CGPoint(x: line.bounds.minX + 2, y: line.bounds.minY + 2), margin: 3))
     }
 
+    @Test(arguments: [2.0, 30, 80, 100, 180.5, 215, 330]) func writingLineIsNeverUpsideDown(degrees: Double) async throws {
+        let page = Slanted(degrees: degrees, rotate: 0, isGrouped: false), found = try await PDFEngine(data: page.data).elements(page: 0)
+        let element = try #require(found.items.first { $0.kind == .text(lines[1]) }), line = try #require(WritingLine(element.outline))
+        #expect(abs(line.angle) <= .pi / 2 && abs(sin(2 * line.angle) + sin(2 * degrees * .pi / 180)) < 0.02)
+        #expect(abs(line.length - 132) < 2 && abs(line.height - 11.4) < 0.5)
+        // El centro del campo queda en el centro de la línea si mide lo mismo.
+        let middle = page.at(66, 3.3), center = line.center(width: line.length, before: 0)
+        #expect(hypot(center.x - middle.x, center.y - (400 - middle.y)) < 1)
+        #expect(WritingLine([TextShape(element.bounds)]) == nil)
+    }
+
     #if os(macOS)
+    /// El campo se abre girado sobre la línea, crece con ella y guarda lo escrito.
+    @MainActor @Test(arguments: [30.0, -50, 215]) func editsOnTheLine(degrees: Double) async throws {
+        let page = Slanted(degrees: degrees, rotate: 0, isGrouped: false), file = try tempFile(page.data, "inclinado.pdf"), model = EditorModel(fonts: testFonts)
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        await model.open(file)
+        let found = try #require(try await model.document?.elements(0)), element = try #require(found.items.first { $0.kind == .text(lines[1]) })
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let view = PageView(model: model)
+        view.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
+        window.contentView?.addSubview(view)
+        view.content = .image(try #require(try await model.document?.engine.render(page: 0, scale: 2).image))
+        view.elements = found
+        model.select(element)
+        view.selected = element
+        view.beginEditing(element)
+        let editor = try #require(view.editor)
+        func at(_ along: Double, _ up: Double) -> CGPoint { let p = page.at(along, up); return editor.convert(CGPoint(x: p.x, y: 400 - p.y), from: view) }
+        // Cubre la línea de punta a punta, y no el centro de las vecinas.
+        func check(_ name: String) throws {
+            #expect(editor.bounds.contains(at(1, 3)) && editor.bounds.contains(at(131, 3)))
+            // La zona donde se escribe, dentro del campo, no se sale de él: taparía la página.
+            let inside = try #require(editor.currentEditor()?.superview)
+            #expect(editor.bounds.insetBy(dx: -1, dy: -1).contains(inside.frame) && inside.frame.height > 10)
+            #expect(!editor.bounds.contains(at(66, 18.5)) && !editor.bounds.contains(at(66, -12.5)))
+            guard let folder = ProcessInfo.processInfo.environment["SLANTED_OUT"] else { return }
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder + "/campo\(Int(degrees))\(name).png"))
+        }
+        try check("")
+        let before = editor.bounds.width
+        editor.currentEditor()?.string = "Linea inclinada entera, larga"
+        editor.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: editor))
+        #expect(editor.bounds.width > before)
+        try check("-largo")
+        await model.finishTextEditing()
+        #expect(view.editor == nil && model.errorMessage == nil)
+        #expect(try await model.document?.elements(0).items.contains { $0.kind == .text("Linea inclinada entera, larga") && $0.outline[0].isSlanted } == true)
+    }
+
     /// Lo que se dibuja de verdad en la página.
     @MainActor @Test func theViewDrawsIt() async throws {
         let page = Slanted(degrees: 30, rotate: 0, isGrouped: false), file = try tempFile(page.data, "inclinado.pdf"), model = EditorModel(fonts: testFonts)

@@ -107,6 +107,33 @@ extension TouchInterface { @MainActor @Suite struct TouchTests {
         }
     }
 
+    /// En una línea inclinada, el campo va girado con ella y sigue ahí al acercarse.
+    @Test(arguments: [30.0, -60]) func editsASlantedLine(degrees: Double) async throws {
+        let a = degrees * .pi / 180, c = cos(a), s = sin(a)
+        let data = rawPDF(["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 400 400]>>",
+                           "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources<<\(helvetica)>>>>", rawStream("BT /F 12 Tf \(c) \(s) \(-s) \(c) 200 200 Tm (inclinada) Tj ET")])
+        try await onScreen(data) { screen, page, _ in
+            let model = screen.model, line = try item(page, "inclinada"), spot = CGPoint(x: 200 + 27 * c - 3 * s, y: 200 - 27 * s - 3 * c)
+            page.tap(at: spot)
+            try await screen.wait { page.selected == line }
+            page.tap(at: spot)
+            let editor = try #require(screen.scroll?.editor as? LineEditor), scroll = try screen.view()
+            func covers() -> Bool {
+                [2.0, 52].allSatisfy { editor.bounds.contains(editor.convert(CGPoint(x: 200 + $0 * c - 3 * s, y: 200 - $0 * s - 3 * c), from: page)) }
+            }
+            #expect(abs(atan2(editor.transform.b, editor.transform.a) + a) < 0.02 && covers())
+            if let folder = ProcessInfo.processInfo.environment["SLANTED_OUT"] {
+                try UIGraphicsImageRenderer(bounds: screen.window.bounds).pngData { _ in screen.window.drawHierarchy(in: screen.window.bounds, afterScreenUpdates: true) }.write(to: URL(fileURLWithPath: folder + "/ios\(Int(degrees)).png"))
+            }
+            scroll.zoomScale = min(scroll.zoomScale * 1.2, scroll.maximumZoomScale)
+            #expect(covers())
+            editor.text = "cambiada"
+            await model.finishTextEditing()
+            #expect(model.errorMessage == nil)
+            #expect(try await model.document?.elements(0).items.map(\.kind) == [.text("cambiada")])
+        }
+    }
+
     /// En un grupo, el segundo toque cambia el texto que hay debajo del dedo.
     @Test func tapsReachInsideAGroup() async throws {
         let data = rawPDF(["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 300 200]>>",

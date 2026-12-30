@@ -60,7 +60,8 @@ final class LineEditor: UITextField, UITextFieldDelegate, PageEditor {
         let base = UIFont(name: selection.element.fontName, size: size) ?? .systemFont(ofSize: size)
         // Si la fuente no está instalada, se ajusta el tamaño para que la línea ocupe lo mismo.
         let width = ((text ?? "") as NSString).size(withAttributes: [.font: base]).width, box = selection.element.bounds
-        let ratio = width > 0 && box.width > box.height ? min(max(box.width / width, 0.75), 1.25) : 1
+        let length = WritingLine(selection.element.outline)?.length ?? (box.width > box.height ? box.width : 0)
+        let ratio = width > 0 && length > 0 ? min(max(length / width, 0.75), 1.25) : 1
         pageFont = base.withSize(size * ratio)
         accessibilityLabel = L("Editar texto")
     }
@@ -126,6 +127,17 @@ final class LineEditor: UITextField, UITextFieldDelegate, PageEditor {
         case .new:
             frame = CGRect(x: box.minX - 3, y: box.minY, width: min(max(text.width + 24, 80), most), height: max(font.lineHeight, 20))
         case .line(let selection):
+            if let line = WritingLine(selection.element.outline, map: { scroll.pageView.convert($0, to: scroll) }) {
+                // Lo más largo que cabe en la pantalla con esa inclinación.
+                let seen = scroll.bounds.inset(by: scroll.adjustedContentInset)
+                let longest = min(most / max(cos(line.angle), 0.001), max(seen.height - 16, 80) / max(abs(sin(line.angle)), 0.001))
+                let size = CGSize(width: min(max(text.width + 24, line.length + 6, 80), longest), height: max(font.lineHeight, line.height + 2))
+                transform = .identity
+                bounds = CGRect(origin: .zero, size: size)
+                center = line.center(width: size.width, before: 3)
+                transform = CGAffineTransform(rotationAngle: line.angle)
+                return
+            }
             // Una columna se escribe en horizontal, a la altura de su primera letra.
             let isVertical = selection.element.isVertical, height = isVertical ? font.lineHeight + 4 : max(font.lineHeight, box.height + 4)
             frame = CGRect(x: box.minX - 3, y: isVertical ? box.minY - 2 : box.midY - height / 2, width: min(max(text.width + 24, box.width + 6, 80), most), height: height)

@@ -112,6 +112,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - La app del Mac no está en un sandbox: sus archivos van en `Application Support/PDF Simple`, nunca en `Application Support` a secas.
 - Los cambios sin guardar se copian solos (`RecoveryKeeper`): al cerrar la app con todo resuelto hay que llamar a `endRecovery`. En los tests, usa `startRecovery(in:)` con una carpeta temporal.
 - La página se dibuja a mano: cada elemento necesita su `ElementAccessibility` para existir en VoiceOver. Al cambiar la lista (abrir o cerrar un grupo), `speak` dice dónde sigue; nunca mientras se escribe.
+- El campo de una línea inclinada se gira con ella (`WritingLine`). En el Mac, actívalo recto y gíralo después: si no, AppKit tapa las líneas vecinas.
 - Las ventanas auxiliares son `NSPanel`: Cmd+W en una ventana normal pregunta por el documento.
 - Pasa a cada vista el documento y sus páginas juntos. Si una vista lee uno del modelo y recibe el otro, puede mezclar dos PDF y cerrar la app.
 - `onMove` puede avisar solo de la página arrastrada aunque haya varias seleccionadas: usa `targets(at:)`.

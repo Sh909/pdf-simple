@@ -12,6 +12,8 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
     private let purpose: Purpose
     private var style = NewText.Style()
     private let page: CGRect
+    /// La línea que se cambia, si está inclinada.
+    private var slanted: WritingLine?
     private let finish: (_ cancel: Bool) -> Void
     var onEnd: (() -> Void)?
 
@@ -22,7 +24,9 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
         let base = NSFont(name: selection.element.fontName, size: size) ?? .systemFont(ofSize: size)
         // Si la fuente no está en el Mac, se ajusta el tamaño para que la línea ocupe lo mismo.
         let width = (stringValue as NSString).size(withAttributes: [.font: base]).width, box = selection.element.bounds
-        let ratio = width > 0 && box.width > box.height ? min(max(box.width / width, 0.75), 1.25) : 1
+        slanted = WritingLine(selection.element.outline)
+        let length = slanted?.length ?? (box.width > box.height ? box.width : 0)
+        let ratio = width > 0 && length > 0 ? min(max(length / width, 0.75), 1.25) : 1
         font = NSFont(descriptor: base.fontDescriptor, size: size * ratio) ?? base
         setAccessibilityLabel(L("Editar texto"))
         fit()
@@ -73,6 +77,13 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
         fit()
     }
 
+    /// Al activar un campo ya girado, AppKit crea dentro una zona mucho más alta, que tapa las líneas vecinas: se gira después.
+    override func becomeFirstResponder() -> Bool {
+        if slanted != nil { frameCenterRotation = 0 }
+        defer { if slanted != nil { fit() } }
+        return super.becomeFirstResponder()
+    }
+
     func placeCursor(at point: NSPoint?) {
         guard let text = currentEditor() as? NSTextView else { return }
         let index = point.map { text.characterIndexForInsertion(at: text.convert($0, from: nil)) } ?? (text.string as NSString).length
@@ -87,7 +98,7 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
         if let font { wanted.width = max(wanted.width, text.size(withAttributes: [.font: font]).width + 4) }
         defer {
             // Si ya cabe entero, se ve desde el principio.
-            if wanted.width <= frame.width { (currentEditor()?.superview as? NSClipView)?.scroll(to: .zero) }
+            if wanted.width <= bounds.width { (currentEditor()?.superview as? NSClipView)?.scroll(to: .zero) }
         }
         if case .new(let baseline, _) = purpose {
             let width = min(max(wanted.width + 12, 60), page.width)
@@ -97,6 +108,15 @@ final class LineEditor: NSTextField, NSTextFieldDelegate, TextEditorSession {
             return
         }
         guard case .line(let selection) = purpose else { return }
+        if let slanted {
+            let most = max(slanted.room(in: page), slanted.length + 6)
+            let size = CGSize(width: min(max(slanted.length + 12, wanted.width + 12, 60), most), height: max(wanted.height, slanted.height + 2))
+            let center = slanted.center(width: size.width, before: 3)
+            frameCenterRotation = 0
+            frame = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+            frameCenterRotation = slanted.angle * 180 / .pi
+            return
+        }
         // Una columna se escribe en horizontal, a la altura de su primera letra.
         let box = selection.element.bounds
         let width = min(max(box.width + 12, wanted.width + 12, 60), page.width), height = selection.element.isVertical ? wanted.height : max(wanted.height, box.height + 4)
