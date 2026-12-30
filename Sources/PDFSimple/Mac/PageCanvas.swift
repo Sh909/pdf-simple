@@ -126,7 +126,7 @@ final class PageScrollView: NSScrollView, PageArea {
         pageView.matchBoxes = []
         guard !matches.isEmpty else { return }
         matchTask = Task { [weak self, page] in
-            guard let boxes = try? await document.engine.boxes(of: matches, page: page), !Task.isCancelled, let self else { return }
+            guard let boxes = try? await document.engine.shapes(of: matches, page: page), !Task.isCancelled, let self else { return }
             pageView.matchBoxes = boxes
             scrollToMatch()
         }
@@ -251,11 +251,11 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     private var isRedactingArea: Bool { tool == .redact && redactionMode == .area }
     var elements: PageElements? { didSet { hovered = nil; updateHover(); updateAccessibility() } }
     /// Resultados de la búsqueda: los recuadros de cada uno y cuál es el actual.
-    var matchBoxes: [[CGRect]] = [] { didSet { if matchBoxes != oldValue { needsDisplay = true } } }
+    var matchBoxes: [[TextShape]] = [] { didSet { if matchBoxes != oldValue { needsDisplay = true } } }
     var currentMatch: Int? { didSet { if currentMatch != oldValue { needsDisplay = true } } }
     var currentMatchBox: CGRect? {
         guard let currentMatch, matchBoxes.indices.contains(currentMatch), let first = matchBoxes[currentMatch].first else { return nil }
-        return matchBoxes[currentMatch].dropFirst().reduce(first) { $0.union($1) }
+        return matchBoxes[currentMatch].dropFirst().reduce(first.bounds) { $0.union($1.bounds) }
     }
     var selected: PageElement? { didSet { if selected != oldValue { needsDisplay = true } } }
     private var hovered: PageElement? { didSet { if hovered != oldValue { needsDisplay = true } } }
@@ -311,7 +311,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         context.setBlendMode(.multiply)
         for (index, boxes) in matchBoxes.enumerated() {
             context.setFillColor(index == currentMatch ? CGColor(srgbRed: 1, green: 0.62, blue: 0.2, alpha: 1) : CGColor(srgbRed: 1, green: 0.93, blue: 0.45, alpha: 1))
-            for box in boxes { context.fill(box.insetBy(dx: -1, dy: -1.5)) }
+            for box in boxes { context.fill(box.grown(1, 1.5)) }
         }
         context.restoreGState()
     }
@@ -319,7 +319,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     private func outline(_ element: PageElement, isSelected: Bool) {
         let width = (isSelected ? 2 : 1) / (enclosingScrollView?.magnification ?? 1)
         let path = NSBezierPath()
-        for area in element.areas.isEmpty ? [element.bounds] : element.areas { path.appendRect(area.insetBy(dx: -1.5, dy: -1.5)) }
+        for shape in element.outline { path.append(NSBezierPath(cgPath: shape.grown(1.5, 1.5).path)) }
         path.lineWidth = width
         let color = element.isEditable ? NSColor.controlAccentColor : .systemGray
         color.withAlphaComponent(isSelected ? 0.18 : 0.08).setFill()
@@ -335,7 +335,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     private struct Marking {
         let start: CGPoint
         var end: CGPoint
-        var boxes: [CGRect] = []
+        var boxes: [TextShape] = []
         var isApplying = false
 
         func area(in page: CGRect) -> CGRect {
@@ -355,7 +355,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
     /// Busca el texto bajo el ratón, de uno en uno: si llegan varios movimientos, solo cuenta el último.
     private func updateMarking() {
         if isRedactingArea {
-            if let area = marking?.area(in: bounds) { marking?.boxes = [area] }
+            if let area = marking?.area(in: bounds) { marking?.boxes = [TextShape(area)] }
             return
         }
         guard spanTask == nil else { return }
@@ -364,7 +364,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
                 let found = await findSpan(marking.start, marking.end)
                 guard !Task.isCancelled else { return }
                 guard self.marking?.isApplying == false else { break }
-                self.marking?.boxes = found?.0.boxes ?? []
+                self.marking?.boxes = found?.0.shapes ?? []
                 if self.marking?.end == marking.end { break }
             }
             self?.spanTask = nil
@@ -377,7 +377,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         let isRedacting = tool == .redact, area = isRedactingArea ? marking.area(in: bounds) : nil
         if let area, min(area.width, area.height) < 2 { cancelMark(); return }
         marking.isApplying = true
-        if let area { marking.boxes = [area] }
+        if let area { marking.boxes = [TextShape(area)] }
         self.marking = marking
         Task {
             if let area {
@@ -386,7 +386,7 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
                 return
             }
             guard let (span, page) = await findSpan(marking.start, marking.end) else { cancelMark(); model.explainNothingToMark(); return }
-            if self.marking?.isApplying == true { self.marking?.boxes = span.boxes }
+            if self.marking?.isApplying == true { self.marking?.boxes = span.shapes }
             let isDone = isRedacting ? await model.redact(.text(span), page: page) : await model.addMark(span, page: page)
             if !isDone { cancelMark() }
         }
@@ -405,8 +405,8 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         for box in marking.boxes {
             switch markStyle.mark {
             case .highlight: context.fill(box)
-            case .underline: context.fill(CGRect(x: box.minX, y: box.maxY, width: box.width, height: 1))
-            case .strikeOut: context.fill(CGRect(x: box.minX, y: box.midY, width: box.width, height: 1))
+            case .underline: context.fill(box.line(at: 1))
+            case .strikeOut: context.fill(box.line(at: 0.5))
             }
         }
         context.restoreGState()
@@ -704,13 +704,19 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
             if let piece = page.cropping(to: box.applying(CGAffineTransform(scaleX: scale, y: scale))) {
                 context.saveGState()
                 context.setAlpha(0.8)
+                // De un texto inclinado, sin las líneas de al lado.
+                if drag.outline.contains(where: \.isSlanted) {
+                    for shape in drag.outline { context.addPath(shape.grown(1.5, 1.5).path) }
+                    context.clip()
+                }
                 context.translateBy(x: target.minX, y: target.maxY)
                 context.scaleBy(x: 1, y: -1)
                 context.draw(piece, in: CGRect(origin: .zero, size: target.size))
                 context.restoreGState()
             }
         }
-        let path = NSBezierPath(rect: drag.target)
+        let path = NSBezierPath()
+        for shape in drag.outline { path.append(NSBezierPath(cgPath: shape.path)) }
         path.lineWidth = 2 / magnification
         NSColor.controlAccentColor.setStroke()
         path.stroke()

@@ -60,7 +60,11 @@ public enum MarkColor: Sendable, CaseIterable {
 /// Letras elegidas en una página y los recuadros que ocupan, en puntos de la vista.
 public struct TextSpan: Sendable, Equatable {
     public let ranges: [PageText.Match]
-    public let boxes: [CGRect]
+    /// Lo que ocupan, para enseñarlo: una zona por línea.
+    public let shapes: [TextShape]
+    public var boxes: [CGRect] { shapes.map(\.bounds) }
+    init(ranges: [PageText.Match], shapes: [TextShape]) { (self.ranges, self.shapes) = (ranges, shapes) }
+    init(ranges: [PageText.Match], boxes: [CGRect]) { self.init(ranges: ranges, shapes: boxes.map(TextShape.init)) }
 }
 
 extension PDFEngine {
@@ -102,15 +106,22 @@ extension PDFEngine {
                 let (l, r, b, t) = (x.min() ?? 0, x.max() ?? 0, y.min() ?? 0, y.max() ?? 0)
                 return toView(CGRect(x: CGFloat(l), y: CGFloat(b), width: CGFloat(r - l), height: CGFloat(t - b)), page: page, index: index)
             }
-            var areas: [CGRect] = []
+            var shapes: [TextShape] = []
             if case .mark = type {
                 for k in 0..<FPDFAnnot_CountAttachmentPoints(annotation) {
                     var q = FS_QUADPOINTSF()
-                    if FPDFAnnot_GetAttachmentPoints(annotation, k, &q) != 0 { areas.append(view([q.x1, q.x2, q.x3, q.x4], [q.y1, q.y2, q.y3, q.y4])) }
+                    guard FPDFAnnot_GetAttachmentPoints(annotation, k, &q) != 0 else { continue }
+                    let box = view([q.x1, q.x2, q.x3, q.x4], [q.y1, q.y2, q.y3, q.y4])
+                    // De un texto inclinado: ninguno de sus lados es recto.
+                    let side = CGVector(dx: CGFloat(q.x2 - q.x1), dy: CGFloat(q.y2 - q.y1)), up = CGVector(dx: CGFloat(q.x1 - q.x3), dy: CGFloat(q.y1 - q.y3))
+                    func isSlanted(_ v: CGVector) -> Bool { min(abs(v.dx), abs(v.dy)) > 0.0035 * hypot(v.dx, v.dy) }
+                    guard isSlanted(side), isSlanted(up) else { shapes.append(TextShape(box)); continue }
+                    let corners = [(q.x1, q.y1), (q.x2, q.y2), (q.x4, q.y4), (q.x3, q.y3)].map { view([$0.0], [$0.1]).origin }
+                    shapes.append(TextShape(slanted: corners))
                 }
             }
             items.append(PageElement(kind: .annotation(Annotation(type: type, text: string("Contents"), isLocked: flags & (64 | 128) != 0)), bounds: view([rect.left, rect.right], [rect.bottom, rect.top]),
-                                     objects: [Int(i)], isEditable: true, areas: areas))
+                                     objects: [Int(i)], isEditable: true, shapes: shapes))
         }
         return (items, Int(count))
     }
@@ -119,6 +130,7 @@ extension PDFEngine {
 
     /// Letras entre dos puntos de la vista, en el orden en que se leen. nil si no hay texto cerca del primero.
     public func span(from start: CGPoint, to end: CGPoint, page index: Int) throws -> TextSpan? {
+        let toPage = try viewToPage(page: index)
         let range = try withText(page: index) { page, text -> PageText.Match? in
             var best: [(index: Int, distance: CGFloat)] = [(-1, .infinity), (-1, .infinity)]
             let pageTurns = Int(FPDFPage_GetRotation(page)), letters = try self.letters(page, text, index: index)
@@ -126,6 +138,16 @@ extension PDFEngine {
                 let i = letters.source(position)
                 var (l, r, b, t) = (0.0, 0.0, 0.0, 0.0), matrix = FS_MATRIX()
                 guard i >= 0, FPDFText_GetCharBox(text, i, &l, &r, &b, &t) != 0, r > l, t > b else { continue }
+                if let letter = letters.slantedLetter(i, in: text) {
+                    // En una línea inclinada se mide según ella: los recuadros derechos de dos líneas se solapan.
+                    let size = hypot(letter.up.dx, letter.up.dy)
+                    for (k, point) in [start, end].enumerated() {
+                        guard let p = SlantedRun.place(of: point.applying(toPage), from: letter.start, letter.along, letter.up) else { continue }
+                        let distance = size * (max(-p.x, 0, p.x - letter.end) + 4 * max(SlantedRun.bottom - p.y, 0, p.y - SlantedRun.top))
+                        if distance < best[k].distance { best[k] = (position, distance) }
+                    }
+                    continue
+                }
                 let cell = letters.cells[i], box = toView(cell?.box ?? CGRect(x: l, y: b, width: r - l, height: t - b), page: page, index: index)
                 // En pantalla, la línea puede ir de arriba abajo por el giro de la página o del propio texto.
                 let turns = FPDFText_GetMatrix(text, i, &matrix) != 0 ? Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) : 0
@@ -140,7 +162,7 @@ extension PDFEngine {
             guard best[0].index >= 0, best[1].index >= 0, best[0].distance < 60 else { return nil }
             return min(best[0].index, best[1].index)..<max(best[0].index, best[1].index) + 1
         }
-        return try range.map { TextSpan(ranges: [$0], boxes: try boxes(of: [$0], page: index)[0]) }
+        return try range.map { TextSpan(ranges: [$0], shapes: try shapes(of: [$0], page: index)[0]) }
     }
 
     /// Letras de una línea de la página.
@@ -163,7 +185,7 @@ extension PDFEngine {
             }
             return ranges
         }
-        return ranges.isEmpty ? nil : TextSpan(ranges: ranges, boxes: try boxes(of: ranges, page: index).flatMap { $0 })
+        return ranges.isEmpty ? nil : TextSpan(ranges: ranges, shapes: try shapes(of: ranges, page: index).flatMap { $0 })
     }
 
     /// Esquinas de cada tramo, en coordenadas del PDF y según se lee el texto: arriba izquierda y derecha, abajo izquierda y derecha.
@@ -174,8 +196,8 @@ extension PDFEngine {
             for range in ranges where range.lowerBound >= 0 && range.upperBound <= count {
                 let (runs, rest) = letters.slanted(range, in: text)
                 slanted += runs.flatMap { run -> [Double] in
-                    let p = run.corners(from: -0.2, to: 0.75)
-                    return [p[3], p[2], p[0], p[1]].flatMap { [Double($0.x), Double($0.y)] }
+                    let p = run.shape(toView: .identity).corners
+                    return [p[0], p[1], p[3], p[2]].flatMap { [Double($0.x), Double($0.y)] }
                 }
                 straight += runs.isEmpty ? [range] : rest
             }

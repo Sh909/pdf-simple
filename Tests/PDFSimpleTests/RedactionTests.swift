@@ -131,7 +131,8 @@ private func redact(_ engine: PDFEngine, _ target: RedactionTarget, page: Int = 
         var out = try await redact(engine, .text(try await word("SECRETO", engine)))
         #expect(!leaks("SECRETO", out.data) && leaks("sube", out.data))
         let area = around(try await word("OCULTO", out.engine))
-        out = try await redact(out.engine, .area(area))
+        // Una letra que asoma en la zona se quita entera: puede cambiar algo fuera, como mucho una letra.
+        out = try await redact(out.engine, .area(area), tolerance: 14)
         #expect(!leaks("OCULTO", out.data))
     }
 

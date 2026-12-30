@@ -11,6 +11,12 @@ struct SlantedRun {
         func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: start.x + x * along.dx + y * up.dx, y: start.y + x * along.dy + y * up.dy) }
         return [at(-margin, low), at(end + margin, low), at(end + margin, high), at(-margin, high)]
     }
+    /// Dónde cae un punto: a lo largo de la línea y hacia arriba, en tamaños de letra.
+    static func place(of p: CGPoint, from o: CGPoint, _ u: CGVector, _ v: CGVector) -> CGPoint? {
+        let d = u.dx * v.dy - u.dy * v.dx, x = p.x - o.x, y = p.y - o.y
+        guard abs(d) > 1e-9 else { return nil }
+        return CGPoint(x: (x * v.dy - y * v.dx) / d, y: (u.dx * y - u.dy * x) / d)
+    }
     static let bottom: CGFloat = -0.25, top: CGFloat = 0.95
 }
 
@@ -29,7 +35,7 @@ extension PageLetters {
                 continue
             }
             if var run = open, abs(run.along.dx - letter.along.dx) + abs(run.along.dy - letter.along.dy) < 0.01 * hypot(run.along.dx, run.along.dy),
-               let from = Self.place(of: letter.start, from: run.start, run.along, run.up), abs(from.y) < 0.1, from.x > -3, from.x < run.end + 3 {
+               let from = SlantedRun.place(of: letter.start, from: run.start, run.along, run.up), abs(from.y) < 0.1, from.x > -3, from.x < run.end + 3 {
                 run.end = max(run.end, from.x + letter.end)
                 if from.x < 0 {
                     run.end -= from.x
@@ -42,7 +48,7 @@ extension PageLetters {
         return (runs, rest)
     }
 
-    private func slantedLetter(_ i: Int32, in page: FPDF_TEXTPAGE) -> SlantedRun? {
+    func slantedLetter(_ i: Int32, in page: FPDF_TEXTPAGE) -> SlantedRun? {
         var m = FS_MATRIX(), x = 0.0, y = 0.0
         guard cells[i] == nil, FPDFText_IsGenerated(page, i) != 1, FPDFText_GetMatrix(page, i, &m) != 0, FPDFText_GetCharOrigin(page, i, &x, &y) != 0 else { return nil }
         // Menos de un quinto de grado no se nota.
@@ -52,13 +58,7 @@ extension PageLetters {
         var (l, r, b, t) = (0.0, 0.0, 0.0, 0.0)
         // La letra acaba tan lejos de su centro como empieza.
         guard FPDFText_GetCharBox(page, i, &l, &r, &b, &t) != 0,
-              let middle = Self.place(of: CGPoint(x: (l + r) / 2, y: (b + t) / 2), from: CGPoint(x: x, y: y), along, up) else { return nil }
+              let middle = SlantedRun.place(of: CGPoint(x: (l + r) / 2, y: (b + t) / 2), from: CGPoint(x: x, y: y), along, up) else { return nil }
         return SlantedRun(along: along, up: up, start: CGPoint(x: x, y: y), end: min(max(2 * middle.x, 0.05), 3))
-    }
-
-    private static func place(of p: CGPoint, from o: CGPoint, _ u: CGVector, _ v: CGVector) -> CGPoint? {
-        let d = u.dx * v.dy - u.dy * v.dx, x = p.x - o.x, y = p.y - o.y
-        guard abs(d) > 1e-9 else { return nil }
-        return CGPoint(x: (x * v.dy - y * v.dx) / d, y: (u.dx * y - u.dy * x) / d)
     }
 }

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import PDFEngine
 
@@ -15,6 +16,15 @@ extension PageElement {
         case .annotation(let annotation): annotation.isResizable
         case .text, .group: false
         }
+    }
+    /// Un texto inclinado solo responde sobre su línea.
+    func touches(_ point: CGPoint, margin: CGFloat) -> Bool {
+        outline.contains(where: \.isSlanted) ? outline.contains { $0.grown(margin, margin).contains(point) } : bounds.insetBy(dx: -margin, dy: -margin).contains(point)
+    }
+}
+extension CGContext {
+    func fill(_ shape: TextShape) {
+        if shape.isSlanted { addPath(shape.path); fillPath() } else { fill(shape.bounds) }
     }
 }
 extension CGRect {
@@ -37,6 +47,12 @@ struct Drag {
     var hasMoved = false
     var isApplying = false
     var isFromKeyboard = false
+
+    /// Lo que se señala mientras se arrastra: sigue la línea de un texto inclinado.
+    var outline: [TextShape] {
+        guard corner == nil, element.outline.contains(where: \.isSlanted) else { return [TextShape(target)] }
+        return element.outline.map { $0.offset(dx: target.minX - element.bounds.minX, dy: target.minY - element.bounds.minY) }
+    }
 
     static let minSide: CGFloat = 8
 

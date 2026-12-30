@@ -89,14 +89,6 @@ extension PDFEngine {
         }
     }
 
-    /// Recuadros de cada resultado, en puntos de la página: uno por línea.
-    public func boxes(of matches: [PageText.Match], page index: Int) throws -> [[CGRect]] {
-        try withText(page: index) { page, text in
-            let letters = try self.letters(page, text, index: index)
-            return matches.map { letters.boxes(of: $0, in: text).map { toView($0.box, page: page, index: index) } }
-        }
-    }
-
     /// Las letras de una página, en el orden en que se leen si tiene columnas.
     func letters(_ page: FPDF_PAGE, _ text: FPDF_TEXTPAGE, index: Int) throws -> PageLetters {
         var letters = PageLetters(page, text, isRightToLeft: isRightToLeft)

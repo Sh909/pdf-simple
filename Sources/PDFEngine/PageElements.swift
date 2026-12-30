@@ -29,8 +29,10 @@ public struct PageElement: Sendable, Equatable, Identifiable {
     /// Texto que se lee de arriba abajo, como en los libros japoneses.
     public internal(set) var isVertical = false
 
-    /// Zonas que ocupa, si no llena todo su recuadro: un subrayado de varias líneas.
-    public internal(set) var areas: [CGRect] = []
+    /// Zonas que ocupa, si no llena todo su recuadro: un texto inclinado o un subrayado de varias líneas.
+    var shapes: [TextShape] = []
+    /// Lo que se señala al seleccionarlo y responde al tocarlo.
+    public var outline: [TextShape] { shapes.isEmpty ? [TextShape(bounds)] : shapes }
     public var isNote: Bool { if case .annotation(let found) = kind { found.type == .note } else { false } }
 
     public var id: String { "\(kind.name)-\(objects.first ?? -1)" }
@@ -87,7 +89,7 @@ public struct PageElements: Sendable {
             }
         }
         return items.filter { item in
-            isWanted(item) && (item.areas.isEmpty ? [item.bounds] : item.areas).contains { $0.insetBy(dx: -1.5, dy: -1.5).contains(point) }
+            isWanted(item) && item.outline.contains { $0.grown(1.5, 1.5).contains(point) }
         }.min {
             (rank($0), $0.bounds.width * $0.bounds.height) < (rank($1), $1.bounds.width * $1.bounds.height)
         }
@@ -163,6 +165,8 @@ struct TextFragment {
     var hangs: Bool?
     /// Hasta dónde llega el dibujo, en perpendicular a la línea y hacia abajo.
     var ink: ClosedRange<CGFloat> = 0...0
+    /// Si está inclinado, lo que ocupa.
+    var slant: SlantedRun?
 
     func isHidden(over image: CGRect) -> Bool { isInvisible && image.insetBy(dx: -2, dy: -2).contains(CGPoint(x: bounds.midX, y: bounds.midY)) }
 }
@@ -263,7 +267,7 @@ extension PDFEngine {
         try Task.checkCancellation()
         // Si PDFium y qpdf no ven lo mismo, no se sabe qué instrucción tocar.
         let editable = counts.map { $0.texts == fragments.count && $0.images == images.count } ?? false
-        let frame = CGRect(origin: .zero, size: pageSizes[page])
+        let frame = CGRect(origin: .zero, size: pageSizes[page]), toView = try await viewToPage(page: page).inverted()
         // El texto invisible de una imagen no se ofrece para editar: el cambio no se vería. Se borra con la imagen.
         let shown = LineGrouping.lines(fragments).filter { line in !line.allSatisfy { f in (images + groups).contains { f.isHidden(over: $0) } } }
         let visibleImages = images.map { $0.intersection(frame) }.filter { !$0.isNull }
@@ -271,12 +275,13 @@ extension PDFEngine {
         let isPicture = covered >= 0.7 * frame.width * frame.height && groups.isEmpty
             && !shown.contains { $0.contains { !$0.isInvisible && $0.bounds.intersects(frame) } }
         let lines = shown.map { line in
-            let main = LineGrouping.main(line)
+            let main = LineGrouping.main(line), slant = line.contains(where: \.isVertical) ? nil : SlantedRun.joined(line.compactMap(\.slant))
             return PageElement(kind: .text(LineGrouping.text(of: line)),
                         bounds: line.dropFirst().reduce(line[0].bounds) { $0.union($1.bounds) },
                         objects: line.map(\.index).sorted(), isEditable: editable,
                         fontSize: main.size, fontName: main.font.name,
-                        isBold: main.font.bold, isItalic: main.font.italic, color: main.color, isVertical: line.contains(where: \.isVertical))
+                        isBold: main.font.bold, isItalic: main.font.italic, color: main.color, isVertical: line.contains(where: \.isVertical),
+                        shapes: slant.map { [$0.shape(toView: toView)] } ?? [])
         }
         let items = lines
             + images.enumerated().map { PageElement(kind: .image, bounds: $1, objects: [$0], isEditable: editable) }
@@ -341,6 +346,7 @@ extension PDFEngine {
                 let deep = [(bounds.minX, bounds.minY), (bounds.maxX, bounds.minY), (bounds.minX, bounds.maxY), (bounds.maxX, bounds.maxY)].map { $0.0 * sine - $0.1 * cosine }
                 texts[texts.count - 1].ink = (deep.min() ?? 0)...(deep.max() ?? 0)
                 if let own = letters.objects[object], own.visible.count == 1, Script.isEastAsian(own.visible[0].scalar) { texts[texts.count - 1].hangs = own.hangs }
+                texts[texts.count - 1].slant = textPage.flatMap { page in SlantedRun.joined(letters.objects[object]?.visible.compactMap { letters.slantedLetter($0.index, in: page) } ?? []) }
                 if let own = letters.objects[object], own.isVertical, let first = own.visible.first(where: { letters.cells[$0.index] != nil }), let last = own.visible.last(where: { letters.cells[$0.index] != nil }),
                    let cell = letters.cells[first.index], let end = letters.cells[last.index] {
                     let size = texts[texts.count - 1].size, middle = CGPoint(x: cell.box.midX, y: cell.box.midY), final = CGPoint(x: end.box.midX, y: end.box.midY)

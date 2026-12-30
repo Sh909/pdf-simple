@@ -85,7 +85,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Lo dibujado espera en `drafts`: antes de guardar o cambiar de tarea, `finishTextEditing` (o `finishDrawing`) lo añade al documento.
 - Censurar (`redact.cpp`) es borrar: el recuadro negro solo señala el hueco. Si algo no se puede quitar por separado, lanza `Unsupported` y no cambies nada.
 - Una letra censurada deja en `TJ` un hueco de su misma anchura. Los números de letra de PDFium cambian con cada edición: no encadenes dos censuras con los de antes.
-- El texto inclinado se censura y se marca con zonas inclinadas (`SlantedRun`): un rectángulo derecho deja letras en los extremos y toca las líneas vecinas.
+- El texto inclinado se censura y se marca con zonas inclinadas (`SlantedRun`): un rectángulo derecho deja letras en los extremos y toca las líneas vecinas. En pantalla, lo mismo: dibuja y toca con `TextShape` (`outline`, `shapes`), no con `bounds`.
 - `removeUnreferencedResources` de qpdf conserva una imagen que se llama como una fuente en uso: usa también `Content::dropUnusedObjects`.
 - Los campos de formulario (`forms.cpp`) se cambian por nombre: uno puede tener recuadros en varias páginas. Al rellenar, dibuja siempre su aspecto y quita `/XFA`, `/RV` e `/I`.
 - PDFium solo dibuja los formularios con `FPDF_FFLDraw`, no con `FPDF_ANNOT`.

@@ -60,7 +60,7 @@ private struct ReaderPage: View {
     @ViewState private var image: CGImage?
     @ViewState private var isBroken = false
     @ViewState private var links: [PageLink] = []
-    @ViewState private var boxes: [[CGRect]] = []
+    @ViewState private var boxes: [[TextShape]] = []
 
     private struct Drawing: Equatable { let version: String, scale: CGFloat }
     private struct Marks: Equatable { let version: String, matches: [PageText.Match], current: PageText.Match? }
@@ -76,7 +76,7 @@ private struct ReaderPage: View {
                 for (index, areas) in boxes.enumerated() {
                     let isCurrent = matches.indices.contains(index) && matches[index] == currentMatch
                     for area in areas {
-                        context.fill(Path(area.insetBy(dx: -1, dy: -1.5)), with: .color(isCurrent ? Color(red: 1, green: 0.62, blue: 0.2) : Color(red: 1, green: 0.93, blue: 0.45)))
+                        context.fill(Path(area.grown(1, 1.5).path), with: .color(isCurrent ? Color(red: 1, green: 0.62, blue: 0.2) : Color(red: 1, green: 0.93, blue: 0.45)))
                     }
                 }
             }
@@ -98,9 +98,9 @@ private struct ReaderPage: View {
         }
         .task(id: version) { links = await document.links(page) }
         .task(id: Marks(version: version, matches: matches, current: currentMatch)) {
-            boxes = matches.isEmpty ? [] : (try? await document.engine.boxes(of: matches, page: page)) ?? []
+            boxes = matches.isEmpty ? [] : (try? await document.engine.shapes(of: matches, page: page)) ?? []
             guard !Task.isCancelled, let currentMatch, let index = matches.firstIndex(of: currentMatch), boxes.indices.contains(index), let first = boxes[index].first else { return }
-            onMatch(boxes[index].dropFirst().reduce(first) { $0.union($1) })
+            onMatch(boxes[index].dropFirst().reduce(first.bounds) { $0.union($1.bounds) })
         }
     }
 

@@ -149,7 +149,7 @@ final class PageScrollView: UIScrollView, UIScrollViewDelegate, PageArea {
         pageView.matchBoxes = []
         guard !matches.isEmpty else { return }
         matchTask = Task { [weak self, page] in
-            guard let boxes = try? await document.engine.boxes(of: matches, page: page), !Task.isCancelled, let self else { return }
+            guard let boxes = try? await document.engine.shapes(of: matches, page: page), !Task.isCancelled, let self else { return }
             pageView.matchBoxes = boxes
             scrollToMatch()
         }
@@ -419,11 +419,11 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     /// Se conservan mientras se vuelve a leer la página, para poder seguir rellenando.
     var fields: [FormField] = [] { didSet { if fields != oldValue { updateFields(); updateAccessibility() } } }
     /// Resultados de la búsqueda: los recuadros de cada uno y cuál es el actual.
-    var matchBoxes: [[CGRect]] = [] { didSet { if matchBoxes != oldValue { updateMatches() } } }
+    var matchBoxes: [[TextShape]] = [] { didSet { if matchBoxes != oldValue { updateMatches() } } }
     var currentMatch: Int? { didSet { if currentMatch != oldValue { updateMatches() } } }
     var currentMatchBox: CGRect? {
         guard let currentMatch, matchBoxes.indices.contains(currentMatch), let first = matchBoxes[currentMatch].first else { return nil }
-        return matchBoxes[currentMatch].dropFirst().reduce(first) { $0.union($1) }
+        return matchBoxes[currentMatch].dropFirst().reduce(first.bounds) { $0.union($1.bounds) }
     }
     var selected: PageElement? { didSet { if selected != oldValue { updateLines() } } }
 
@@ -499,7 +499,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     private func updateMatches() {
         let others = CGMutablePath(), current = CGMutablePath()
         for (index, boxes) in matchBoxes.enumerated() {
-            for box in boxes { (index == currentMatch ? current : others).addRect(box.insetBy(dx: -1, dy: -1.5)) }
+            for box in boxes { (index == currentMatch ? current : others).addPath(box.grown(1, 1.5).path) }
         }
         now {
             matchLayer.path = others
@@ -513,11 +513,11 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         var color = tint, fill: CGFloat = 0.18, dash: [NSNumber]?
         var corners: CGRect?
         if let drag, drag.hasMoved {
-            path.addRect(drag.target)
+            drag.outline.forEach { path.addPath($0.path) }
             fill = 0
             corners = drag.element.isResizable ? drag.target : nil
         } else if let selected, scroll?.editor == nil {
-            for area in selected.areas.isEmpty ? [selected.bounds] : selected.areas { path.addRect(area.insetBy(dx: -1.5, dy: -1.5)) }
+            for shape in selected.outline { path.addPath(shape.grown(1.5, 1.5).path) }
             if !selected.isEditable { (color, dash) = (.systemGray, [8, 6].map { NSNumber(value: $0 / zoom) }) }
             corners = selected.isResizable ? selected.bounds : nil
         }
@@ -603,6 +603,11 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
                 if let drag, drag.hasMoved {
                     if oldValue?.hasMoved != true { dragLayer.contents = picture(of: drag.element) }
                     dragLayer.frame = drag.target
+                    // De un texto inclinado, sin las líneas de al lado.
+                    let mask = CAShapeLayer(), path = CGMutablePath()
+                    drag.outline.forEach { path.addPath($0.offset(dx: -drag.target.minX, dy: -drag.target.minY).grown(1.5, 1.5).path) }
+                    mask.path = path
+                    dragLayer.mask = drag.outline.contains(where: \.isSlanted) ? mask : nil
                 } else { dragLayer.contents = nil }
             }
             updateLines()
@@ -651,7 +656,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         }
         guard tool == .none, !model.isEditing, drag == nil, let selected, selected.isMovable else { return false }
         let corner = selected.isResizable ? corner(of: selected.bounds, at: start) : nil
-        guard corner != nil || selected.bounds.insetBy(dx: -10 / zoom, dy: -10 / zoom).contains(start) else { return false }
+        guard corner != nil || selected.touches(start, margin: 10 / zoom) else { return false }
         drag = Drag(element: selected, corner: corner, start: start, target: selected.bounds)
         return true
     }
@@ -773,7 +778,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     private struct Marking {
         let start: CGPoint
         var end: CGPoint
-        var boxes: [CGRect] = []
+        var boxes: [TextShape] = []
         var isApplying = false
 
         func area(in page: CGRect) -> CGRect {
@@ -793,7 +798,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     /// Busca el texto bajo el dedo, de uno en uno: si llegan varios movimientos, solo cuenta el último.
     private func updateMarking() {
         if isRedactingArea {
-            if let area = marking?.area(in: bounds) { marking?.boxes = [area] }
+            if let area = marking?.area(in: bounds) { marking?.boxes = [TextShape(area)] }
             return
         }
         guard spanTask == nil else { return }
@@ -802,7 +807,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
                 let found = await findSpan(marking.start, marking.end)
                 guard !Task.isCancelled else { return }
                 guard self.marking?.isApplying == false else { break }
-                self.marking?.boxes = found?.0.boxes ?? []
+                self.marking?.boxes = found?.0.shapes ?? []
                 if self.marking?.end == marking.end { break }
             }
             self?.spanTask = nil
@@ -814,7 +819,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
         let isRedacting = tool == .redact, area = isRedactingArea ? marking.area(in: bounds) : nil
         if let area, min(area.width, area.height) < 2 { cancelMark(); return }
         marking.isApplying = true
-        if let area { marking.boxes = [area] }
+        if let area { marking.boxes = [TextShape(area)] }
         self.marking = marking
         Task {
             if let area {
@@ -823,7 +828,7 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
                 return
             }
             guard let (span, page) = await findSpan(marking.start, marking.end) else { cancelMark(); model.explainNothingToMark(); return }
-            if self.marking?.isApplying == true { self.marking?.boxes = span.boxes }
+            if self.marking?.isApplying == true { self.marking?.boxes = span.shapes }
             let isDone = isRedacting ? await model.redact(.text(span), page: page) : await model.addMark(span, page: page)
             if !isDone { cancelMark() }
         }
@@ -832,15 +837,15 @@ final class PageView: UIView, UIGestureRecognizerDelegate {
     private func drawMarking() {
         let path = CGMutablePath()
         if tool == .redact {
-            marking?.boxes.forEach { path.addRect($0) }
+            marking?.boxes.forEach { path.addPath($0.path) }
             now { markLayer.path = path; markLayer.fillColor = CGColor(gray: 0, alpha: 0.55) }
             return
         }
         for box in marking?.boxes ?? [] {
             switch markStyle.mark {
-            case .highlight: path.addRect(box)
-            case .underline: path.addRect(CGRect(x: box.minX, y: box.maxY, width: box.width, height: 1))
-            case .strikeOut: path.addRect(CGRect(x: box.minX, y: box.midY, width: box.width, height: 1))
+            case .highlight: path.addPath(box.path)
+            case .underline: path.addPath(box.line(at: 1).path)
+            case .strikeOut: path.addPath(box.line(at: 0.5).path)
             }
         }
         now {
