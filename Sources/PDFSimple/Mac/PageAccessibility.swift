@@ -2,6 +2,13 @@
 import AppKit
 import PDFEngine
 
+// AppKit llama a la accesibilidad en el hilo principal, pero no lo declara: por eso `MainActor.assumeIsolated`.
+
+extension PageView {
+    /// Sitio de la pantalla en el que está una zona de la página.
+    fileprivate func onScreen(_ box: CGRect) -> NSRect { window?.convertToScreen(convert(box, to: nil)) ?? .zero }
+}
+
 /// Texto o imagen de la página, tal como lo anuncia VoiceOver.
 final class ElementAccessibility: NSAccessibilityElement {
     let element: PageElement
@@ -45,14 +52,15 @@ final class ElementAccessibility: NSAccessibilityElement {
         if case .annotation = element.kind { return element.isMovable ? L("Pulsa para seleccionarla. Las flechas la mueven y Suprimir la quita.") : L("Pulsa para seleccionarla. Suprimir la quita.") }
         return element.kind == .image ? L("Pulsa para seleccionarla. Las flechas la mueven.") : L("Pulsa para seleccionarlo. Intro lo edita y las flechas lo mueven.")
     }
-    override func isAccessibilitySelected() -> Bool { view?.selected == element }
+    override func isAccessibilitySelected() -> Bool { MainActor.assumeIsolated { [view, element] in view?.selected == element } }
     override func accessibilityFrame() -> NSRect {
-        guard let view, let window = view.window else { return .zero }
-        return window.convertToScreen(view.convert(element.bounds, to: nil))
+        MainActor.assumeIsolated { [view, element] in view?.onScreen(element.bounds) ?? .zero }
     }
     override func accessibilityPerformPress() -> Bool {
         guard let view else { return false }
-        if element.kind == .group { view.openGroup(element) } else { view.selectFromKeyboard(element) }
+        MainActor.assumeIsolated { [element] in
+            if element.kind == .group { view.openGroup(element) } else { view.selectFromKeyboard(element) }
+        }
         return true
     }
 
@@ -118,8 +126,7 @@ final class FieldAccessibility: NSAccessibilityElement {
     }
     override func isAccessibilityEnabled() -> Bool { !field.isReadOnly }
     override func accessibilityFrame() -> NSRect {
-        guard let view, let window = view.window else { return .zero }
-        return window.convertToScreen(view.convert(field.bounds, to: nil))
+        MainActor.assumeIsolated { [view, field] in view?.onScreen(field.bounds) ?? .zero }
     }
     override func accessibilityPerformPress() -> Bool {
         guard let view, !field.isReadOnly else { return false }

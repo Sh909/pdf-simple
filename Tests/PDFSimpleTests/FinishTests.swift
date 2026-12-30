@@ -87,6 +87,15 @@ private func kinds(_ engine: PDFEngine) async throws -> [PageElement.Kind] { try
         #expect(children[0].accessibilityCustomActions()?.map(\.name) == ["Editar", "Duplicar", "Borrar"])
         #expect(children[3].accessibilityCustomActions()?.map(\.name) == ["Reemplazar", "Ampliar", "Reducir", "Duplicar", "Borrar"])
         #expect(children[3].accessibilityPerformPress() && model.selection?.element.kind == .image)
+        // El sitio que anuncia en pantalla y la selección salen de la vista, que es del hilo principal.
+        #expect(children[3].accessibilityFrame() == .zero)
+        let window = NSWindow(contentRect: CGRect(x: 100, y: 100, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(view)
+        #expect(children[3].accessibilityFrame() == window.convertToScreen(view.convert(children[3].element.bounds, to: nil)))
+        #expect(children[3].accessibilityFrame().width > 0)
+        view.selected = children[3].element
+        #expect(children[3].isAccessibilitySelected() && !children[0].isAccessibilitySelected())
         let before = try #require(model.selection).element.bounds
         let shrink = try #require(children[3].accessibilityCustomActions()?[2].handler)
         #expect(shrink())

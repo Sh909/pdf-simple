@@ -672,7 +672,11 @@ final class PageView: NSView, NSViewToolTipOwner, NSMenuItemValidation {
         }
     }
 
-    override var accessibilityFocusedUIElement: Any? { spoken.first { $0.element == selected } ?? super.accessibilityFocusedUIElement }
+    override var accessibilityFocusedUIElement: Any? {
+        nonisolated(unsafe) var found: ElementAccessibility?
+        MainActor.assumeIsolated { found = spoken.first { $0.element == selected } }
+        return found ?? super.accessibilityFocusedUIElement
+    }
 
     override func accessibilityChildren() -> [Any]? { fields.map { FieldAccessibility($0, in: self) } + spoken + (editor.map { [$0] } ?? []) + (fieldEditor.map { [$0] } ?? []) }
 

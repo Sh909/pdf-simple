@@ -6,10 +6,13 @@ public struct SurgeonError: Error { public let message: String }
 
 /// Edita una sola instrucción de la página con qpdf. No usa PDFium.
 public enum Surgeon {
+    private static func text(_ message: [CChar]) -> String {
+        String(decoding: message.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
     private static func run(_ f: (UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>, UnsafeMutablePointer<Int>,
                                   UnsafeMutablePointer<CChar>) -> Int32) throws -> Data {
         var out: UnsafeMutablePointer<UInt8>?, n = 0, err = [CChar](repeating: 0, count: 256)
-        guard f(&out, &n, &err) == 0, let out else { throw SurgeonError(message: String(cString: err)) }
+        guard f(&out, &n, &err) == 0, let out else { throw SurgeonError(message: text(err)) }
         defer { cq_free(out) }
         return Data(bytes: out, count: n)
     }
@@ -19,7 +22,7 @@ public enum Surgeon {
     public static func count(_ pdf: Data, page: Int) throws -> (texts: Int, images: Int) {
         var t: Int32 = 0, i: Int32 = 0, err = [CChar](repeating: 0, count: 256)
         guard bytes(pdf, { cq_count($0, pdf.count, Int32(page), &t, &i, &err, 256) }) == 0
-        else { throw SurgeonError(message: String(cString: err)) }
+        else { throw SurgeonError(message: text(err)) }
         return (Int(t), Int(i))
     }
     public static func deleteText(_ pdf: Data, page: Int, index: Int) throws -> Data {

@@ -10,6 +10,7 @@ La app está preparada, pero no hay nada subido. Aquí está lo que falta, en or
 | Sandbox del Mac: solo archivos elegidos e impresión | `Resources/AppStore.entitlements` |
 | Manifiesto de privacidad | `Resources/PrivacyInfo.xcprivacy` |
 | Política de privacidad, enlazada desde la app | `docs/privacidad.md` |
+| Política de privacidad en la web, en 17 idiomas, enlazada desde la ficha | `https://sh909.github.io/pdf-simple/privacy.html`; textos en `tools/pdf-privacy` del repositorio de la web |
 | Ficha en 17 idiomas | `AppStore/metadata` |
 | Notas para la revisión | `AppStore/notas-revision.txt` |
 | Capturas en 17 idiomas, 8 por dispositivo | `build/appstore/capturas` (fuera de git) |
@@ -33,7 +34,7 @@ La app está preparada, pero no hay nada subido. Aquí está lo que falta, en or
 
 ## 3. Ficha en App Store Connect
 
-1. Publica antes la política de privacidad: `docs/privacidad.md` debe estar en la rama `main` de GitHub.
+1. Publica antes la política de privacidad: `docs/privacidad.md` debe estar en la rama `main` de GitHub y las direcciones de `metadata/*/privacy_url.txt` deben abrirse. Cuando la app esté en la tienda, pon `PDF_PUBLISHED = True` en `tools/build.py` de la web y ejecútalo.
 2. Crea la app con las plataformas iOS y macOS. Categoría: Productividad.
 3. Copia los textos de `AppStore/metadata`. Una carpeta por idioma, con los nombres de fastlane.
    - Si los cambias: nombre y subtítulo, 30 caracteres; texto promocional, 170; palabras clave, 100 bytes (una letra griega ocupa 2; una japonesa o coreana, 3).

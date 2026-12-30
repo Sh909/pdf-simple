@@ -516,7 +516,7 @@ extension PDFEngine {
 
     /// Letras de una línea de un grupo abierto, con los números de este documento. Nil si no son las mismas.
     public func span(of element: PageElement, in group: OpenedGroup) async throws -> TextSpan? {
-        guard let span = try await group.engine.span(of: element, page: group.page) else { return nil }
+        guard let span = try group.engine.span(of: element, page: group.page) else { return nil }
         // Al abrir un grupo las letras conservan su orden; si alguna cambia de sitio, no se puede saber cuáles son.
         guard let own = try? boxes(of: span.ranges, page: group.page).flatMap({ $0 }), own.count == span.boxes.count,
               zip(own, span.boxes).allSatisfy({ abs($0.midX - $1.midX) < 0.5 && abs($0.midY - $1.midY) < 0.5 }) else { return nil }
