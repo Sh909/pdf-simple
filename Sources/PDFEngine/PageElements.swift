@@ -167,6 +167,10 @@ struct TextFragment {
     var ink: ClosedRange<CGFloat> = 0...0
     /// Si está inclinado, lo que ocupa.
     var slant: SlantedRun?
+    /// El texto alternativo que comparte con otros. PDFium lo da en uno solo de ellos, no siempre el primero.
+    var replacement: UInt?
+    /// Lo que dice está en otro fragmento.
+    var isContinued: Bool { text.isEmpty && replacement != nil }
 
     func isHidden(over image: CGRect) -> Bool { isInvisible && image.insetBy(dx: -2, dy: -2).contains(CGPoint(x: bounds.midX, y: bounds.midY)) }
 }
@@ -343,6 +347,7 @@ extension PDFEngine {
                     origin: x * cosine + y * sine, scale: hypot(a, b), font: Self.traits(of: object),
                     isInvisible: FPDFTextObj_GetTextRenderMode(object) == FPDF_TEXTRENDERMODE_INVISIBLE,
                     matrix: full, color: Self.color(of: object)))
+                texts[texts.count - 1].replacement = ReplacedText.mark(of: object).map { UInt(bitPattern: $0) }
                 let deep = [(bounds.minX, bounds.minY), (bounds.maxX, bounds.minY), (bounds.minX, bounds.maxY), (bounds.maxX, bounds.maxY)].map { $0.0 * sine - $0.1 * cosine }
                 texts[texts.count - 1].ink = (deep.min() ?? 0)...(deep.max() ?? 0)
                 if let own = letters.objects[object], own.visible.count == 1, Script.isEastAsian(own.visible[0].scalar) { texts[texts.count - 1].hangs = own.hangs }
@@ -362,6 +367,9 @@ extension PDFEngine {
             default: break
             }
         }
+        // Si no lo dice ninguno, puede ser un símbolo que PDFium no sabe leer.
+        let read = Set(texts.lazy.filter { !$0.text.isEmpty }.compactMap(\.replacement))
+        for k in texts.indices where texts[k].replacement.map(read.contains) == false { texts[k].replacement = nil }
         TextFragment.completeColumns(&texts)
         return (texts, images, groups, imageOrders)
     }

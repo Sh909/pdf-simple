@@ -1,5 +1,4 @@
 import CoreGraphics
-import CoreText
 import CPDFium
 import CQPDF
 import Foundation
@@ -40,9 +39,11 @@ extension PDFEngine {
     public nonisolated func redacting(_ target: RedactionTarget, page: Int) async throws -> (engine: PDFEngine, removedMore: Bool) {
         guard pageSizes.indices.contains(page) else { throw PDFError.page(page) }
         let toPage = try await viewToPage(page: page), frame = CGRect(origin: .zero, size: pageSizes[page])
-        var areas: [RedactionZone] = switch target {
-        case .area(let area): [area.standardized.intersection(frame)].filter { !$0.isNull }.map { RedactionZone($0, core: $0) }
-        case .text(let span): try await zones(of: span, page: page, toView: toPage.inverted())
+        var isWider = false
+        var areas: [RedactionZone]
+        switch target {
+        case .area(let area): areas = [area.standardized.intersection(frame)].filter { !$0.isNull }.map { RedactionZone($0, core: $0) }
+        case .text(let span): (areas, isWider) = try await zones(of: span, page: page, toView: toPage.inverted())
         }
         // Una lectura pequeña al lado (furigana) diría lo que se ha censurado.
         if case .text = target { areas += try await readings(beside: areas.map(\.bounds), page: page, toPage: toPage).map { box in
@@ -58,7 +59,7 @@ extension PDFEngine {
         let work = Task.detached(priority: .userInitiated) { [self, texts = Int32(before.texts.count), images = Int32(before.images.count)] in
             var whole: Int32 = 0, isUnsupported = false
             let data = try? output { bytes, size, password, out, outSize, error, capacity in
-                let status = cq_redact(bytes, size, password, Int32(page), zones, zones.count, Self.standardWidths, Self.drawAlone,
+                let status = cq_redact(bytes, size, password, Int32(page), zones, zones.count, Self.drawAlone,
                                        texts, images, &whole, out, outSize, error, capacity)
                 if status == 2 { isUnsupported = true }
                 return status
@@ -70,23 +71,45 @@ extension PDFEngine {
         let result = try await PDFEngine(data: data, password: password)
         // Nada de lo elegido se puede seguir leyendo.
         guard result.pageSizes == pageSizes, try await !result.hasText(in: areas, or: chosen, page: page) else { throw PDFError.cannotRedact }
-        return (result, whole)
+        return (result, whole || isWider)
     }
 
-    /// Recuadros de unas letras. Para borrarlas basta con tocar su franja central: así no se van las líneas pegadas.
-    private func zones(of span: TextSpan, page: Int, toView place: CGAffineTransform) throws -> [RedactionZone] {
+    /// Recuadros de unas letras, y si por un texto alternativo se quitan más de las elegidas. Para borrarlas basta con tocar su franja central: así no se van las líneas pegadas.
+    private func zones(of span: TextSpan, page: Int, toView place: CGAffineTransform) throws -> (zones: [RedactionZone], isWider: Bool) {
         try withText(page: page) { loaded, text in
             let pageTurns = Int(FPDFPage_GetRotation(loaded)), letters = try self.letters(loaded, text, index: page), count = letters.order?.count ?? Int(FPDFText_CountChars(text))
             guard span.ranges.allSatisfy({ $0.lowerBound >= 0 && $0.upperBound <= count }) else { throw PDFError.edit("El texto ya no está en la página.") }
             var zones: [RedactionZone] = [], straight: [Range<Int>] = []
+            var replaced: Set<FPDF_PAGEOBJECTMARK> = [], ranges: [Range<Int>] = []
+            let chosen = Set(span.ranges.joined().map(letters.source))
             for range in span.ranges {
+                for k in range {
+                    let i = letters.source(k)
+                    if i >= 0, let mark = FPDFText_GetTextObject(text, i).flatMap(ReplacedText.mark) { replaced.insert(mark); continue }
+                    if let last = ranges.last, last.upperBound == k { ranges[ranges.count - 1] = last.lowerBound..<k + 1 } else { ranges.append(k..<k + 1) }
+                }
+            }
+            if !replaced.isEmpty {
+                for one in PageLetters.drawn(on: loaded) {
+                    guard let mark = ReplacedText.mark(of: one.object), replaced.contains(mark), let p = ReplacedText.corners(of: one.object, in: one.matrix) else { continue }
+                    func at(_ side: CGFloat, _ up: CGFloat) -> CGPoint {
+                        CGPoint(x: p[0].x + side * (p[1].x - p[0].x) + up * (p[3].x - p[0].x), y: p[0].y + side * (p[1].y - p[0].y) + up * (p[3].y - p[0].y)).applying(place)
+                    }
+                    func part(_ low: CGFloat, _ high: CGFloat) -> [CGPoint] { [at(0, low), at(1, low), at(1, high), at(0, high)] }
+                    zones.append(RedactionZone(box: part(-0.08, 1.08), core: part(0.25, 0.75)))
+                }
+            }
+            let isWider = !replaced.isEmpty && letters.objects.contains { object, own in
+                ReplacedText.mark(of: object).map(replaced.contains) == true && own.visible.contains { !chosen.contains($0.index) }
+            }
+            for range in ranges {
                 let (runs, rest) = letters.slanted(range, in: text)
                 zones += runs.map { run in
                     RedactionZone(box: run.corners(from: SlantedRun.bottom, to: SlantedRun.top, margin: 0.03).map { $0.applying(place) }, core: run.corners(from: 0.1, to: 0.45).map { $0.applying(place) })
                 }
                 straight += runs.isEmpty ? [range] : rest
             }
-            return zones + straight.flatMap { range -> [RedactionZone] in
+            zones += straight.flatMap { range -> [RedactionZone] in
                 var matrix = FS_MATRIX()
                 let hasMatrix = range.map(letters.source).contains { $0 >= 0 && FPDFText_IsGenerated(text, $0) == 0 && FPDFText_GetMatrix(text, $0, &matrix) != 0 }
                 let turns = hasMatrix ? Int((atan2(Double(matrix.b), Double(matrix.a)) / (.pi / 2)).rounded()) : 0
@@ -117,6 +140,7 @@ extension PDFEngine {
                     return RedactionZone(box.insetBy(dx: isVertical ? -1 : -0.3, dy: isVertical ? -0.3 : -1), core: core)
                 }
             }
+            return (zones, isWider)
         }
     }
 
@@ -146,14 +170,20 @@ extension PDFEngine {
 
     /// Las letras que se ven en la página, o solo las de unos tramos.
     private func placedLetters(page: Int, only ranges: [Range<Int>]? = nil) throws -> [PlacedLetter] {
-        try withText(page: page) { loaded, text in
-            let count = max(0, FPDFText_CountChars(text)), places: [Int32]
-            if let ranges { places = ranges.flatMap { $0 }.map(try self.letters(loaded, text, index: page).source) } else { places = Array(0..<count) }
+        let toView = try viewToPage(page: page).inverted()
+        return try withText(page: page) { loaded, text in
+            let count = max(0, FPDFText_CountChars(text)), letters = try self.letters(loaded, text, index: page)
+            let places = ranges.map { $0.flatMap { $0 }.map(letters.source) } ?? Array(0..<count)
             return places.compactMap { i in
                 var (l, r, b, t) = (0.0, 0.0, 0.0, 0.0)
                 guard i >= 0, i < count, FPDFText_IsGenerated(text, i) != 1, let scalar = Unicode.Scalar(FPDFText_GetUnicode(text, i)), !scalar.properties.isWhitespace,
                       FPDFText_GetCharBox(text, i, &l, &r, &b, &t) != 0, r > l, t > b else { return nil }
-                let box = toView(CGRect(x: l, y: b, width: r - l, height: t - b), page: loaded, index: page)
+                // El sitio que da PDFium para un texto alternativo inclinado puede caer encima de otra línea.
+                if let object = FPDFText_GetTextObject(text, i), letters.replaced[object] != nil, let own = letters.slantedLetter(i, in: text) {
+                    let p = own.corners(from: 0.3, to: 0.3), middle = CGPoint(x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2)
+                    return PlacedLetter(scalar: scalar, middle: middle.applying(toView), size: hypot(own.up.dx, own.up.dy))
+                }
+                let box = self.toView(CGRect(x: l, y: b, width: r - l, height: t - b), page: loaded, index: page)
                 return PlacedLetter(scalar: scalar, middle: CGPoint(x: box.midX, y: box.midY), size: max(box.width, box.height))
             }
         }
@@ -171,19 +201,6 @@ extension PDFEngine {
     private nonisolated static func corners(_ zone: [CGPoint], _ toPage: CGAffineTransform) -> (Double, Double, Double, Double, Double, Double, Double, Double) {
         let p = zone.map { $0.applying(toPage) }
         return (p[0].x, p[0].y, p[1].x, p[1].y, p[2].x, p[2].y, p[3].x, p[3].y)
-    }
-
-    /// Anchuras de las fuentes que un PDF puede usar sin decir cuánto miden sus letras.
-    private nonisolated static let standardWidths: [Int32] = ["Helvetica", "Helvetica-Bold", "TimesNewRomanPSMT", "TimesNewRomanPS-BoldMT",
-                                                             "TimesNewRomanPS-ItalicMT", "TimesNewRomanPS-BoldItalicMT"].flatMap { name -> [Int32] in
-        let font = CTFontCreateWithName(name as CFString, 1000, nil)
-        return (32...255).map { code in
-            guard let text = String(bytes: [UInt8(code)], encoding: .windowsCP1252), text.utf16.count == 1 else { return -1 }
-            var letter = Array(text.utf16), glyph: CGGlyph = 0, size = CGSize.zero
-            guard CTFontGetGlyphsForCharacters(font, &letter, &glyph, 1) else { return -1 }
-            CTFontGetAdvancesForGlyphs(font, .horizontal, &glyph, &size, 1)
-            return Int32(size.width.rounded())
-        }
     }
 
     /// Lee con el sistema las imágenes que qpdf no sabe abrir (fax, JBIG2, JPEG 2000).

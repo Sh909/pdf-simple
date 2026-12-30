@@ -58,4 +58,6 @@ int cq_delete(const uint8_t *p, size_t n, const char *password, int page, const 
     });
 }
 
+const int *cqStandardWidths = nullptr;
+void cq_set_standard_widths(const int *widths) { cqStandardWidths = widths; }
 void cq_free(uint8_t *p) { free(p); }

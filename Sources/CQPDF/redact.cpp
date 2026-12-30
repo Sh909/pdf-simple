@@ -110,10 +110,10 @@ bool holdsContent(OH stream) {
 }
 
 void dropUnused(QPDF &pdf, OH page);
-bool redactContent(Content &c, Graphics const &start, std::vector<Zone> const &zones, Decoder const &decode, const int *standard, bool &whole, std::set<QPDFObjGen> &gone, int level);
+bool redactContent(Content &c, Graphics const &start, std::vector<Zone> const &zones, Decoder const &decode, bool &whole, std::set<QPDFObjGen> &gone, int level);
 
 struct Redactor {
-    Content &c; std::vector<Zone> const &zones; Decoder const &decode; const int *standard; bool &whole;
+    Content &c; std::vector<Zone> const &zones; Decoder const &decode; bool &whole;
     std::set<QPDFObjGen> &gone; Graphics start; int level = 0;
     std::vector<Edit> edits; std::set<size_t> marked; bool hasInline = false;
     std::map<std::string, std::unique_ptr<Content::Metrics>> known;
@@ -137,26 +137,8 @@ struct Redactor {
         auto found = known.find(font);
         if (found != known.end()) return found->second.get();
         std::unique_ptr<Content::Metrics> m;
-        try { m = std::make_unique<Content::Metrics>(c.metrics(font)); } catch (std::exception &) { m = standardMetrics(font); }
+        try { m = std::make_unique<Content::Metrics>(c.metrics(font)); } catch (std::exception &) {}
         return (known[font] = std::move(m)).get();
-    }
-    /// Las fuentes que trae todo programa de PDF pueden ir sin anchuras.
-    std::unique_ptr<Content::Metrics> standardMetrics(std::string const &font) {
-        auto all = c.resources().getKey("/Font"); auto f = all.isDictionary() ? all.getKey(font) : OH::newNull();
-        if (!standard || !f.isDictionary() || f.getKey("/Subtype").isNameAndEquals("/Type0") || f.getKey("/Subtype").isNameAndEquals("/Type3") || !f.getKey("/BaseFont").isName()) return nullptr;
-        auto encoding = f.getKey("/Encoding"); if (encoding.isDictionary()) return nullptr;
-        auto name = f.getKey("/BaseFont").getName();
-        bool bold = name.find("Bold") != std::string::npos, italic = name.find("Italic") != std::string::npos || name.find("Oblique") != std::string::npos;
-        int kind;
-        if (name.find("Helvetica") == 1 || name.find("Arial") == 1) kind = bold ? 1 : 0;
-        else if (name.find("Times") == 1) kind = 2 + (bold ? 1 : 0) + (italic ? 2 : 0);
-        else if (name.find("Courier") == 1) kind = 6;
-        else return nullptr;
-        auto m = std::make_unique<Content::Metrics>(); m->cid = false; m->dw = -1;
-        // Fuera del alfabeto básico, cada codificación pone letras distintas.
-        int last = encoding.isNameAndEquals("/WinAnsiEncoding") ? 255 : 126;
-        for (int i = 32; i <= last; ++i) m->w[size_t(i)] = kind == 6 ? 600 : standard[kind * 224 + i - 32];
-        return m;
     }
     /// Altura de las letras sobre la línea, en unidades del tamaño.
     std::pair<double, double> heights(std::string const &font) {
@@ -406,7 +388,7 @@ struct Redactor {
         page.replaceKey("/Resources", d.getKey("/Resources").isDictionary() ? d.getKey("/Resources") : c.resources().isDictionary() ? c.resources() : OH::newDictionary());
         if (d.hasKey("/StructParents")) page.replaceKey("/StructParents", d.getKey("/StructParents"));
         Content mine(c.pdf, page);
-        if (!redactContent(mine, inside, zones, decode, standard, whole, gone, level + 1)) return OH::newNull();
+        if (!redactContent(mine, inside, zones, decode, whole, gone, level + 1)) return OH::newNull();
         Pl_Buffer result("form"); page.pipePageContents(&result);
         auto fresh = c.pdf.newStream(result.getString());
         for (auto &k : d.getKeys()) if (k != "/Length" && k != "/Filter" && k != "/DecodeParms" && k != "/Metadata" && k != "/PieceInfo") fresh.getDict().replaceKey(k, d.getKey(k));
@@ -512,19 +494,19 @@ void dropPrivateData(QPDF &pdf, OH page) {
 }
 
 /// Quita lo que toca las zonas de una página o de un objeto agrupado. Devuelve si había algo.
-bool redactContent(Content &c, Graphics const &start, std::vector<Zone> const &zones, Decoder const &decode, const int *standard, bool &whole, std::set<QPDFObjGen> &gone, int level) {
-    Redactor first{c, zones, decode, standard, whole, gone, start, level}; first.run(true);
+bool redactContent(Content &c, Graphics const &start, std::vector<Zone> const &zones, Decoder const &decode, bool &whole, std::set<QPDFObjGen> &gone, int level) {
+    Redactor first{c, zones, decode, whole, gone, start, level}; first.run(true);
     // Una imagen escrita dentro del contenido pasa a ser un objeto, para poder cambiar sus píxeles.
     if (first.hasInline) { QPDFPageObjectHelper(c.page).externalizeInlineImages(0, false); c.read(); }
-    Redactor r{c, zones, decode, standard, whole, gone, start, level}; r.run(false);
+    Redactor r{c, zones, decode, whole, gone, start, level}; r.run(false);
     if (r.edits.empty()) return false;
     c.apply(r.edits, r.marked); dropUnused(c.pdf, c.page);
     return true;
 }
 
-void redact(Content &c, std::vector<Zone> const &zones, Decoder const &decode, const int *standard, bool &whole) {
+void redact(Content &c, std::vector<Zone> const &zones, Decoder const &decode, bool &whole) {
     auto original = c.original; std::set<QPDFObjGen> gone;
-    redactContent(c, {}, zones, decode, standard, whole, gone, 0); c.read();
+    redactContent(c, {}, zones, decode, whole, gone, 0); c.read();
 
     // El recuadro solo señala el hueco: debajo ya no hay nada.
     std::string boxes = "0 g ";
@@ -545,7 +527,7 @@ void redact(Content &c, std::vector<Zone> const &zones, Decoder const &decode, c
 }
 } // namespace
 
-int cq_redact(const uint8_t *p, size_t n, const char *password, int page, const cq_zone *zones, size_t count, const int *standardWidths, cq_decoder decoder,
+int cq_redact(const uint8_t *p, size_t n, const char *password, int page, const cq_zone *zones, size_t count, cq_decoder decoder,
               int expectedTexts, int expectedImages, int *whole, uint8_t **out, size_t *on, char *err, size_t en) {
     bool unsupported = false;
     int status = guard(err, en, [&] {
@@ -564,7 +546,7 @@ int cq_redact(const uint8_t *p, size_t n, const char *password, int page, const 
             return decoder(reinterpret_cast<const uint8_t *>(pdf.data()), pdf.size(), w, h, channels, reinterpret_cast<uint8_t *>(pixels.data())) == 0;
         };
         bool more = false;
-        try { redact(c, all, decode, standardWidths, more); } catch (Unsupported &) { unsupported = true; throw; }
+        try { redact(c, all, decode, more); } catch (Unsupported &) { unsupported = true; throw; }
         *whole = more; c.write(out, on);
     });
     return status && unsupported ? 2 : status;

@@ -42,6 +42,39 @@ private func line(_ engine: PDFEngine, _ text: String, page: Int = 0) async thro
 }
 
 @Suite struct TextEditingTests {
+    /// Con una fuente estándar y sin anchuras, lo que sigue detrás no se mueve al borrar ni al cambiar.
+    @Test(arguments: ["Helvetica", "Helvetica-Bold", "Times-Roman", "Times-BoldItalic", "Courier"]) func standardFontsWithoutWidths(name: String) async throws {
+        let engine = try await PDFEngine(data: rawPDF([
+            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 400 200]>>",
+            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/\(name)>>>>>>>>",
+            rawStream("BT /F 20 Tf 20 100 Td (Primera) Tj [-9000 (lejos)] TJ ET"),
+        ]))
+        func bounds(_ e: PDFEngine, _ text: String) async throws -> CGRect { try #require(try await e.elements(page: 0).items.first { $0.kind == .text(text) }).bounds }
+        let first = try #require(try await engine.elements(page: 0).items.first { $0.kind == .text("Primera") }), far = try await bounds(engine, "lejos")
+        let deleted = try await engine.deleting(first, page: 0)
+        let left = try await bounds(deleted, "lejos"), saved = try await deleted.export(pages: [0])
+        #expect(abs(left.minX - far.minX) < 0.2 && !everything(in: saved).contains("Primera"))
+        let changed = try await engine.replacingText(of: first, page: 0, with: "Prim", fonts: testFonts).engine
+        let moved = try await bounds(changed, "lejos"), short = try await bounds(changed, "Prim")
+        #expect(abs(moved.minX - far.minX) < 0.2 && short.width < first.bounds.width)
+    }
+
+    /// Varias instrucciones con un solo texto alternativo son un bloque: al cambiarlo no queda ningún trozo de antes.
+    @Test(arguments: ["nuevo", "uno dos cuatro", "cero dos tres"], [0, 180]) func replacedTextIsOnePiece(new: String, rotate: Int) async throws {
+        let engine = try await PDFEngine(data: rawPDF([
+            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 300 200]>>", "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Rotate \(rotate)/Resources<<\(helvetica)>>>>",
+            rawStream("BT /F 12 Tf 20 100 Td /Span<</ActualText(uno dos tres)>>BDC (uno) Tj ( dos) Tj ( tres) Tj EMC ( fin) Tj 0 -30 Td (queda) Tj ET"),
+        ]))
+        let line = try #require(try await engine.elements(page: 0).items.first { $0.kind == .text("uno dos tres fin") })
+        let copy = try await engine.replacingText(of: line, page: 0, with: new + " fin", fonts: testFonts).engine.export(pages: [0])
+        let text = try #require(PDFDocument(data: copy)?.string).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        #expect(text == new + " fin queda")
+        var format = TextFormat(of: line)
+        format.isBold = true
+        let bold = try await engine.formatting(line, page: 0, as: format, fonts: testFonts).engine.export(pages: [0])
+        #expect(try #require(PDFDocument(data: bold)?.string).split(whereSeparator: \.isWhitespace).joined(separator: " ") == "uno dos tres fin queda")
+    }
+
     @Test func onlyTheChangedPartIsRewritten() {
         let old = ComposedLine(text: "Total: 100 euros", ranges: [0..<7, 7..<10, 10..<16])
         func change(_ new: String) -> LineChange? { LineChange(old: old, new: new) }

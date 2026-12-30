@@ -96,6 +96,8 @@ struct PageLetters {
     /// Letras que PDFium da cambiadas, y cuáles son.
     var fixed: [Int32: UInt32] = [:]
     var hasEastAsian = false
+    /// Esquinas de lo que se lee con un texto alternativo: PDFium no dice dónde está cada letra.
+    var replaced: [FPDF_PAGEOBJECT: [CGPoint]] = [:]
     func source(_ position: Int) -> Int32 { order.map { $0.indices.contains(position) ? $0[position] : -1 } ?? Int32(position) }
 
     /// Windows pone «@» delante del nombre de las fuentes con las letras giradas para el texto vertical.
@@ -157,6 +159,7 @@ struct PageLetters {
             objects[object, default: Object()].letters.append((i, scalar.value, CGPoint(x: x, y: y)))
             if !scalar.properties.isWhitespace { objects[object]?.visible.append((i, scalar.value, CGPoint(x: x, y: y))) }
         }
+        for object in objects.keys where ReplacedText.mark(of: object) != nil { replaced[object] = ReplacedText.corners(of: object, in: places[object] ?? .identity) }
         for (object, one) in objects {
             let isEastAsian = one.visible.contains { Script.isEastAsian($0.scalar) }
             guard isEastAsian || (isRightToLeft && !one.visible.contains { Script.isRightToLeft($0.scalar) }) else { continue }
@@ -441,7 +444,7 @@ extension PDFEngine {
         let place = cq_column(x: start * c - first.baseline * s, y: start * s + first.baseline * c, downX: c, downY: s, em: first.size, pitch: pitch,
                               length: end - start)
         let cells = (line.enumerated().map { ($1, $0, false) } + copies.map { ($0.fragment, $0.of, true) }).filter { $0.1 >= change.fragments.lowerBound }.map { fragment, position, isCopy in
-            let isKept = forced != nil && !isCopy && fragment.text.isEmpty
+            let isKept = forced != nil && !isCopy && fragment.text.isEmpty && !fragment.isContinued
             let role = isKept || !change.fragments.contains(position) ? cq_shift : position == change.fragments.lowerBound && !isCopy ? cq_write : cq_remove
             return cq_cell(index: Int32(fragment.index), role: Int32(role))
         }

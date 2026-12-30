@@ -136,6 +136,30 @@ private func redact(_ engine: PDFEngine, _ target: RedactionTarget, page: Int = 
         #expect(!leaks("OCULTO", out.data))
     }
 
+    /// PDFium se inventa dónde está cada letra de un texto alternativo: se quita entero, y se avisa. Antes se iba otra palabra.
+    @Test(arguments: ["1 0 0 1 20 100", "0.8 0.6 -0.6 0.8 60 20", "-1 0 0 1 280 100"], [false, true])
+    func replacedText(matrix: String, isGrouped: Bool) async throws {
+        let content = "BT /F 12 Tf \(matrix) Tm /Span<</ActualText(iii SECRETO WWWW)>>BDC (iii SEC) Tj (RETO) Tj ( WWWW) Tj EMC 0 -20 Td (vecina) Tj 0 40 Td (otra) Tj ET"
+        let form = rawStream(content, "/Type/XObject/Subtype/Form/BBox[0 0 300 200]/Resources<<\(helvetica)>>")
+        let engine = try await PDFEngine(data: onePage(isGrouped ? "/X Do" : content, resources: helvetica + "/XObject<</X 5 0 R>>", more: [form]))
+        let span = try await word("SECRETO", engine), out = try await engine.redacting(.text(span), page: 0)
+        let saved = try await out.engine.export(pages: [0]), left = try await PDFEngine(data: saved).plainText(page: 0)
+        #expect(out.removedMore && !leaks("SEC", saved) && !leaks("RETO", saved) && !leaks("WWWW", saved))
+        #expect(left.contains("vecina") && left.contains("otra"))
+        // Si se elige todo, no se quita nada de más. Lo de fuera se censura como siempre.
+        #expect(try await !engine.redacting(.text(try await word("iii SECRETO WWWW", engine)), page: 0).removedMore)
+        #expect(try await !engine.redacting(.text(try await word("vecina", engine)), page: 0).removedMore)
+    }
+
+    /// PDFium pone las letras de un texto alternativo inclinado encima de otras líneas: eso no puede impedir que se censuren.
+    @Test func besideReplacedSlantedText() async throws {
+        let engine = try await PDFEngine(data: onePage("BT /F 12 Tf 0.7071 0.7071 -0.7071 0.7071 100 20 Tm /Span<</ActualText(uno dos tres cuatro cinco)>>BDC (uno dos tres cuatro cinco) Tj EMC 0 -20 Td (vecina debajo SECRETO) Tj 0 -20 Td (otra linea mas) Tj ET"))
+        for secret in ["vecina", "debajo", "SECRETO", "linea"] {
+            let out = try await engine.redacting(.text(try await word(secret, engine)), page: 0), text = try await plain(out.engine)
+            #expect(!out.removedMore && !text.contains(secret) && text.contains("uno dos tres cuatro cinco"))
+        }
+    }
+
     /// Una línea inclinada se censura entera, sin tocar la de al lado y también dentro de un grupo.
     @Test(arguments: [0.5, 2, 5, 10, 37, 45, 100, 215], [(0, false), (90, false), (0, true)])
     func slantedText(degrees: Double, place: (rotate: Int, isGrouped: Bool)) async throws {

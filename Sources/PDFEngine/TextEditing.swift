@@ -15,13 +15,14 @@ struct LineChange: Equatable {
     let text: String
 
     /// Reescribe unos fragmentos con el mismo texto.
-    init(keeping line: ComposedLine, fragments: Range<Int>) {
+    init(keeping line: ComposedLine, fragments: Range<Int>, joined: Set<Int> = []) {
+        let fragments = Self.whole(fragments, joined)
         self.fragments = fragments
         text = String(Array(line.text)[line.ranges[fragments.lowerBound].lowerBound..<line.ranges[fragments.upperBound - 1].upperBound])
     }
 
     /// `pieces` son los fragmentos sin los espacios que solo son huecos. Devuelve nil si no cambia nada.
-    init?(old: ComposedLine, new: String) {
+    init?(old: ComposedLine, new: String, joined: Set<Int> = []) {
         let a = Array(old.text), b = Array(new)
         guard a != b, !old.ranges.isEmpty else { return nil }
         var prefix = 0, suffix = 0
@@ -35,9 +36,22 @@ struct LineChange: Equatable {
         if ranges[first].lowerBound > prefix, first > 0 { first -= 1 }
         var last = first
         while last + 1 < ranges.count, ranges[last].upperBound < end { last += 1 }
+        let all = Self.whole(first..<last + 1, joined)
+        (first, last) = (all.lowerBound, all.upperBound - 1)
         let lower = min(ranges[first].lowerBound, prefix), upper = max(ranges[last].upperBound, end)
         fragments = first..<last + 1
         text = String(b[lower..<(b.count - (a.count - upper))])
+    }
+
+    /// Los fragmentos que comparten un texto alternativo se cambian juntos: `joined` son los que lo comparten con el anterior.
+    private static func whole(_ range: Range<Int>, _ joined: Set<Int>) -> Range<Int> {
+        var (first, end) = (range.lowerBound, range.upperBound)
+        while joined.contains(first) { first -= 1 }
+        while joined.contains(end) { end += 1 }
+        return max(first, 0)..<end
+    }
+    static func joined(_ line: [TextFragment]) -> Set<Int> {
+        Set(line.indices.filter { $0 > 0 && line[$0].replacement != nil && line[$0].replacement == line[$0 - 1].replacement })
     }
 }
 
@@ -54,7 +68,7 @@ extension PDFEngine {
         guard old.text.trimmingCharacters(in: .whitespacesAndNewlines) == shown else { throw PDFError.edit("La línea ha cambiado.") }
         // Los espacios de los extremos no se muestran, pero se conservan.
         let padding = (old.text.prefix { $0.isWhitespace }, String(old.text.reversed().prefix { $0.isWhitespace }.reversed()))
-        guard let change = LineChange(old: old, new: padding.0 + clean + padding.1) else { return TextEdit(engine: self, substituteFont: nil) }
+        guard let change = LineChange(old: old, new: padding.0 + clean + padding.1, joined: LineChange.joined(line)) else { return TextEdit(engine: self, substituteFont: nil) }
         return try await rewriting(line, copies, change, before: before, page: page, fonts: fonts)
     }
 
@@ -71,7 +85,7 @@ extension PDFEngine {
         let rest = (line.enumerated().map { ($1, $0, false) } + copies.map { ($0.fragment, $0.of, true) })
             .filter { $0.1 >= change.fragments.lowerBound }.map { fragment, position, isCopy in
                 // Al cambiar de fuente, lo que PDFium no ha sabido leer se conserva: puede ser un símbolo.
-                let isKept = forced != nil && !isCopy && fragment.text.isEmpty
+                let isKept = forced != nil && !isCopy && fragment.text.isEmpty && !fragment.isContinued
                 let role = isKept ? cq_shift : position == change.fragments.lowerBound ? cq_write : change.fragments.contains(position) ? cq_remove : cq_shift
                 return cq_fragment(index: Int32(fragment.index), origin: fragment.origin, end: fragment.end, scale: fragment.scale, role: Int32(role))
             }

@@ -49,6 +49,14 @@ extension PageLetters {
     }
 
     func slantedLetter(_ i: Int32, in page: FPDF_TEXTPAGE) -> SlantedRun? {
+        if !replaced.isEmpty, cells[i] == nil, let object = FPDFText_GetTextObject(page, i), let p = replaced[object], let all = objects[object]?.letters, let first = all.first {
+            // Las letras se reparten a lo largo del texto: es una aproximación.
+            let line = CGVector(dx: p[1].x - p[0].x, dy: p[1].y - p[0].y), up = CGVector(dx: p[3].x - p[0].x, dy: p[3].y - p[0].y)
+            let length = hypot(line.dx, line.dy), height = hypot(up.dx, up.dy), k = CGFloat(i - first.index) / CGFloat(all.count)
+            guard length > 0, height > 0, min(abs(line.dx), abs(line.dy)) > 0.0035 * length else { return nil }
+            return SlantedRun(along: CGVector(dx: line.dx / length * height, dy: line.dy / length * height), up: up,
+                              start: CGPoint(x: p[0].x + k * line.dx + 0.2 * up.dx, y: p[0].y + k * line.dy + 0.2 * up.dy), end: length / CGFloat(all.count) / height)
+        }
         var m = FS_MATRIX(), x = 0.0, y = 0.0
         guard cells[i] == nil, FPDFText_IsGenerated(page, i) != 1, FPDFText_GetMatrix(page, i, &m) != 0, FPDFText_GetCharOrigin(page, i, &x, &y) != 0 else { return nil }
         // Menos de un quinto de grado no se nota.

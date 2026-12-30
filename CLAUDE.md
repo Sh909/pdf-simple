@@ -75,6 +75,8 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Al censurar un texto japonés, su lectura pequeña (furigana) se censura con él.
 - Lo nuevo se dibuja al final con `Content::append`, nunca pegando instrucciones a mano: la página puede acabar con el estado gráfico cambiado.
 - Un fragmento sin texto puede ser un símbolo que PDFium no sabe leer: consérvalo, no lo des por vacío.
+- Con `ActualText`, PDFium da el texto alternativo con posiciones inventadas y todo en uno de los objetos de la marca: cuenta entero (`TextFragment.replacement`, `isContinued`), y su sitio real es el de los objetos (`ReplacedText`).
+- Una fuente estándar puede no traer `/Widths`: sus anchuras las pone `cq_set_standard_widths` al arrancar PDFium.
 - Si PDFium y qpdf no cuentan los mismos elementos, no edites la página.
 - El contenido de un grupo (formulario XObject) no se edita dentro: antes se saca a la página con `cq_ungroup` (`ungroup.cpp`). Si puede verse distinto, lanza `CannotOpen`. Compruébalo también con el motor del sistema: mezcla los grupos de otra forma que PDFium.
 - Una parte de un grupo se selecciona con el grupo abierto en un documento aparte (`OpenedGroup`), que va en `Selection.group`. Sus números solo valen ahí: cambia lo seleccionado con `edit(selection, …)`, no con `edit(page:)`.

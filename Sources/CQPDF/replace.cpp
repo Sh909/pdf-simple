@@ -78,7 +78,7 @@ Piece withOriginal(Content &c, Show &sh, std::vector<uint32_t> const &text, cq_n
         uint32_t k = it->second;
         if (cid) run += char(k >> 8);
         run += char(k & 255);
-        p.advance += m.width(k) + 1000 * (sh.st.tc + (!cid && k == 32 ? sh.st.tw : 0)) / sh.st.size;
+        p.advance += Content::known(m, k) + 1000 * (sh.st.tc + (!cid && k == 32 ? sh.st.tw : 0)) / sh.st.size;
     }
     flush(); p.ops = "[" + out + "] TJ"; return p;
 }

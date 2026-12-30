@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 using OH = QPDFObjectHandle;
+extern const int *cqStandardWidths; // de `cq_set_standard_widths`
 
 namespace {
 struct Op { std::string name; std::vector<OH> args; size_t start, end; };
@@ -162,13 +163,36 @@ struct Content {
                 else { for (int e = int(num(x)); c <= e && c < 65536; ++c) if (c >= 0) m.w[c] = num(W.getArrayItem(i + 2)); i += 3; }
             }
         } else {
-            auto W = f.getKey("/Widths"); if (!W.isArray()) throw std::runtime_error("fuente sin anchuras");
+            auto W = f.getKey("/Widths"); if (!W.isArray()) return standardMetrics(f);
             int c = int(num(f.getKey("/FirstChar")));
             for (auto &v : W.getArrayAsVector()) { if (c >= 0 && c < 256) m.w[c] = num(v); ++c; }
             m.dw = num(f.getKey("/FontDescriptor").isDictionary() ? f.getKey("/FontDescriptor").getKey("/MissingWidth") : OH::newInteger(0));
             if (f.getKey("/Subtype").isNameAndEquals("/Type3")) m.scale = 1000 * num(f.getKey("/FontMatrix").getArrayItem(0));
         }
         return m;
+    }
+    /// Las fuentes que trae todo programa de PDF pueden ir sin anchuras. Queda en -1 la letra que no se sabe cuánto mide.
+    static Metrics standardMetrics(OH f) {
+        auto unknown = std::runtime_error("fuente sin anchuras");
+        if (!cqStandardWidths || f.getKey("/Subtype").isNameAndEquals("/Type3") || !f.getKey("/BaseFont").isName()) throw unknown;
+        auto encoding = f.getKey("/Encoding"); if (encoding.isDictionary()) throw unknown;
+        auto name = f.getKey("/BaseFont").getName();
+        bool bold = name.find("Bold") != std::string::npos, italic = name.find("Italic") != std::string::npos || name.find("Oblique") != std::string::npos;
+        int kind;
+        if (name.find("Helvetica") == 1 || name.find("Arial") == 1) kind = bold ? 1 : 0;
+        else if (name.find("Times") == 1) kind = 2 + (bold ? 1 : 0) + (italic ? 2 : 0);
+        else if (name.find("Courier") == 1) kind = 6;
+        else throw unknown;
+        Metrics m; m.cid = false; m.dw = -1;
+        // Fuera del alfabeto básico, cada codificación pone letras distintas.
+        int last = encoding.isNameAndEquals("/WinAnsiEncoding") ? 255 : 126;
+        for (int i = 32; i <= last; ++i) m.w[size_t(i)] = kind == 6 ? 600 : cqStandardWidths[kind * 224 + i - 32];
+        return m;
+    }
+    /// Anchura de una letra que hace falta saber.
+    static double known(Metrics const &m, size_t c) {
+        if (!m.isComplete && m.w[c] < 0 && m.dw < 0) throw std::runtime_error("letra sin anchura");
+        return m.width(c);
     }
     /// Avance del texto en milésimas del tamaño de fuente.
     double advance(Show &sh) {
@@ -179,7 +203,7 @@ struct Content {
             auto s = x.getStringValue();
             for (size_t i = 0; i < s.size(); i += m.cid ? 2 : 1) {
                 size_t c = uint8_t(s[i]); if (m.cid) c = c << 8 | (i + 1 < s.size() ? uint8_t(s[i + 1]) : 0);
-                total += m.width(c) + 1000 * (sh.st.tc + (!m.cid && c == 32 ? sh.st.tw : 0)) / sh.st.size;
+                total += known(m, c) + 1000 * (sh.st.tc + (!m.cid && c == 32 ? sh.st.tw : 0)) / sh.st.size;
             }
         }
         return total;

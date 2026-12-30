@@ -59,14 +59,14 @@ extension PDFEngine {
             let (before, found) = try await line(element, page: page), (line, copies) = LineGrouping.separateCopies(found)
             let traits = LineGrouping.main(line).font.restyled(format)
             // PDFium deja sin texto lo que no sabe leer. `rewriting` lo conserva, pero si se ve quedaría descolocado.
-            func isUnreadable(_ f: TextFragment) -> Bool { f.text.isEmpty && f.end - f.start > 0.01 * f.size }
+            func isUnreadable(_ f: TextFragment) -> Bool { f.text.isEmpty && !f.isContinued && f.end - f.start > 0.01 * f.size }
             func isWritable(_ f: TextFragment) -> Bool {
                 !f.text.isEmpty && fonts.subset(for: traits, text: f.text.unicodeScalars.map { $0.value == 0xA0 ? 32 : $0.value }) != nil
             }
             // Una viñeta o un símbolo en los extremos conserva su fuente si la nueva no lo tiene.
             guard let first = line.firstIndex(where: isWritable), let last = line.lastIndex(where: isWritable),
                   !line[first...last].contains(where: isUnreadable) else { throw PDFError.missingGlyphs }
-            let edit = try await rewriting(line, copies, LineChange(keeping: LineGrouping.compose(line), fragments: first..<last + 1), before: before,
+            let edit = try await rewriting(line, copies, LineChange(keeping: LineGrouping.compose(line), fragments: first..<last + 1, joined: LineChange.joined(line)), before: before,
                                            page: page, fonts: fonts, forced: traits)
             (engine, font) = (edit.engine, edit.substituteFont)
             // Al unir los fragmentos cambian los números: se busca por texto y sitio.

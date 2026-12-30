@@ -167,10 +167,12 @@ typedef struct { double box[8], core[8]; } cq_zone;
 /// Dibuja un PDF de una página, a un punto por píxel, en `pixels` (`channels`: 1 gris, 3 color). 0 = correcto. Se llama desde el mismo hilo.
 typedef int (*cq_decoder)(const uint8_t *pdf, size_t size, int width, int height, int channels, uint8_t *pixels);
 /// Quita letras, píxeles, trazados, anotaciones y campos que tocan las zonas, y pone recuadros negros en su lugar.
-/// `standardWidths`: anchuras de Helvetica, Helvetica-Bold, Times-Roman, -Bold, -Italic y -BoldItalic, códigos 32...255 de WinAnsi.
 /// `whole`: 1 si ha tenido que quitar algún texto entero. Devuelve 2 si algo no se puede quitar por separado.
-int cq_redact(const uint8_t *pdf, size_t size, const char *password, int page, const cq_zone *zones, size_t count, const int *standardWidths, cq_decoder decoder,
+int cq_redact(const uint8_t *pdf, size_t size, const char *password, int page, const cq_zone *zones, size_t count, cq_decoder decoder,
               int expectedTexts, int expectedImages, int *whole, uint8_t **out, size_t *outSize, char *err, size_t errSize);
+/// Anchuras de Helvetica, Helvetica-Bold, Times-Roman, -Bold, -Italic y -BoldItalic, códigos 32...255 de WinAnsi (-1: no se sabe), para los PDF que
+/// usan esas fuentes sin decirlas. La memoria debe durar siempre; se llama una vez, antes que a nada más.
+void cq_set_standard_widths(const int *widths);
 void cq_free(uint8_t *p);
 #ifdef __cplusplus
 }
