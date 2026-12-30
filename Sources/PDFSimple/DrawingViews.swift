@@ -70,7 +70,7 @@ struct DrawingBar: View {
         }
         .labelsHidden()
         .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .floatingBar(RoundedRectangle(cornerRadius: 10))
         .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Dibujar"))
@@ -130,9 +130,7 @@ struct StampSheet: View {
             TextField(L("O escribe tu texto"), text: $text).textFieldStyle(.roundedBorder).onSubmit(place)
             InkPicker(color: $color)
             Toggle(L("Con la fecha de hoy"), isOn: $hasDate)
-            HStack {
-                Spacer()
-                Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            SheetActions {
                 Button(L("Poner sello")) { place() }.keyboardShortcut(.defaultAction).disabled(clean.isEmpty)
             }
         }

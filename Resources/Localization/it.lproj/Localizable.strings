@@ -14,6 +14,7 @@
 "Acerca de" = "Informazioni";
 "Acerca de PDF Simple" = "Informazioni su PDF Semplice";
 "PDF Simple" = "PDF Semplice";
+"PDFium (binarios)" = "PDFium (file binari)";
 "Acercar" = "Ingrandisci";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "Inoltre riduce le immagini a 150 punti per pollice. Si nota appena.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "Inoltre riduce le immagini a 96 punti per pollice. Si nota ingrandendo o stampando.";
@@ -323,7 +324,6 @@
 "editado" = "modificato";
 "página %@" = "pagina %@";
 "páginas %@" = "pagine %@";
-"páginas por archivo" = "pagine per file";
 "qpdf (avisos)" = "qpdf (avvisi)";
 "«%@» no contiene ninguna página." = "“%@” non contiene pagine.";
 "«%@» no es un PDF o está dañado." = "“%@” non è un PDF o è danneggiato.";

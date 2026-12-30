@@ -14,6 +14,7 @@
 "Acerca de" = "About";
 "Acerca de PDF Simple" = "About PDF Ease";
 "PDF Simple" = "PDF Ease";
+"PDFium (binarios)" = "PDFium (binaries)";
 "Acercar" = "Zoom In";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "Also lowers images to 150 pixels per inch. Barely noticeable.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "Also lowers images to 96 pixels per inch. Noticeable when zooming in or printing.";
@@ -323,7 +324,6 @@
 "editado" = "edited";
 "página %@" = "page %@";
 "páginas %@" = "pages %@";
-"páginas por archivo" = "pages per file";
 "qpdf (avisos)" = "qpdf (notices)";
 "«%@» no contiene ninguna página." = "“%@” doesn’t contain any pages.";
 "«%@» no es un PDF o está dañado." = "“%@” isn’t a PDF or is damaged.";

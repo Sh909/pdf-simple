@@ -99,7 +99,7 @@ struct MarkBar: View {
         }
         .labelsHidden()
         .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .floatingBar(RoundedRectangle(cornerRadius: 10))
         .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Marcar texto"))
@@ -121,7 +121,7 @@ struct RedactionBar: View {
         }
         .labelsHidden()
         .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .floatingBar(RoundedRectangle(cornerRadius: 10))
         .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Censurar"))
@@ -141,7 +141,7 @@ struct AnnotationBar: View {
         }
         .disabled(model.isEditing)
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .floatingBar(RoundedRectangle(cornerRadius: 12))
         .padding(.bottom, 16)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Anotación seleccionada"))
@@ -186,12 +186,7 @@ struct NoteSheet: View {
             TextEditor(text: $text).font(.body).frame(height: 130).focused($isFocused)
                 .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.separator) }
                 .accessibilityLabel(L("Texto de la nota"))
-            HStack {
-                #if os(macOS)
-                Text(L("⌘Intro para guardar")).font(.caption).foregroundStyle(.secondary)
-                #endif
-                Spacer()
-                Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            SheetActions(hint: L("⌘Intro para guardar")) {
                 Button(L("Guardar")) { [text, request] in
                     dismiss()
                     Task { await model.saveNote(text, for: request) }

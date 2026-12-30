@@ -216,7 +216,7 @@ struct ReturnButton: View {
         if let position = model.returnPosition {
             Button(L("Volver a la página \(position + 1)"), systemImage: "arrow.uturn.backward") { model.goBackFromLink() }
                 .font(.callout).padding(.horizontal, 14).padding(.vertical, 8)
-                .buttonStyle(.plain).background(.regularMaterial, in: Capsule()).padding(.bottom, 10)
+                .buttonStyle(.plain).floatingBar(Capsule()).padding(.bottom, 10)
         }
     }
 }

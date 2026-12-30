@@ -14,6 +14,7 @@
 "Acerca de" = "정보";
 "Acerca de PDF Simple" = "쉬운 PDF에 관하여";
 "PDF Simple" = "쉬운 PDF";
+"PDFium (binarios)" = "PDFium(바이너리)";
 "Acercar" = "확대";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "이미지도 인치당 150픽셀로 낮춥니다. 거의 티가 나지 않습니다.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "이미지도 인치당 96픽셀로 낮춥니다. 확대하거나 인쇄하면 티가 납니다.";
@@ -323,7 +324,6 @@
 "editado" = "편집됨";
 "página %@" = "페이지 %@";
 "páginas %@" = "페이지 %@";
-"páginas por archivo" = "페이지씩";
 "qpdf (avisos)" = "qpdf(고지)";
 "«%@» no contiene ninguna página." = "‘%@’에 페이지가 없습니다.";
 "«%@» no es un PDF o está dañado." = "‘%@’은(는) PDF가 아니거나 손상되었습니다.";

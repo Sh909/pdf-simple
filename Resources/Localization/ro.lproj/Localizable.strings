@@ -14,6 +14,7 @@
 "Acerca de" = "Despre";
 "Acerca de PDF Simple" = "Despre PDF Simplu";
 "PDF Simple" = "PDF Simplu";
+"PDFium (binarios)" = "PDFium (fișiere binare)";
 "Acercar" = "Mărește";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "În plus, reduce imaginile la 150 de pixeli pe inch. Abia se observă.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "În plus, reduce imaginile la 96 de pixeli pe inch. Se observă la mărire sau la tipărire.";
@@ -323,7 +324,6 @@
 "editado" = "editat";
 "página %@" = "pagina %@";
 "páginas %@" = "paginile %@";
-"páginas por archivo" = "pagini per fișier";
 "qpdf (avisos)" = "qpdf (mențiuni)";
 "«%@» no contiene ninguna página." = "„%@” nu conține nicio pagină.";
 "«%@» no es un PDF o está dañado." = "„%@” nu este un PDF sau este deteriorat.";

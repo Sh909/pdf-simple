@@ -14,6 +14,7 @@
 "Acerca de" = "情報";
 "Acerca de PDF Simple" = "シンプルPDFについて";
 "PDF Simple" = "シンプルPDF";
+"PDFium (binarios)" = "PDFium（バイナリ）";
 "Acercar" = "拡大";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "さらに画像を150ピクセル/インチに下げます。ほとんど気になりません。";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "さらに画像を96ピクセル/インチに下げます。拡大や印刷をすると違いがわかります。";
@@ -323,7 +324,6 @@
 "editado" = "編集済み";
 "página %@" = "ページ%@";
 "páginas %@" = "ページ%@";
-"páginas por archivo" = "ページずつ";
 "qpdf (avisos)" = "qpdf（通知）";
 "«%@» no contiene ninguna página." = "“%@”にはページがありません。";
 "«%@» no es un PDF o está dañado." = "“%@”はPDFではないか、破損しています。";

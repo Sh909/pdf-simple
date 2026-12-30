@@ -2,13 +2,17 @@
 # Prepara los paquetes para la App Store en build/appstore. No sube nada.
 #   scripts/make-appstore.sh mac [perfil.provisionprofile]    PDF Simple.pkg
 #   scripts/make-appstore.sh ios [perfil.mobileprovision]     PDF Simple.ipa
+#   scripts/make-appstore.sh mac|ios archivo                  PDF Simple.xcarchive, para validarlo y subirlo con el Organizador de Xcode
 # Con un perfil de distribución de la App Store, firma con «Apple Distribution» y «3rd Party Mac Developer Installer»
 # (se cambian con IDENTIDAD e INSTALADOR). El identificador lo decide el perfil. Sin perfil hace un ensayo: comprueba todo,
 # pero el resultado no se puede subir. Instrucciones completas: AppStore/GUIA.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 KIND="${1:-}"; PROFILE="${2:-}"
-case "$KIND" in mac|ios) ;; *) sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 1 ;; esac
+case "$KIND" in mac|ios) ;; *) sed -n '2,8s/^# \{0,1\}//p' "$0" >&2; exit 1 ;; esac
+# El identificador de la tienda. La app de GitHub conserva el suyo, para no perder la firma guardada ni las preferencias.
+STORE_ID=com.angelf.pdfsimple
+ARCHIVO=; [ "$PROFILE" != archivo ] || { ARCHIVO=1; PROFILE=; }
 [ -z "$PROFILE" ] || [ -f "$PROFILE" ] || { echo "No existe el perfil: $PROFILE" >&2; exit 1; }
 # La tienda exige compilar con Xcode, no con las Command Line Tools.
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
@@ -61,6 +65,7 @@ stamp "$INFO"
 if [ -n "$PROFILE" ]; then
   security cms -D -i "$PROFILE" >"$TMP/perfil.plist"
   FULL="$($BUDDY -c "Print Entitlements:$ID_KEY" "$TMP/perfil.plist")"; TEAM="${FULL%%.*}"; ID="${FULL#*.}"
+  [ "$ID" = "$STORE_ID" ] || echo "Aviso: el perfil es de $ID, no de $STORE_ID." >&2
   case "$ID" in *'*'*) echo "El perfil usa un identificador comodín: la App Store pide uno exacto." >&2; exit 1 ;; esac
   if $BUDDY -c 'Print ProvisionedDevices' "$TMP/perfil.plist" >/dev/null 2>&1; then echo "El perfil es de desarrollo o ad hoc, no de la App Store." >&2; exit 1; fi
   $BUDDY -c "Add :$ID_KEY string $FULL" -c "Add :com.apple.developer.team-identifier string $TEAM" "$TMP/permisos.plist"
@@ -71,6 +76,12 @@ if [ -n "$PROFILE" ]; then
   fi
   cp "$PROFILE" "$EMBEDDED"
   SIGN="${IDENTIDAD:-Apple Distribution}"; STAMP=--timestamp
+elif [ -n "$ARCHIVO" ]; then
+  # Como lo deja Xcode al archivar: con firma de desarrollo. El Organizador la cambia por la de distribución.
+  ID="$STORE_ID"; SIGN="${IDENTIDAD:-Apple Development}"; STAMP=--timestamp=none
+  TEAM="$(security find-certificate -c "$SIGN" -p | openssl x509 -noout -subject -nameopt multiline | sed -n 's/^ *organizationalUnitName *= //p')"
+  [ -n "$TEAM" ] || { echo "No hay un certificado «$SIGN» en el llavero." >&2; exit 1; }
+  [ "$KIND" = mac ] || $BUDDY -c "Add :$ID_KEY string $TEAM.$ID" -c "Add :com.apple.developer.team-identifier string $TEAM" -c 'Add :get-task-allow bool true' "$TMP/permisos.plist"
 else
   ID="$(plutil -extract CFBundleIdentifier raw "$INFO")"; SIGN=-; STAMP=--timestamp=none
 fi
@@ -96,7 +107,18 @@ else
   [ -f "$APP/Assets.car" ] || fail "faltan los iconos"
 fi
 
-if [ "$KIND" = mac ]; then
+if [ -n "$ARCHIVO" ]; then
+  RESULT="$OUT/PDF Simple.xcarchive"; LIST="$RESULT/Info.plist"
+  mkdir -p "$RESULT/Products/Applications" "$RESULT/dSYMs"
+  ditto "$APP" "$RESULT/Products/Applications/PDF Simple.app"; cp -R "$DSYM" "$RESULT/dSYMs/PDF Simple.app.dSYM"
+  $BUDDY -c 'Add :ArchiveVersion integer 2' -c "Add :CreationDate date $(LC_ALL=C date)" -c 'Add :Name string PDF Simple' -c 'Add :SchemeName string PDFSimple' \
+    -c 'Add :ApplicationProperties:ApplicationPath string Applications/PDF Simple.app' -c "Add :ApplicationProperties:CFBundleIdentifier string $ID" \
+    -c "Add :ApplicationProperties:CFBundleShortVersionString string $(plutil -extract CFBundleShortVersionString raw "$INFO")" \
+    -c "Add :ApplicationProperties:CFBundleVersion string $(plutil -extract CFBundleVersion raw "$INFO")" \
+    -c "Add :ApplicationProperties:SigningIdentity string $(codesign -dvv "$APP" 2>&1 | sed -n 's/^Authority=//p' | head -1)" \
+    -c "Add :ApplicationProperties:Team string $TEAM" -c 'Add :ApplicationProperties:Architectures array' "$LIST" >/dev/null
+  for arch in $(lipo -archs "$EXE"); do $BUDDY -c "Add :ApplicationProperties:Architectures: string $arch" "$LIST"; done
+elif [ "$KIND" = mac ]; then
   RESULT="$OUT/PDF Simple.pkg"
   if [ -n "$PROFILE" ]; then productbuild --component "$APP" /Applications --sign "${INSTALADOR:-3rd Party Mac Developer Installer}" "$RESULT"
   else productbuild --component "$APP" /Applications "$RESULT"; fi
@@ -106,4 +128,4 @@ else
   (cd "$TMP" && ditto -c -k --norsrc --keepParent Payload app.ipa); mv "$TMP/app.ipa" "$RESULT"
 fi
 echo "Creado: $RESULT ($ID, $(plutil -extract CFBundleShortVersionString raw "$INFO") ($(plutil -extract CFBundleVersion raw "$INFO")))"
-[ -n "$PROFILE" ] || echo "Es un ensayo sin firma de distribución: no se puede subir." >&2
+[ -n "$PROFILE$ARCHIVO" ] || echo "Es un ensayo sin firma de distribución: no se puede subir." >&2

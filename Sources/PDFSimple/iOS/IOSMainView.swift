@@ -14,7 +14,7 @@ struct MainView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(model.document?.name ?? "")
+                .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
                 .toolbarRole(.editor)
@@ -45,6 +45,9 @@ struct MainView: View {
         }
         .onChange(of: model.document == nil) { if model.document == nil { showsPages = false } }
     }
+
+    /// En un iPhone no cabe la extensión, y ya se sabe que es un PDF.
+    private var title: String { (isWide ? model.document?.name : model.document?.url.deletingPathExtension().lastPathComponent) ?? "" }
 
     private var isWide: Bool { sizeClass == .regular }
 
@@ -88,9 +91,9 @@ struct MainView: View {
             } description: {
                 Text(L("Ábrelo desde Archivos. El original nunca se modifica: siempre se guarda una copia."))
             } actions: {
-                Button(L("Abrir PDF…")) { model.chooseFile() }.buttonStyle(.borderedProminent)
+                Button(L("Abrir PDF…")) { model.chooseFile() }.buttonStyle(.borderedProminent).controlSize(.large)
                 Button(L("Unir varios PDF…")) { model.chooseFilesAndMerge() }
-                PhotoPDFMenu(model: model)
+                PhotoPDFMenu(model: model).labelStyle(.titleOnly)
             }
         }
     }
@@ -118,7 +121,8 @@ struct MainView: View {
         else if let format = model.textFormat {
             ViewThatFits(in: .horizontal) {
                 TextStyleBar(model: model, format: format)
-                ScrollView(.horizontal, showsIndicators: false) { TextStyleBar(model: model, format: format) }
+                TextStyleBar(model: model, format: format, isCompact: true)
+                ScrollView(.horizontal, showsIndicators: false) { TextStyleBar(model: model, format: format, isCompact: true) }
             }
         }
     }
@@ -150,7 +154,7 @@ struct MainView: View {
                     if isGroup { Button(L("Desagrupar")) { Task { await model.ungroupSelection() } }.font(.callout.bold()).disabled(!model.canUngroup) }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18)).padding(.bottom, 10)
+                .floatingBar(RoundedRectangle(cornerRadius: 18)).padding(.bottom, 10)
             }
             ReturnButton(model: model)
             if model.selection == nil, noticeText == nil {
@@ -168,13 +172,17 @@ struct MainView: View {
             turnButton(isReversed ? -1 : 1, "chevron.right")
         }
         .font(.callout).labelStyle(.iconOnly).padding(.horizontal, 6)
-        .background(.regularMaterial, in: Capsule()).padding(.bottom, 10)
+        .floatingBar(Capsule()).padding(.bottom, 10)
     }
 
     @ViewBuilder private var editingButtons: some View {
         Button(L("Deshacer"), systemImage: "arrow.uturn.backward") { model.undo() }.disabled(!model.canUndo)
         Button(L("Rehacer"), systemImage: "arrow.uturn.forward") { model.redo() }.disabled(!model.canRedo)
         Spacer()
+        if !isWide {
+            Button(L("Leer"), systemImage: "book") { Task { await model.setReading(true) } }
+            Spacer()
+        }
         Button(L("Añadir texto"), systemImage: "character.textbox") { Task { await model.startPlacingText() } }.disabled(!model.canAdd)
         Menu(L("Añadir imagen"), systemImage: "photo.badge.plus") { ImageSources { source in await model.chooseImageAndAdd(from: source) } }.disabled(!model.canAdd)
         Menu(L("Anotar y firmar"), systemImage: "highlighter") { AnnotationCommands(model: model) }
@@ -191,7 +199,8 @@ struct MainView: View {
                     if isWide { showsSidebar.toggle() } else { Task { await model.finishTextEditing(); showsPages = true } }
                 }
             }
-            if !model.isReading {
+            // En un iPhone va abajo: arriba no quedaría sitio para el título.
+            if !model.isReading, isWide {
                 ToolbarItem(placement: .topBarLeading) { Button(L("Leer"), systemImage: "book") { Task { await model.setReading(true) } } }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -269,7 +278,7 @@ struct SelectionBar: View {
         .disabled(model.isEditing)
         .font(.callout).lineLimit(1)
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(.regularMaterial, in: Capsule())
+        .floatingBar(Capsule())
         .padding(.bottom, 10)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Selección"))
@@ -357,7 +366,7 @@ struct ProgressPanel: View {
             content().frame(width: 220)
             Button(L("Cancelar"), role: .cancel, action: cancel)
         }
-        .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding(20).floatingBar(RoundedRectangle(cornerRadius: 12))
     }
 }
 

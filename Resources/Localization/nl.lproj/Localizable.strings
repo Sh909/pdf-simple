@@ -14,6 +14,7 @@
 "Acerca de" = "Info";
 "Acerca de PDF Simple" = "Over PDF Simpel";
 "PDF Simple" = "PDF Simpel";
+"PDFium (binarios)" = "PDFium (binaire bestanden)";
 "Acercar" = "Zoom in";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "Verlaagt ook afbeeldingen tot 150 pixels per inch. Nauwelijks zichtbaar.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "Verlaagt ook afbeeldingen tot 96 pixels per inch. Zichtbaar bij inzoomen of afdrukken.";
@@ -323,7 +324,6 @@
 "editado" = "bewerkt";
 "página %@" = "pagina %@";
 "páginas %@" = "pagina’s %@";
-"páginas por archivo" = "pagina’s per bestand";
 "qpdf (avisos)" = "qpdf (kennisgevingen)";
 "«%@» no contiene ninguna página." = "‘%@’ bevat geen pagina’s.";
 "«%@» no es un PDF o está dañado." = "‘%@’ is geen pdf of is beschadigd.";

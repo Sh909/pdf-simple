@@ -7,42 +7,66 @@ struct TextStyleBar: View {
     static let sizes: [CGFloat] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72]
     let model: EditorModel
     let format: TextFormat
+    /// En dos filas, para que quepa entera en un iPhone.
+    var isCompact = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            Picker(L("Fuente"), selection: style.family) {
-                if format.family == nil { Text(L("Del documento")).tag(NewText.Family?.none) }
-                ForEach(NewText.Family.allCases, id: \.self) { Text($0.rawValue).tag(NewText.Family?.some($0)) }
-            }
-            .pickerWidth(150)
-            Picker(L("Tamaño"), selection: style.size) {
-                // El tamaño puede venir de una línea del documento y no estar en la lista.
-                ForEach(Set(Self.sizes + [format.size]).sorted(), id: \.self) { Text(Double($0), format: .number).tag($0) }
-            }
-            .pickerWidth(70)
-            Toggle(L("Negrita"), systemImage: "bold", isOn: style.isBold).keyboardShortcut("b").help(L("Negrita (⌘B)"))
-            Toggle(L("Cursiva"), systemImage: "italic", isOn: style.isItalic).keyboardShortcut("i").help(L("Cursiva (⌘I)"))
-            Picker(L("Color"), selection: style.color) {
-                if format.color == nil { Text(L("Original")).tag(NewText.Color?.none) }
-                ForEach(NewText.Color.allCases, id: \.self) { Text($0.name).tag(NewText.Color?.some($0)) }
-            }
-            .pickerWidth(90)
-            if model.isAddingText, model.offersVerticalText {
-                Toggle(L("Texto vertical"), systemImage: "arrow.up.and.down.text.horizontal", isOn: Binding { model.isVerticalText } set: { model.chooseVertical($0) }).help(L("Texto vertical"))
-            }
-            if model.isAddingText, model.hasChosenStyle {
-                Button(L("Usar la letra del texto cercano"), systemImage: "wand.and.stars") { model.followNearbyStyle() }.help(L("Usar la letra del texto cercano"))
+        Group {
+            if isCompact {
+                VStack(spacing: 4) {
+                    HStack(spacing: 4) { family; color }
+                    HStack(spacing: 8) { size; toggles }
+                }
+            } else {
+                HStack(spacing: 10) { family; size; toggles; color }
             }
         }
         .disabled(model.isEditing)
         .labelsHidden()
         .toggleStyle(.button)
         .labelStyle(.iconOnly)
+        // Con una letra mayor, no cabe a lo ancho ni en dos filas.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .floatingBar(RoundedRectangle(cornerRadius: 10))
         .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Formato del texto"))
+    }
+
+    private var family: some View {
+        Picker(L("Fuente"), selection: style.family) {
+            if format.family == nil { Text(L("Del documento")).tag(NewText.Family?.none) }
+            ForEach(NewText.Family.allCases, id: \.self) { Text($0.rawValue).tag(NewText.Family?.some($0)) }
+        }
+        .pickerWidth(150)
+    }
+
+    private var size: some View {
+        Picker(L("Tamaño"), selection: style.size) {
+            // El tamaño puede venir de una línea del documento y no estar en la lista.
+            ForEach(Set(Self.sizes + [format.size]).sorted(), id: \.self) { Text(Double($0), format: .number).tag($0) }
+        }
+        .pickerWidth(70)
+    }
+
+    private var color: some View {
+        Picker(L("Color"), selection: style.color) {
+            if format.color == nil { Text(L("Original")).tag(NewText.Color?.none) }
+            ForEach(NewText.Color.allCases, id: \.self) { Text($0.name).tag(NewText.Color?.some($0)) }
+        }
+        .pickerWidth(90)
+    }
+
+    @ViewBuilder private var toggles: some View {
+        Toggle(L("Negrita"), systemImage: "bold", isOn: style.isBold).keyboardShortcut("b").help(L("Negrita (⌘B)"))
+        Toggle(L("Cursiva"), systemImage: "italic", isOn: style.isItalic).keyboardShortcut("i").help(L("Cursiva (⌘I)"))
+        if model.isAddingText, model.offersVerticalText {
+            Toggle(L("Texto vertical"), systemImage: "arrow.up.and.down.text.horizontal", isOn: Binding { model.isVerticalText } set: { model.chooseVertical($0) }).help(L("Texto vertical"))
+        }
+        if model.isAddingText, model.hasChosenStyle {
+            Button(L("Usar la letra del texto cercano"), systemImage: "wand.and.stars") { model.followNearbyStyle() }.help(L("Usar la letra del texto cercano"))
+        }
     }
 
     private var style: Binding<TextFormat> { Binding { format } set: { new in Task { await model.setTextFormat(new) } } }
@@ -111,14 +135,15 @@ struct SplitSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(L("Dividir en varios PDF")).font(.headline)
             HStack {
-                TextField(L("Páginas por archivo"), value: $size, format: .number).frame(width: 60).multilineTextAlignment(.trailing)
-                Stepper(L("páginas por archivo"), value: $size, in: 1...max(1, pageCount - 1))
+                // El número va aparte: «1 páginas» estaría mal.
+                Text(L("Páginas por archivo")).accessibilityHidden(true)
+                Spacer(minLength: 8)
+                TextField(L("Páginas por archivo"), value: $size, format: .number).textFieldStyle(.roundedBorder).frame(width: 60).multilineTextAlignment(.trailing)
+                Stepper(L("Páginas por archivo"), value: $size, in: 1...max(1, pageCount - 1)).labelsHidden()
             }
             Text(isValid ? L("Se crearán \((pageCount + size - 1) / size) archivos en una carpeta nueva. El original no cambia.")
                          : L("Escribe un número entre 1 y \(pageCount - 1).")).foregroundStyle(.secondary)
-            HStack {
-                Spacer()
-                Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            SheetActions {
                 Button(L("Elegir carpeta…")) { [size] in
                     dismiss()
                     Task { await model.chooseFolderAndSplit(every: size) }
@@ -151,9 +176,7 @@ struct PhotoSheet: View {
             }
             Text(L("Cada foto ocupa una página, entera y sin deformar. El PDF no incluye el lugar donde se hicieron.")).font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Spacer()
-                Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            SheetActions {
                 Button(L("Crear")) { [paper] in
                     dismiss()
                     Task { await model.createPDF(from: request, paper: paper) }
@@ -198,6 +221,14 @@ struct Thumbnail: View {
 
 /// En el SDK 27, `@State` es una macro que necesita Xcode. Con este alias se usa el tipo directamente.
 typealias ViewState = SwiftUI.State
+
+extension View {
+    /// Fondo de las barras y avisos que flotan sobre la página. El borde y la sombra los separan del papel blanco.
+    func floatingBar(_ shape: some InsettableShape) -> some View {
+        background { shape.fill(.regularMaterial).shadow(color: .black.opacity(0.18), radius: 6, y: 2) }
+            .overlay { shape.strokeBorder(.separator, lineWidth: 0.5).allowsHitTesting(false) }
+    }
+}
 
 extension URL {
     var isPDF: Bool { UTType(filenameExtension: pathExtension) == .pdf }

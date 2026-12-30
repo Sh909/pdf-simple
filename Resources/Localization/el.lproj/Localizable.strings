@@ -14,6 +14,7 @@
 "Acerca de" = "Πληροφορίες";
 "Acerca de PDF Simple" = "Πληροφορίες για το PDF Εύκολα";
 "PDF Simple" = "PDF Εύκολα";
+"PDFium (binarios)" = "PDFium (δυαδικά αρχεία)";
 "Acercar" = "Μεγέθυνση";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "Επιπλέον, μειώνει τις εικόνες στα 150 πίξελ ανά ίντσα. Μόλις που φαίνεται.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "Επιπλέον, μειώνει τις εικόνες στα 96 πίξελ ανά ίντσα. Φαίνεται στη μεγέθυνση ή στην εκτύπωση.";
@@ -323,7 +324,6 @@
 "editado" = "επεξεργασμένο";
 "página %@" = "σελίδα %@";
 "páginas %@" = "σελίδες %@";
-"páginas por archivo" = "σελίδες ανά αρχείο";
 "qpdf (avisos)" = "qpdf (ειδοποιήσεις)";
 "«%@» no contiene ninguna página." = "Το «%@» δεν περιέχει καμία σελίδα.";
 "«%@» no es un PDF o está dañado." = "Το «%@» δεν είναι PDF ή έχει υποστεί ζημιά.";

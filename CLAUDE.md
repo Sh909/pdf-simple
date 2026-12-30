@@ -136,6 +136,8 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - Los archivos elegidos necesitan permiso: lee con `FileAccess.read` y escribe dentro de `withChosenFolder`.
 - Los selectores se abren con `Chooser`, que espera a que se cierre el menú o la hoja anterior.
 - Un aviso no aparece desde debajo de una hoja: cada pantalla lleva su `ModelAlerts`.
+- Las hojas usan `sheetBody` (opaca y ajustada a su contenido) y terminan en `SheetActions`. Las barras sobre la página llevan `floatingBar`: sin borde ni sombra no se ven sobre papel blanco.
+- Product > Archive de Xcode solo archiva el ejecutable suelto: el archivo que se puede validar lo crea `make-appstore.sh ios archivo`, con el identificador de la tienda (`com.angelf.pdfsimple`).
 - SwiftPM anota mal la versión del SDK; `make-ios-app.sh` la corrige con `vtool` o iOS usa el diseño antiguo.
 - Los tests son los mismos en Mac e iOS: lo propio de una plataforma va dentro de `#if os(…)`. Los táctiles (`TouchTests`) van en serie, dentro de `TouchInterface`.
 - No ejecutes a la vez los tests del Mac y los del simulador: con el equipo saturado fallan las esperas de la interfaz.

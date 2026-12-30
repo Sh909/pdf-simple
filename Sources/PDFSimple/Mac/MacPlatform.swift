@@ -11,6 +11,8 @@ import UniformTypeIdentifiers
     static var groupNotice: String { L("Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo.") + " " + L("Para cambiar solo una parte, vuelve a hacer clic en ella.") }
     static var recognizeHint: String { L("Para buscar en él, usa Página › Reconocer texto.") }
 
+    static let buttonSpacing: CGFloat = 8
+
     static func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
@@ -40,6 +42,22 @@ extension View {
     func sheetBody(width: CGFloat) -> some View { padding(20).frame(width: width) }
     func pickerWidth(_ width: CGFloat) -> some View { frame(width: width) }
     func onEscape(_ run: @escaping () -> Void) -> some View { onExitCommand(perform: run) }
+}
+
+/// Cancelar y aceptar, al pie de una hoja.
+struct SheetActions<Action: View>: View {
+    var hint: String?
+    @ViewBuilder let action: Action
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        HStack {
+            if let hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
+            Spacer()
+            Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            action
+        }
+    }
 }
 
 /// Unas pocas opciones, todas a la vista.

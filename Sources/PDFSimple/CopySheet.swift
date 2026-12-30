@@ -41,9 +41,7 @@ struct CopySheet: View {
                 Text(L("El autor de este PDF ha restringido su edición: la copia mantiene la misma protección.")).font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                Spacer()
-                Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            SheetActions {
                 Button(L("Elegir carpeta…")) { [options] in
                     dismiss()
                     Task { await model.chooseFolderAndSave(options: options) }

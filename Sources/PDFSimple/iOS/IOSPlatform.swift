@@ -15,6 +15,8 @@ import UniformTypeIdentifiers
     static var groupNotice: String { L("Este contenido está agrupado dentro del PDF. Desagrúpalo para poder editarlo.") + " " + L("Para cambiar solo una parte, tócala otra vez.") }
     static var recognizeHint: String { L("Para buscar en él, usa Reconocer texto, en el menú Página.") }
 
+    static let buttonSpacing: CGFloat = 20
+
     static func copy(_ text: String) { UIPasteboard.general.string = text }
     static func selectAll() { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
     static let isShiftPressed = false
@@ -29,13 +31,46 @@ import UniformTypeIdentifiers
 extension View {
     /// Márgenes de una hoja. Se puede desplazar: con el teclado abierto o letra grande no siempre cabe.
     func sheetBody(width: CGFloat) -> some View {
-        ScrollView { padding(20).frame(maxWidth: 560) }
-            .scrollBounceBehavior(.basedOnSize)
-            .presentationDetents([.medium, .large])
+        modifier(FittedSheet())
     }
     /// En un iPhone el sitio es justo: cada menú ocupa lo que necesita.
     func pickerWidth(_ width: CGFloat) -> some View { fixedSize() }
     func onEscape(_ run: @escaping () -> Void) -> some View { self }
+}
+
+/// Hoja tan alta como su contenido, y opaca: con la página detrás, el texto no se lee bien.
+private struct FittedSheet: ViewModifier {
+    @ViewState private var height: CGFloat = 400
+
+    func body(content: Content) -> some View {
+        ScrollView {
+            content.padding(20).padding(.top, 8).frame(maxWidth: 560)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
+    }
+}
+
+/// Cancelar y aceptar, al pie de una hoja. Uno encima del otro si no caben.
+struct SheetActions<Action: View>: View {
+    /// Solo se enseña en el Mac: es un atajo de teclado.
+    var hint: String?
+    @ViewBuilder let action: Action
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { Spacer(minLength: 0); cancel; main }
+            VStack(alignment: .trailing, spacing: 12) { main; cancel }.frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .lineLimit(1).controlSize(.large).padding(.top, 4)
+    }
+
+    private var cancel: some View { Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.bordered) }
+    private var main: some View { action.buttonStyle(.borderedProminent) }
 }
 
 /// Unas pocas opciones en un menú, con su título encima.

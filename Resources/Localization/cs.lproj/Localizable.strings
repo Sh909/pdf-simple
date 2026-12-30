@@ -14,6 +14,7 @@
 "Acerca de" = "O aplikaci";
 "Acerca de PDF Simple" = "O aplikaci PDF Snadno";
 "PDF Simple" = "PDF Snadno";
+"PDFium (binarios)" = "PDFium (binární soubory)";
 "Acercar" = "Přiblížit";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "Navíc zmenší obrázky na 150 pixelů na palec. Téměř nepostřehnutelné.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "Navíc zmenší obrázky na 96 pixelů na palec. Viditelné při zvětšení nebo tisku.";
@@ -323,7 +324,6 @@
 "editado" = "upravený";
 "página %@" = "stránka %@";
 "páginas %@" = "stránky %@";
-"páginas por archivo" = "stránek na soubor";
 "qpdf (avisos)" = "qpdf (oznámení)";
 "«%@» no contiene ninguna página." = "Soubor „%@“ neobsahuje žádné stránky.";
 "«%@» no es un PDF o está dañado." = "Soubor „%@“ není PDF nebo je poškozený.";

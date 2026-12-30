@@ -16,8 +16,8 @@ La app está preparada, pero no hay nada subido. Aquí está lo que falta, en or
 
 ## 1. Decisiones
 
-- **Identificador.** Ahora es `local.pdfsimple.app`, y no se puede cambiar una vez publicada. Conviene uno propio, por ejemplo `io.github.sh909.pdfsimple`. Con el mismo en Mac, iPhone y iPad es una sola compra. El script usa el del perfil: no hay que tocar el código.
-  - Con un identificador nuevo, la app de la tienda no comparte firma guardada ni preferencias con la de GitHub, y las dos pueden convivir.
+- **Identificador.** `com.angelf.pdfsimple`, el mismo en Mac, iPhone y iPad: así es una sola compra. No se puede cambiar una vez publicada. Lo pone `make-appstore.sh`; la app de GitHub conserva `local.pdfsimple.app`.
+  - Por eso la app de la tienda no comparte firma guardada ni preferencias con la de GitHub, y las dos pueden convivir.
 - **Nombre.** El de la ficha es más largo que el de la app («PDF Simple: Editar y Firmar»), para que aparezca al buscar «editar PDF». «Simple» se adapta a cada idioma («PDF Ease», «PDF Leicht», «シンプルPDF»…). Es el mismo nombre que se ve en el dispositivo (`InfoPlist.strings` y `L("PDF Simple")`): si cambias uno, cambia los dos. Si está ocupado, solo se sabe al crear la ficha: cambia lo que va detrás de los dos puntos.
 - **Precio** y países.
 - **Nombre del vendedor.** Con una cuenta individual, la tienda enseña tu nombre legal.
@@ -62,6 +62,15 @@ scripts/make-appstore.sh ios  ios.mobileprovision
 ```
 
 Sin perfil hacen un ensayo: todo menos la firma de distribución. Sube los dos paquetes con [Transporter](https://apps.apple.com/app/transporter/id1450874784), que los comprueba antes de enviarlos. Cada subida necesita un `CFBundleVersion` mayor que la anterior, en los dos `Info.plist`.
+
+**Con Xcode, sin crear perfiles a mano.** No uses Product > Archive: al ser un paquete de Swift, solo archiva el ejecutable suelto, y Xcode no deja validarlo. Este script crea el archivo completo:
+
+```sh
+scripts/make-appstore.sh ios archivo
+open "build/appstore/ios/PDF Simple.xcarchive"
+```
+
+El identificador debe coincidir con el de la ficha. Se abre en el Organizador (Window > Organizer), con **Validate App** y **Distribute App**; Xcode pone la firma de distribución. Para el Mac, cambia `ios` por `mac`.
 
 Guarda las carpetas `.dSYM` de `build/appstore`: sirven para leer los informes de cierres de esa versión.
 

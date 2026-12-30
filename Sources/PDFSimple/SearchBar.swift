@@ -24,6 +24,8 @@ struct SearchBar: View {
             Button(L("Listo")) { search.close() }.labelStyle(.titleOnly).fixedSize()
         }
         .labelStyle(.iconOnly)
+        // Con una letra mayor, el número de resultados no cabe en un iPhone.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(.bar)
         .overlay(alignment: .bottom) { Divider() }

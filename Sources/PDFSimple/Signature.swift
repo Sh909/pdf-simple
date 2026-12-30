@@ -131,17 +131,14 @@ struct SignatureSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L("Tu firma")).font(.headline)
             pad
-            HStack {
-                Picker(L("Tinta"), selection: $ink) { ForEach(Ink.allCases, id: \.self) { Text($0.name).tag($0) } }.pickerStyle(.segmented).fixedSize()
-                Spacer()
-                Button(L("Usar una foto…")) { Task { await choosePhoto() } }
-                Button(L("Borrar")) { strokes = []; photo = nil; problem = nil }.disabled(isEmpty)
+            // Con letra grande o en un iPhone pequeño, los botones van debajo.
+            ViewThatFits(in: .horizontal) {
+                HStack { inks; Spacer(); padButtons }
+                VStack(alignment: .leading, spacing: 12) { inks; padButtons }
             }
             Toggle(Platform.keepSignature, isOn: $saves)
             Text(problem ?? L("Es la imagen de tu firma, no una firma digital con certificado.")).font(.callout).foregroundStyle(problem == nil ? .secondary : Color.red)
-            HStack {
-                Spacer()
-                Button(L("Cancelar"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            SheetActions {
                 Button(L("Añadir firma")) { [saves] in
                     guard let png else { return }
                     dismiss()
@@ -155,6 +152,18 @@ struct SignatureSheet: View {
 
     private var isEmpty: Bool { strokes.isEmpty && photo == nil }
     private var png: Data? { photo.map { SignatureImage.png(photo: $0, color: ink.color) } ?? SignatureImage.png(strokes: strokes, color: ink.color) }
+
+    private var inks: some View {
+        Picker(L("Tinta"), selection: $ink) { ForEach(Ink.allCases, id: \.self) { Text($0.name).tag($0) } }.pickerStyle(.segmented).fixedSize()
+    }
+
+    private var padButtons: some View {
+        HStack(spacing: Platform.buttonSpacing) {
+            Button(L("Usar una foto…")) { Task { await choosePhoto() } }
+            Button(L("Borrar")) { strokes = []; photo = nil; problem = nil }.disabled(isEmpty)
+        }
+        .lineLimit(1).fixedSize()
+    }
 
     private var pad: some View {
         ZStack {

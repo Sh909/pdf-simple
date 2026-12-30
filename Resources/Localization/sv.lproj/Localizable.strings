@@ -14,6 +14,7 @@
 "Acerca de" = "Om";
 "Acerca de PDF Simple" = "Om PDF Enkelt";
 "PDF Simple" = "PDF Enkelt";
+"PDFium (binarios)" = "PDFium (binärfiler)";
 "Acercar" = "Zooma in";
 "Además, baja las imágenes a 150 puntos por pulgada. Apenas se nota." = "Sänker också bilder till 150 pixlar per tum. Märks knappt.";
 "Además, baja las imágenes a 96 puntos por pulgada. Se nota al ampliar o imprimir." = "Sänker också bilder till 96 pixlar per tum. Märks när du zoomar in eller skriver ut.";
@@ -323,7 +324,6 @@
 "editado" = "redigerad";
 "página %@" = "sida %@";
 "páginas %@" = "sidor %@";
-"páginas por archivo" = "sidor per fil";
 "qpdf (avisos)" = "qpdf (meddelanden)";
 "«%@» no contiene ninguna página." = "”%@” innehåller inga sidor.";
 "«%@» no es un PDF o está dañado." = "”%@” är inte en PDF eller är skadad.";

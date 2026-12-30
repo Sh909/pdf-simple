@@ -132,19 +132,19 @@ struct MainView: View {
                 }
                 Button(L("Cancelar"), role: .cancel) { model.cancelRecognition() }.keyboardShortcut(.cancelAction)
             }
-            .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .padding(20).floatingBar(RoundedRectangle(cornerRadius: 12))
         } else if let split = model.splitProgress {
             VStack(spacing: 12) {
                 ProgressView(L("\(split.done) de \(split.total) archivos"), value: Double(split.done), total: Double(split.total)).frame(width: 220)
                 Button(L("Cancelar"), role: .cancel) { model.cancelSplit() }.keyboardShortcut(.cancelAction)
             }
-            .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .padding(20).floatingBar(RoundedRectangle(cornerRadius: 12))
         } else if let photos = model.photoProgress {
             VStack(spacing: 12) {
                 ProgressView(L("\(photos.done) de \(photos.total) fotos"), value: Double(photos.done), total: Double(photos.total)).frame(width: 220)
                 Button(L("Cancelar"), role: .cancel) { model.cancelPhotos() }.keyboardShortcut(.cancelAction)
             }
-            .padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .padding(20).floatingBar(RoundedRectangle(cornerRadius: 12))
         } else if model.isLoading || model.isSaving || model.isOpeningPart || (model.isAddingFiles && model.passwordRequest == nil) {
             ProgressView().controlSize(.large)
         }
@@ -176,7 +176,7 @@ struct MainView: View {
                 if model.selection?.element.kind == .group { Button(L("Desagrupar")) { Task { await model.ungroupSelection() } }.disabled(!model.canUngroup) }
             }
                 .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(.regularMaterial, in: Capsule()).padding(.bottom, 16)
+                .floatingBar(Capsule()).padding(.bottom, 16)
         }
     }
 
