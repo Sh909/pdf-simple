@@ -211,8 +211,9 @@ struct Thumbnail: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L("Página \(number)"))
-        // Se dibuja al aparecer y se cancela si se pasa de largo.
-        .task(id: document.thumbnailKey(page), priority: .utility) {
+        // Se dibuja al aparecer y se cancela si se pasa de largo. Va detrás de la página que se ve,
+        // pero no con prioridad «utility»: con el equipo ocupado, el sistema la deja esperando.
+        .task(id: document.thumbnailKey(page), priority: .medium) {
             // Mientras se dibuja la versión nueva sigue a la vista la anterior.
             if let new = await document.thumbnail(page, pixelWidth: Self.width * displayScale) { image = new }
         }
