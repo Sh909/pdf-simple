@@ -147,7 +147,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 
 - Todo texto que se ve va en español dentro de `L("…")`; ese texto es la clave. Tradúcelo en los 18 `Resources/Localization/*.lproj/Localizable.strings`: `LanguageTests` falla si falta o sobra alguno. Identificadores del código en inglés.
 - No compongas frases uniendo trozos traducidos ni metas nombres con género o caso en un hueco: escribe frases enteras.
-- Si la app empieza a usar datos, permisos o red, actualiza `PrivacyInfo.xcprivacy`, `AppStore.entitlements`, `docs/privacidad.md` y la política de la web (`tools/pdf-privacy` en `Sh909.github.io`, 17 idiomas).
+- Si la app empieza a usar datos, permisos o red, actualiza `PrivacyInfo.xcprivacy`, `AppStore.entitlements`, `docs/privacidad.md` y la política de la web (`tools/pdf-privacy` en `Sh909.github.io`, 19 idiomas).
 - Traduce según el sitio donde sale el texto y con el término que use Apple en ese idioma (`.loctable` de AppKit, PDFKit y Vista Previa). Ojo con lo ambiguo: «marcar» no es «mostrar», y en japonés y coreano «3 páginas» no puede leerse «página 3».
 - En polaco, checo y rumano, los números van fuera de la frase («Usuń strony (5)») para no depender del plural.
 - Sin `try!` ni desempaquetados forzados fuera de los tests.
