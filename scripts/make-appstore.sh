@@ -2,7 +2,7 @@
 # Prepara los paquetes para la App Store en build/appstore. No sube nada.
 #   scripts/make-appstore.sh mac [perfil.provisionprofile]    PDF Simple.pkg
 #   scripts/make-appstore.sh ios [perfil.mobileprovision]     PDF Simple.ipa
-#   scripts/make-appstore.sh mac|ios archivo                  PDF Simple.xcarchive, para validarlo y subirlo con el Organizador de Xcode
+#   scripts/make-appstore.sh mac|ios archivo                  un .xcarchive, para subirlo con xcodebuild o con el Organizador de Xcode
 # Con un perfil de distribución de la App Store, firma con «Apple Distribution» y «3rd Party Mac Developer Installer»
 # (se cambian con IDENTIDAD e INSTALADOR). El identificador lo decide el perfil. Sin perfil hace un ensayo: comprueba todo,
 # pero el resultado no se puede subir. Instrucciones completas: AppStore/GUIA.md.
@@ -108,7 +108,9 @@ else
 fi
 
 if [ -n "$ARCHIVO" ]; then
-  RESULT="$OUT/PDF Simple.xcarchive"; LIST="$RESULT/Info.plist"
+  # Un nombre distinto para cada plataforma y compilación: Xcode recuerda por la ruta si un archivo es de Mac o de iOS, y si se repite los confunde.
+  NAME="PDF Simple $([ "$KIND" = mac ] && echo Mac || echo iPhone-iPad) $(plutil -extract CFBundleShortVersionString raw "$INFO") ($(plutil -extract CFBundleVersion raw "$INFO"))"
+  RESULT="$OUT/$NAME.xcarchive"; LIST="$RESULT/Info.plist"
   mkdir -p "$RESULT/Products/Applications" "$RESULT/dSYMs"
   ditto "$APP" "$RESULT/Products/Applications/PDF Simple.app"; cp -R "$DSYM" "$RESULT/dSYMs/PDF Simple.app.dSYM"
   # PDFium llega compilado y sin su dSYM, y Xcode avisa al validar. Este solo lleva los nombres de sus funciones, sin líneas de código.
@@ -116,7 +118,7 @@ if [ -n "$ARCHIVO" ]; then
   xcrun dsymutil "$BINARY" -o "$RESULT/dSYMs/$(basename "$LIBRARY").dSYM" 2>"$TMP/dsymutil.log" || { tail -5 "$TMP/dsymutil.log" >&2; fail "los símbolos de PDFium"; }
   uuids() { xcrun dwarfdump --uuid "$@" | awk '{print $2}' | sort; }
   [ "$(uuids "$EXE" "$BINARY")" = "$(uuids "$RESULT"/dSYMs/*.dSYM)" ] || fail "los símbolos no corresponden a los ejecutables"
-  $BUDDY -c 'Add :ArchiveVersion integer 2' -c "Add :CreationDate date $(LC_ALL=C date)" -c "Add :Name string PDF Simple $([ "$KIND" = mac ] && echo Mac || echo iPhone-iPad) $(date +%H.%M)" -c 'Add :SchemeName string PDFSimple' \
+  $BUDDY -c 'Add :ArchiveVersion integer 2' -c "Add :CreationDate date $(LC_ALL=C date)" -c "Add :Name string $NAME" -c 'Add :SchemeName string PDFSimple' \
     -c 'Add :ApplicationProperties:ApplicationPath string Applications/PDF Simple.app' -c "Add :ApplicationProperties:CFBundleIdentifier string $ID" \
     -c "Add :ApplicationProperties:CFBundleShortVersionString string $(plutil -extract CFBundleShortVersionString raw "$INFO")" \
     -c "Add :ApplicationProperties:CFBundleVersion string $(plutil -extract CFBundleVersion raw "$INFO")" \

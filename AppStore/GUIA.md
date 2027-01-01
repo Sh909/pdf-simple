@@ -68,10 +68,16 @@ Sin perfil hacen un ensayo: todo menos la firma de distribución. Sube los dos p
 
 ```sh
 scripts/make-appstore.sh ios archivo
-open "build/appstore/ios/PDF Simple.xcarchive"
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -exportArchive \
+  -archivePath build/appstore/ios/*.xcarchive -exportPath build/appstore/ios/subida \
+  -exportOptionsPlist AppStore/subir.plist
 ```
 
-El identificador debe coincidir con el de la ficha. Se abre en el Organizador (Window > Organizer), con **Validate App** y **Distribute App**; Xcode pone la firma de distribución. Para el Mac, cambia `ios` por `mac`.
+La segunda orden **sube la compilación a App Store Connect**, pero no la envía a revisión. Usa la cuenta abierta en Xcode, que pone la firma de distribución y el perfil. Termina con «Upload succeeded». Para el Mac, cambia `ios` por `mac`. Después, espera a que Apple la procese y elígela en la ficha de cada plataforma.
+
+El identificador debe coincidir con el de la ficha. Si hay varios certificados «Apple Development» en el llavero, indica cuál usar con `IDENTIDAD="nombre completo"` delante del script.
+
+También se puede subir con el Organizador: `open build/appstore/ios/*.xcarchive` y **Distribute App**. No cambies el nombre del archivo ni lo reutilices: Xcode recuerda por la ruta si es de Mac o de iOS, y si los confunde pide `embedded.mobileprovision` a la app de Mac o rechaza la firma de la de iPhone. Si ocurre, cierra Xcode y vuelve a abrirlo.
 
 Guarda las carpetas `.dSYM` de `build/appstore`: sirven para leer los informes de cierres de esa versión.
 
