@@ -94,6 +94,21 @@ enum TextRecognizer {
         }
     }
 
+    /// Los que el lector conoce, en el orden pedido. La escritura cuenta: «zh-Hant-TW» es chino tradicional, no el primer chino de la lista.
+    static func languages(for preferred: [String], among known: [String]) -> [String] {
+        var languages: [String] = []
+        for wanted in preferred {
+            let language = Locale(identifier: wanted).language
+            func matches(_ name: String, script: Bool) -> Bool {
+                let other = Locale(identifier: name).language
+                return other.languageCode == language.languageCode && (!script || other.script == language.script)
+            }
+            if let found = known.first(where: { $0 == wanted }) ?? known.first(where: { matches($0, script: true) }) ?? known.first(where: { matches($0, script: false) }),
+               !languages.contains(found) { languages.append(found) }
+        }
+        return languages
+    }
+
     private static func read(_ image: CGImage, size: CGSize) throws -> [RecognizedWord] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
@@ -101,12 +116,7 @@ enum TextRecognizer {
         request.automaticallyDetectsLanguage = true
         // Los del usuario primero; el español y el inglés, siempre.
         let known = (try? request.supportedRecognitionLanguages()) ?? []
-        var languages: [String] = []
-        for wanted in Locale.preferredLanguages + ["es", "en"] {
-            let code = wanted.split(separator: "-")[0]
-            if let found = known.first(where: { $0 == wanted }) ?? known.first(where: { $0.split(separator: "-")[0] == code }), !languages.contains(found) { languages.append(found) }
-        }
-        request.recognitionLanguages = languages
+        request.recognitionLanguages = languages(for: Locale.preferredLanguages + ["es", "en"], among: known)
         try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
 
         return (request.results ?? []).flatMap { line -> [RecognizedWord] in

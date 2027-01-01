@@ -22,6 +22,6 @@ OCH DESSUTOM
 • Skapa en PDF av bilder
 • Läs en eller två sidor i taget, sök, skriv ut och minska filstorleken
 • Vertikal japansk text
-• 17 språk och stöd för VoiceOver
+• 19 språk och stöd för VoiceOver
 
 Vissa PDF-filer innehåller delar som inte kan ändras säkert. Då meddelar appen det och lämnar dokumentet som det var. Signaturen är en bild, inte en digital signatur med certifikat.

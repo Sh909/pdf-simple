@@ -11,9 +11,9 @@ La app está preparada, pero no hay nada subido. Aquí está lo que falta, en or
 | Manifiesto de privacidad | `Resources/PrivacyInfo.xcprivacy` |
 | Política de privacidad, enlazada desde la app | `docs/privacidad.md` |
 | Política de privacidad en la web, en 17 idiomas, enlazada desde la ficha | `https://sh909.github.io/pdf-simple/privacy.html`; textos en `tools/pdf-privacy` del repositorio de la web |
-| 22 fichas: los 17 idiomas de la app y las variantes de Brasil, México, Canadá (inglés y francés) y Reino Unido | `AppStore/metadata` |
+| 25 fichas: los 19 idiomas de la app y las variantes de Brasil, México, Canadá (inglés y francés), Reino Unido y Australia (también para Nueva Zelanda) | `AppStore/metadata` |
 | Notas para la revisión | `AppStore/notas-revision.txt` |
-| Capturas de las 22 fichas, 8 por dispositivo (las de Canadá en inglés son las de Estados Unidos) | `build/appstore/capturas` (fuera de git) |
+| Capturas de las 25 fichas, 8 por dispositivo (las de Canadá en inglés son las de Estados Unidos) | `build/appstore/capturas` (fuera de git) |
 
 ## 1. Decisiones
 

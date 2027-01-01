@@ -31,7 +31,7 @@ Sources/PDFSimple/    App: modelo y vistas comunes
 Sources/Phase0/       Prueba técnica; su código pasará a PDFEngine
 Tests/
 Resources/            Info.plist, icono, fuentes, traducciones (Localization), privacidad y permisos de la App Store
-AppStore/             Guía para publicar, 22 fichas (17 idiomas y 5 variantes de país) y notas para la revisión
+AppStore/             Guía para publicar, 25 fichas (19 idiomas y 6 variantes de país) y notas para la revisión
 Vendor/               PDFium y qpdf; lo generan los scripts, no se edita
 scripts/              Descarga, compilación, tests y empaquetado
 ```
@@ -126,6 +126,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 - El campo de búsqueda convive con los menús: ⌘Z actúa sobre él si tiene el cursor (`isTyping`).
 - El idioma lo lleva `LanguageSettings`: el elegido en la app, el principal del dispositivo o inglés. Usa `L`, no `Text("…")` a secas.
 - La app tiene un nombre en cada idioma («PDF Ease» en inglés): en pantalla, `L("PDF Simple")`. Las carpetas, el ejecutable y el `.app` se llaman siempre `PDF Simple`: en el Mac, el Finder solo traduce el nombre si coinciden.
+- Del chino solo está el tradicional (`zh-Hant`): el simplificado se ve en inglés. Para reconocer texto cuenta la escritura, no solo el idioma (`TextRecognizer.languages`).
 - El idioma puede cambiar con la app abierta: no guardes un texto de `L` en un `static let` ni fuera de una vista sin rehacerlo al cambiar.
 - Una orden puede llegar con otro cambio en marcha: antes de guardar, aplicar lo escrito o cerrar, espera con `finishChange()`. Para saber si se puede cerrar, `isUnresolved`.
 - Un diálogo borra su petición al cerrarse, antes de ejecutar tareas del botón: pasa los datos al botón.
@@ -144,7 +145,7 @@ scripts/make-ios-app.sh   # genera la app de iPhone y iPad en build/ios (simulad
 
 ## Convenciones
 
-- Todo texto que se ve va en español dentro de `L("…")`; ese texto es la clave. Tradúcelo en los 16 `Resources/Localization/*.lproj/Localizable.strings`: `LanguageTests` falla si falta o sobra alguno. Identificadores del código en inglés.
+- Todo texto que se ve va en español dentro de `L("…")`; ese texto es la clave. Tradúcelo en los 18 `Resources/Localization/*.lproj/Localizable.strings`: `LanguageTests` falla si falta o sobra alguno. Identificadores del código en inglés.
 - No compongas frases uniendo trozos traducidos ni metas nombres con género o caso en un hueco: escribe frases enteras.
 - Si la app empieza a usar datos, permisos o red, actualiza `PrivacyInfo.xcprivacy`, `AppStore.entitlements`, `docs/privacidad.md` y la política de la web (`tools/pdf-privacy` en `Sh909.github.io`, 17 idiomas).
 - Traduce según el sitio donde sale el texto y con el término que use Apple en ese idioma (`.loctable` de AppKit, PDFKit y Vista Previa). Ojo con lo ambiguo: «marcar» no es «mostrar», y en japonés y coreano «3 páginas» no puede leerse «página 3».

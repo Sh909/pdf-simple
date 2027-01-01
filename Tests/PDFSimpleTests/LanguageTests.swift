@@ -65,8 +65,9 @@ private func literals(_ source: String) -> [(text: String, isLocalized: Bool, li
         let cases: [([String], Language)] = [
             (["es-ES", "en"], .spanish), (["es-419"], .spanish), (["pt-BR"], .portuguese), (["de-AT"], .german), (["fr-CA"], .french), (["ja-JP"], .japanese),
             (["ko"], .korean), (["el-GR"], .greek), (["nb-NO"], .norwegian), (["nn-NO"], .norwegian), (["no"], .norwegian), (["sv-SE"], .swedish), (["sv-FI", "fi"], .swedish), (["fi-FI"], .finnish), (["en-GB"], .english),
+            (["zh-Hant-TW"], .traditionalChinese), (["zh-TW"], .traditionalChinese), (["zh-HK"], .traditionalChinese), (["zh-Hant-HK", "en"], .traditionalChinese), (["yue-Hant-HK"], .traditionalChinese), (["vi-VN"], .vietnamese),
             // Si el principal no está, inglés, aunque el segundo sí esté.
-            (["zh-Hans-CN", "es-ES"], .english), (["ar"], .english), (["tr-TR", "de"], .english), ([], .english),
+            (["zh-Hans-CN", "es-ES"], .english), (["zh-CN"], .english), (["zh-Hans-HK"], .english), (["ar"], .english), (["tr-TR", "de"], .english), ([], .english),
         ]
         for (preferred, language) in cases { #expect(Language(preferred: preferred) == language, "\(preferred)") }
     }
@@ -74,7 +75,7 @@ private func literals(_ source: String) -> [(text: String, isLocalized: Bool, li
     /// La lista de Info.plist, la del código y las carpetas son la misma, y el inglés es el idioma por defecto.
     @Test(arguments: ["Info.plist", "iOS/Info.plist"]) func theAppDeclaresItsLanguages(file: String) throws {
         let info = try #require(NSDictionary(contentsOf: project.appendingPathComponent("Resources/" + file))), all = Set(Language.allCases.map(\.rawValue))
-        #expect(all.count == 17)
+        #expect(all.count == 19)
         #expect(info["CFBundleDevelopmentRegion"] as? String == "en")
         #expect(Set(info["CFBundleLocalizations"] as? [String] ?? []) == all)
         #expect(Set(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".lproj") }.map { String($0.dropLast(6)) }) == all)
@@ -180,7 +181,7 @@ private func literals(_ source: String) -> [(text: String, isLocalized: Bool, li
     }
     #endif
 
-    @Test func languagesAreListedByTheirOwnName() { #expect(Set(Language.allCases.map(\.name)).count == 17) }
+    @Test func languagesAreListedByTheirOwnName() { #expect(Set(Language.allCases.map(\.name)).count == 19) }
 
     /// Un texto guardado en una constante no cambiaría con el idioma.
     @Test func noTextIsFrozen() throws {

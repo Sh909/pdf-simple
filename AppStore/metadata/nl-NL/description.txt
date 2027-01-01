@@ -22,6 +22,6 @@ EN OOK
 • Maak een pdf van foto’s
 • Lees een of twee pagina’s tegelijk, zoek, print en maak het bestand kleiner
 • Verticale Japanse tekst
-• 17 talen en ondersteuning voor VoiceOver
+• 19 talen en ondersteuning voor VoiceOver
 
 Sommige pdf’s bevatten onderdelen die niet veilig gewijzigd kunnen worden. De app laat je dat dan weten en laat het document zoals het was. De handtekening is een afbeelding, geen digitale handtekening met certificaat.

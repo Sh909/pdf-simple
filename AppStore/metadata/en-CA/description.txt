@@ -22,6 +22,6 @@ AND ALSO
 • Create a PDF from photos
 • Read one or two pages at a time, search, print and reduce file size
 • Japanese vertical text
-• 17 languages and VoiceOver support
+• 19 languages and VoiceOver support
 
 Some PDFs contain elements that can’t be changed safely. In that case, the app tells you and leaves the document as it was. The signature is an image, not a certificate-based digital signature.

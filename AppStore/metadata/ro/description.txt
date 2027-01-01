@@ -22,6 +22,6 @@ CONFIDENȚIALITATE
 • Creează un PDF din poze
 • Citește câte una sau două pagini, caută, tipărește și redu dimensiunea fișierului
 • Text vertical japonez
-• 17 limbi și compatibilitate cu VoiceOver
+• 19 limbi și compatibilitate cu VoiceOver
 
 Unele PDF-uri conțin elemente care nu pot fi modificate în siguranță. În acest caz, aplicația te anunță și lasă documentul așa cum era. Semnătura este o imagine, nu o semnătură digitală cu certificat.

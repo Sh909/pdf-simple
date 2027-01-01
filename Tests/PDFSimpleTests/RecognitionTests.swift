@@ -43,6 +43,15 @@ private func recognize(_ engine: PDFEngine, _ pages: [Int]? = nil) async throws 
 }
 
 @Suite struct RecognitionEngineTests {
+    /// El chino tradicional no debe leerse como simplificado, aunque el lector enumere antes el otro.
+    @Test func readsInTheScriptOfTheDevice() {
+        let known = ["en-US", "es-ES", "zh-Hans", "zh-Hant", "yue-Hans", "yue-Hant", "vi-VT"]
+        for (preferred, expected) in [("zh-Hant-TW", "zh-Hant"), ("zh-TW", "zh-Hant"), ("zh-HK", "zh-Hant"), ("zh-Hans-CN", "zh-Hans"), ("yue-Hant-HK", "yue-Hant"), ("vi-VN", "vi-VT"), ("es-MX", "es-ES")] {
+            #expect(TextRecognizer.languages(for: [preferred, "en"], among: known) == [expected, "en-US"])
+        }
+        #expect(TextRecognizer.languages(for: ["ca-ES", "es", "es-MX"], among: known) == ["es-ES"])
+    }
+
     @Test(arguments: [0.0, 2.0]) func readsAScanWithoutChangingHowItLooks(angle: Double) async throws {
         let engine = try await PDFEngine(data: scanPDF([scanned(sentences, angle: angle)])), done = try await recognize(engine)
         #expect(done.found == [0] && done.read == 1)

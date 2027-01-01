@@ -30,7 +30,7 @@
 - **Deshacer y rehacer** todos los cambios, y uso con teclado.
 - **Recuperar los cambios** sin guardar si la app se cierra de golpe.
 - PDF con contraseña, y avisos para los firmados y los escaneados.
-- **17 idiomas:** español, inglés, portugués, italiano, francés, alemán, griego, neerlandés, danés, noruego, sueco, finés, polaco, checo, rumano, japonés y coreano. Usa el de tu dispositivo (si no está, inglés) o el que elijas en la app.
+- **19 idiomas:** español, inglés, portugués, italiano, francés, alemán, griego, neerlandés, danés, noruego, sueco, finés, polaco, checo, rumano, japonés, coreano, chino tradicional y vietnamita. Usa el de tu dispositivo (si no está, inglés) o el que elijas en la app.
 
 ## En qué se diferencia
 

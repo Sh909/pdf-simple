@@ -22,6 +22,6 @@ AUSSERDEM
 • Ein PDF aus Fotos erstellen
 • Eine oder zwei Seiten gleichzeitig lesen, suchen, drucken und die Dateigröße reduzieren
 • Vertikaler japanischer Text
-• 17 Sprachen und VoiceOver-Unterstützung
+• 19 Sprachen und VoiceOver-Unterstützung
 
 Manche PDFs enthalten Elemente, die sich nicht sicher ändern lassen. Dann informiert dich die App und lässt das Dokument, wie es war. Die Unterschrift ist ein Bild, keine digitale Signatur mit Zertifikat.

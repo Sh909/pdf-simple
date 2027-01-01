@@ -22,6 +22,6 @@ A TAKŻE
 • Twórz PDF ze zdjęć
 • Czytaj jedną lub dwie strony naraz, szukaj, drukuj i zmniejszaj rozmiar pliku
 • Japoński tekst pionowy
-• 17 języków i obsługa VoiceOver
+• 19 języków i obsługa VoiceOver
 
 Niektóre pliki PDF zawierają elementy, których nie można bezpiecznie zmienić. Aplikacja informuje o tym i pozostawia dokument bez zmian. Podpis jest obrazkiem, a nie podpisem cyfrowym z certyfikatem.

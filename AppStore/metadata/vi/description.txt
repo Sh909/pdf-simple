@@ -1,0 +1,27 @@
+Chỉnh sửa PDF trên iPhone, iPad và Mac: sửa văn bản, đổi hình ảnh, ký hợp đồng, điền biểu mẫu và che dữ liệu. Dùng được khi không có mạng, không cần tài khoản.
+
+PDF Đơn Giản sửa chính nội dung bên trong PDF của bạn: văn bản, hình ảnh và các trang. Ứng dụng không dùng ô trắng để che và không biến trang thành ảnh. Ứng dụng luôn lưu một bản sao, nên bản gốc vẫn giữ nguyên.
+
+CHỈNH SỬA
+• Thay đổi, di chuyển, xóa hoặc thêm văn bản, với phông chữ, cỡ và màu tùy chọn
+• Thêm, thay thế, di chuyển và đổi kích cỡ hình ảnh
+• Sắp xếp lại, xoay, xóa, trích xuất và gộp trang, hoặc tách một PDF
+
+XEM LẠI VÀ KÝ
+• Tô sáng, gạch chân, thêm ghi chú, mũi tên, hình và con dấu
+• Điền biểu mẫu
+• Ký bằng chữ ký tay của bạn
+
+QUYỀN RIÊNG TƯ
+• Che văn bản hoặc vùng: nội dung bị xóa khỏi tệp chứ không chỉ bị che đi
+• Bảo vệ bản sao bằng mật khẩu
+• Không tài khoản, không quảng cáo, không theo dõi. Tài liệu không rời khỏi thiết bị của bạn
+
+NGOÀI RA
+• Nhận dạng văn bản trên trang được quét (OCR), với các ngôn ngữ mà hệ thống hỗ trợ
+• Tạo PDF từ ảnh
+• Đọc một hoặc hai trang cùng lúc, tìm kiếm, in và giảm dung lượng tệp
+• Văn bản dọc tiếng Nhật
+• 19 ngôn ngữ và hỗ trợ VoiceOver
+
+Một số PDF có nội dung không thể thay đổi một cách an toàn. Khi đó, ứng dụng sẽ báo cho bạn và giữ nguyên tài liệu. Chữ ký là hình ảnh, không phải chữ ký số có chứng thư.

@@ -22,6 +22,6 @@ OG DESUDEN
 • Opret en PDF med fotos
 • Læs en eller to sider ad gangen, søg, udskriv, og gør filen mindre
 • Lodret japansk tekst
-• 17 sprog og understøttelse af VoiceOver
+• 19 sprog og understøttelse af VoiceOver
 
 Nogle PDF’er indeholder elementer, der ikke kan ændres sikkert. I så fald giver appen besked og lader dokumentet være, som det var. Underskriften er et billede, ikke en digital signatur med certifikat.

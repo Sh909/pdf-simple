@@ -22,6 +22,6 @@ OG I TILLEGG
 • Lag en PDF av bilder
 • Les én eller to sider om gangen, søk, skriv ut og reduser filstørrelsen
 • Vertikal japansk tekst
-• 17 språk og støtte for VoiceOver
+• 19 språk og støtte for VoiceOver
 
 Noen PDF-er inneholder elementer som ikke kan endres trygt. Da gir appen beskjed og lar dokumentet være som det var. Signaturen er et bilde, ikke en digital signatur med sertifikat.

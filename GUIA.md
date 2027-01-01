@@ -374,6 +374,7 @@ Decisiones:
 - [x] Salen las marcas y los campos rellenos, y el texto se imprime como texto, no como imagen.
 - [x] Funciona con PDF protegidos, y respeta los que su autor no permite imprimir.
 - [x] La app está también en sueco y finés: 17 idiomas.
+- [x] Y en chino tradicional y vietnamita: 19. Quien tenga el dispositivo en chino simplificado la ve en inglés.
 - [ ] Imprimir en papel, con una impresora de verdad.
 
 Decisiones:

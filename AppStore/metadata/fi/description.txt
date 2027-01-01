@@ -22,6 +22,6 @@ LISÄKSI
 • Luo PDF kuvista
 • Lue yksi tai kaksi sivua kerrallaan, etsi, tulosta ja pienennä tiedostokokoa
 • Pystysuuntainen japaninkielinen teksti
-• 17 kieltä ja VoiceOver-tuki
+• 19 kieltä ja VoiceOver-tuki
 
 Joissakin PDF-tiedostoissa on osia, joita ei voi muuttaa turvallisesti. Silloin appi kertoo siitä ja jättää dokumentin ennalleen. Allekirjoitus on kuva, ei varmenteeseen perustuva digitaalinen allekirjoitus.

@@ -22,6 +22,6 @@ E INOLTRE
 • Crea un PDF dalle foto
 • Leggi una o due pagine alla volta, cerca, stampa e riduci le dimensioni del file
 • Testo verticale giapponese
-• 17 lingue e supporto per VoiceOver
+• 19 lingue e supporto per VoiceOver
 
 Alcuni PDF contengono elementi che non si possono modificare in sicurezza. In questo caso l’app ti avvisa e lascia il documento com’era. La firma è un’immagine, non una firma digitale con certificato.

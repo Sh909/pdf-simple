@@ -22,6 +22,6 @@ A TAKÉ
 • Vytvořte PDF z fotek
 • Čtěte jednu nebo dvě stránky najednou, hledejte, tiskněte a zmenšujte soubory
 • Svislý japonský text
-• 17 jazyků a podpora VoiceOveru
+• 19 jazyků a podpora VoiceOveru
 
 Některá PDF obsahují prvky, které nelze bezpečně změnit. Aplikace vás na to upozorní a dokument nechá beze změny. Podpis je obrázek, ne digitální podpis s certifikátem.

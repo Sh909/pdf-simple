@@ -7,13 +7,20 @@ import SwiftUI
 enum Language: String, CaseIterable, Sendable {
     case english = "en", spanish = "es", portuguese = "pt", italian = "it", french = "fr", german = "de",
          greek = "el", dutch = "nl", danish = "da", norwegian = "nb", swedish = "sv", finnish = "fi", polish = "pl", czech = "cs",
-         romanian = "ro", japanese = "ja", korean = "ko"
+         romanian = "ro", japanese = "ja", korean = "ko", traditionalChinese = "zh-Hant", vietnamese = "vi"
 
     /// Solo cuenta el primer idioma de la lista («pt-BR», «zh-Hans-CN»…).
     init(preferred: [String]) { self = preferred.first.flatMap(Language.init(tag:)) ?? .english }
 
     init?(tag: String) {
-        guard let code = Locale(identifier: tag).language.languageCode?.identifier.lowercased() else { return nil }
+        let language = Locale(identifier: tag).language
+        guard let code = language.languageCode?.identifier.lowercased() else { return nil }
+        // Del chino (y del cantonés de Hong Kong) solo está la escritura tradicional. El sistema la deduce del país: «zh-TW».
+        if ["zh", "yue"].contains(code) {
+            guard language.script?.identifier == "Hant" else { return nil }
+            self = .traditionalChinese
+            return
+        }
         // Las dos formas del noruego usan la misma traducción.
         self.init(rawValue: ["no", "nn"].contains(code) ? "nb" : code)
     }
@@ -38,6 +45,8 @@ enum Language: String, CaseIterable, Sendable {
         case .romanian: "Română"
         case .japanese: "日本語"
         case .korean: "한국어"
+        case .traditionalChinese: "繁體中文"
+        case .vietnamese: "Tiếng Việt"
         }
     }
 

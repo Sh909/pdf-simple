@@ -54,7 +54,10 @@ public struct FontLibrary: Sendable {
     private func eastAsian(_ t: FontTraits) -> [CTFont] {
         let mincho = t.bold ? ["HiraMinProN-W6"] : ["HiraMinProN-W3"], gothic = t.bold ? ["HiraginoSans-W6", "HiraKakuProN-W6"] : ["HiraginoSans-W3", "HiraKakuProN-W3"]
         let korean = t.bold ? ["AppleSDGothicNeo-Bold"] : ["AppleSDGothicNeo-Regular"], chinese = ["STSongti-SC-Regular", "STHeitiSC-Light", "HiraginoSansGB-W3"]
-        return ((t.serif ? mincho + gothic + ["AppleMyungjo"] : gothic + mincho) + korean + chinese).compactMap { name in
+        // Quien lee chino tradicional y no japonés espera las formas de sus letras.
+        let first = Locale.preferredLanguages.map { Locale(identifier: $0).language }.first { ["ja", "zh", "yue"].contains($0.languageCode?.identifier) }
+        let isTraditional = first?.script?.identifier == "Hant", songti = t.bold ? ["STSongti-TC-Bold"] : ["STSongti-TC-Regular"], heiti = t.bold ? ["STHeitiTC-Medium"] : ["STHeitiTC-Light"]
+        return ((isTraditional ? (t.serif ? songti + heiti : heiti + songti) : []) + (t.serif ? mincho + gothic + ["AppleMyungjo"] : gothic + mincho) + korean + chinese).compactMap { name in
             let font = CTFontCreateWithName(name as CFString, 12, nil)
             return CTFontCopyPostScriptName(font) as String == name ? font : nil
         }
