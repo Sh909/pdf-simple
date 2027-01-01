@@ -31,7 +31,7 @@ Sources/PDFSimple/    App: modelo y vistas comunes
 Sources/Phase0/       Prueba técnica; su código pasará a PDFEngine
 Tests/
 Resources/            Info.plist, icono, fuentes, traducciones (Localization), privacidad y permisos de la App Store
-AppStore/             Guía para publicar, ficha en 17 idiomas y notas para la revisión
+AppStore/             Guía para publicar, 22 fichas (17 idiomas y 5 variantes de país) y notas para la revisión
 Vendor/               PDFium y qpdf; lo generan los scripts, no se edita
 scripts/              Descarga, compilación, tests y empaquetado
 ```

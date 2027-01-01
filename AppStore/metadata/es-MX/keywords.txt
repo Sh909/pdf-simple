@@ -1,0 +1,1 @@
+editor,llenar,unir,combinar,separar,censurar,ocultar,resaltar,comprimir,ocr,contraseña,visor,foto
