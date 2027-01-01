@@ -20,7 +20,7 @@ PRIVACY
 E INOLTRE
 • Riconosci il testo delle pagine scansionate (OCR), nelle lingue supportate dal tuo sistema
 • Crea un PDF dalle foto
-• Leggi una o due pagine alla volta, cerca, stampa e riduci le dimensioni
+• Leggi una o due pagine alla volta, cerca, stampa e riduci le dimensioni del file
 • Testo verticale giapponese
 • 17 lingue e supporto per VoiceOver
 

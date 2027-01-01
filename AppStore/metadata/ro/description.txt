@@ -8,11 +8,11 @@ EDITARE
 • Reordonează, rotește, șterge, extrage și combină pagini sau împarte un PDF
 
 VERIFICARE ȘI SEMNARE
-• Evidențiază, subliniază și adaugă note, săgeți, forme și ștampile
+• Evidențiază, subliniază și adaugă notițe, săgeți, forme și ștampile
 • Completează formulare
 • Semnează cu semnătura ta de mână
 
-INTIMITATE
+CONFIDENȚIALITATE
 • Cenzurează text sau zone: conținutul este eliminat din fișier, nu doar acoperit
 • Protejează copia cu o parolă
 • Fără cont, fără reclame, fără urmărire. Documentele nu părăsesc dispozitivul
@@ -20,7 +20,7 @@ INTIMITATE
 ȘI ÎN PLUS
 • Recunoaște textul din paginile scanate (OCR), în limbile acceptate de sistemul tău
 • Creează un PDF din poze
-• Citește una sau două pagini odată, caută, tipărește și redu dimensiunea
+• Citește câte una sau două pagini, caută, tipărește și redu dimensiunea fișierului
 • Text vertical japonez
 • 17 limbi și compatibilitate cu VoiceOver
 

@@ -3,8 +3,8 @@ Bearbeite PDFs auf iPhone, iPad und Mac: Text korrigieren, Bilder ändern, Vertr
 PDF Leicht bearbeitet, was wirklich in deinem PDF steckt: Text, Bilder und Seiten. Nichts wird mit weißen Kästen überdeckt, und keine Seite wird in ein Foto umgewandelt. Gespeichert wird immer eine Kopie, das Original bleibt, wie es war.
 
 BEARBEITEN
-• Text ändern, bewegen, löschen oder hinzufügen, mit Schrift, Größe und Farbe
-• Bilder hinzufügen, ersetzen, bewegen und skalieren
+• Text ändern, verschieben, löschen oder hinzufügen, mit Schrift, Größe und Farbe
+• Bilder hinzufügen, ersetzen, verschieben und skalieren
 • Seiten neu anordnen, drehen, löschen, extrahieren und zusammenfügen oder ein PDF teilen
 
 PRÜFEN UND UNTERSCHREIBEN
@@ -20,7 +20,7 @@ DATENSCHUTZ
 AUSSERDEM
 • Text auf gescannten Seiten erkennen (OCR), in den Sprachen, die dein System unterstützt
 • Ein PDF aus Fotos erstellen
-• Eine oder zwei Seiten lesen, suchen, drucken und die Dateigröße reduzieren
+• Eine oder zwei Seiten gleichzeitig lesen, suchen, drucken und die Dateigröße reduzieren
 • Vertikaler japanischer Text
 • 17 Sprachen und VoiceOver-Unterstützung
 

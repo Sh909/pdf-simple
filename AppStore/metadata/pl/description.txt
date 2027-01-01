@@ -1,6 +1,6 @@
 Edytuj pliki PDF na iPhonie, iPadzie i Macu: poprawiaj tekst, zmieniaj obrazki, podpisuj umowy, wypełniaj formularze i utajniaj dane. Działa bez internetu i bez konta.
 
-Prosty PDF edytuje to, co naprawdę znajduje się w pliku PDF: tekst, obrazki i strony. Niczego nie zasłania białymi polami ani nie zamienia stron w zdjęcia. Zawsze zachowuje kopię, więc oryginał pozostaje bez zmian.
+Prosty PDF edytuje to, co naprawdę znajduje się w pliku PDF: tekst, obrazki i strony. Niczego nie zasłania białymi polami ani nie zamienia stron w zdjęcia. Zawsze zapisuje kopię, więc oryginał pozostaje bez zmian.
 
 EDYCJA
 • Zmieniaj, przesuwaj, usuwaj i dodawaj tekst, wybierając czcionkę, wielkość i kolor
@@ -8,7 +8,7 @@ EDYCJA
 • Zmieniaj kolejność stron, obracaj je, usuwaj, wyodrębniaj i łącz albo dziel plik PDF
 
 SPRAWDZANIE I PODPIS
-• Zakreślaj, podkreślaj oraz dodawaj notatki, strzałki, kształty i stemple
+• Wyróżniaj, podkreślaj oraz dodawaj notatki, strzałki, kształty i pieczątki
 • Wypełniaj formularze
 • Podpisuj odręcznym podpisem
 
@@ -20,7 +20,7 @@ PRYWATNOŚĆ
 A TAKŻE
 • Rozpoznawaj tekst na zeskanowanych stronach (OCR) w językach obsługiwanych przez system
 • Twórz PDF ze zdjęć
-• Czytaj jedną lub dwie strony naraz, szukaj, drukuj i zmniejszaj plik
+• Czytaj jedną lub dwie strony naraz, szukaj, drukuj i zmniejszaj rozmiar pliku
 • Japoński tekst pionowy
 • 17 języków i obsługa VoiceOver
 

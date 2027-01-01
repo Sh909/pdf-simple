@@ -1,1 +1,1 @@
-Muuta PDF:n oikeaa tekstiä ja kuvia, sensuroi pysyvästi ja allekirjoita, kaikki omalla laitteellasi. Alkuperäistä tiedostoa ei muuteta.
+Muokkaa tekstiä ja kuvia suoraan PDF-tiedostossa, sensuroi pysyvästi ja allekirjoita, kaikki omalla laitteellasi. Alkuperäistä tiedostoa ei muuteta.

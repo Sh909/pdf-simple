@@ -1,1 +1,1 @@
-editor,rellenar,unir,dividir,censurar,anotar,subrayar,comprimir,ocr,contraseña,firma,lector,girar
+editor,rellenar,unir,dividir,censurar,anotar,subrayar,comprimir,ocr,contraseña,juntar,lector,girar

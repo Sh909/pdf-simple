@@ -20,7 +20,7 @@ CONFIDENTIALITÉ
 ET AUSSI
 • Reconnaissez le texte des pages numérisées (OCR), dans les langues prises en charge par votre système
 • Créez un PDF à partir de photos
-• Lisez une ou deux pages à la fois, recherchez, imprimez et réduisez la taille
+• Lisez une ou deux pages à la fois, recherchez, imprimez et réduisez la taille du fichier
 • Texte vertical japonais
 • 17 langues et prise en charge de VoiceOver
 

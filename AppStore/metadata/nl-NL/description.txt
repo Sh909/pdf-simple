@@ -1,11 +1,11 @@
 Bewerk pdf’s op je iPhone, iPad en Mac: verbeter tekst, wijzig afbeeldingen, onderteken contracten, vul formulieren in en lak gegevens zwart. Werkt offline en zonder account.
 
-PDF Simpel bewerkt wat er echt in je pdf staat: de tekst, de afbeeldingen en de pagina’s. Er wordt niets bedekt met witte vlakken en pagina’s worden geen foto’s. Er wordt altijd een kopie bewaard, dus het origineel blijft zoals het was.
+PDF Simpel bewerkt wat er echt in je pdf staat: de tekst, de afbeeldingen en de pagina’s. Er wordt niets bedekt met witte vlakken en pagina’s worden niet omgezet in foto’s. Er wordt altijd een kopie bewaard, dus het origineel blijft zoals het was.
 
 BEWERKEN
 • Wijzig, verplaats, verwijder of voeg tekst toe, met lettertype, grootte en kleur
-• Voeg afbeeldingen toe, vervang, verplaats en vergroot of verklein ze
-• Herschik, draai, verwijder, extraheer en voeg pagina’s samen, of splits een pdf
+• Voeg afbeeldingen toe en vervang, verplaats, vergroot of verklein ze
+• Herschik, draai, verwijder of extraheer pagina’s, voeg ze samen of splits een pdf
 
 NAKIJKEN EN ONDERTEKENEN
 • Markeer, onderstreep en voeg notities, pijlen, vormen en stempels toe

@@ -20,7 +20,7 @@ PRIVACIDAD
 Y ADEMÁS
 • Reconoce el texto de páginas escaneadas (OCR), en los idiomas que admite tu sistema
 • Crea un PDF con fotos
-• Lee una o dos páginas a la vez, busca, imprime y reduce el tamaño
+• Lee una o dos páginas a la vez, busca, imprime y reduce el tamaño del archivo
 • Texto vertical japonés
 • 17 idiomas y compatible con VoiceOver
 

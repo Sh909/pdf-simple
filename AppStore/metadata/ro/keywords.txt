@@ -1,1 +1,1 @@
-editor,completare,combinare,divizare,cenzurare,evidențiere,semnătură,ocr,parolă,note,poze
+editor,completare,combinare,divizare,cenzurare,evidențiere,semnătură,ocr,parolă,note,poze,unire

@@ -5,7 +5,7 @@ PDF Helposti muokkaa sitä, mitä PDF:ssä todella on: tekstiä, kuvia ja sivuja
 MUOKKAA
 • Muuta, siirrä, poista tai lisää tekstiä ja valitse fontti, koko ja väri
 • Lisää, korvaa ja siirrä kuvia tai muuta niiden kokoa
-• Järjestä, käännä, poista, erota ja yhdistä sivuja tai jaa PDF osiin
+• Järjestä, käännä, poista, poimi ja yhdistä sivuja tai jaa PDF osiin
 
 TARKISTA JA ALLEKIRJOITA
 • Korosta, alleviivaa ja lisää muistiinpanoja, nuolia, kuvioita ja leimoja
@@ -20,8 +20,8 @@ TIETOSUOJA
 LISÄKSI
 • Tunnista skannattujen sivujen teksti (OCR) järjestelmäsi tukemilla kielillä
 • Luo PDF kuvista
-• Lue yksi tai kaksi sivua kerrallaan, etsi, tulosta ja pienennä tiedostoa
-• Japanin pystysuora teksti
+• Lue yksi tai kaksi sivua kerrallaan, etsi, tulosta ja pienennä tiedostokokoa
+• Pystysuuntainen japaninkielinen teksti
 • 17 kieltä ja VoiceOver-tuki
 
 Joissakin PDF-tiedostoissa on osia, joita ei voi muuttaa turvallisesti. Silloin appi kertoo siitä ja jättää dokumentin ennalleen. Allekirjoitus on kuva, ei varmenteeseen perustuva digitaalinen allekirjoitus.
